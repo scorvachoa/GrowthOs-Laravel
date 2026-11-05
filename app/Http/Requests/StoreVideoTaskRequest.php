@@ -41,9 +41,13 @@ class StoreVideoTaskRequest extends FormRequest
             })],
             'status' => ['required', Rule::in(VideoTaskStatus::values())],
             'shared_user_ids' => ['nullable', 'array'],
-            'shared_user_ids.*' => ['integer', 'exists:users,id'],
+            'shared_user_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($q) => $q->where('organization_id', $this->user()->activeOrganizationId()))],
             'shared_roles' => ['nullable', 'array'],
             'shared_roles.*' => ['string', 'in:reader,editor'],
+            'depends_on_ids' => ['nullable', 'array', 'max:20'],
+            'depends_on_ids.*' => ['integer', Rule::exists('video_tasks', 'id')->where(function ($q) {
+                $q->where('organization_id', $this->user()->activeOrganizationId())->whereNull('deleted_at');
+            })],
         ];
 
         if ($useBlocks) {
@@ -77,6 +81,13 @@ class StoreVideoTaskRequest extends FormRequest
 
             if (! $useBlocks && $timeRange && ! TimeRange::endsAfterStart($timeRange)) {
                 $validator->errors()->add('time_range', TimeRange::INVALID_MESSAGE);
+            }
+
+            // Una tarea no puede depender de sí misma (el resto de reglas de
+            // dependencias —tenant y ciclos— las valida TaskDependencyService
+            // antes de persistir).
+            if ($taskId && in_array((int) $taskId, array_map('intval', (array) $this->input('depends_on_ids', [])), true)) {
+                $validator->errors()->add('depends_on_ids', 'Una tarea no puede depender de sí misma.');
             }
         });
     }

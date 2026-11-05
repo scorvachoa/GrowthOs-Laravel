@@ -89,4 +89,26 @@ class VideoTask extends Model
     {
         return $this->hasMany(WorkSession::class);
     }
+
+    /**
+     * Tareas que esta tarea necesita tener publicadas para avanzar.
+     *
+     * La tabla pivote no tiene `organization_id`, así que el global scope de
+     * `VideoTask` (que filtra por `organization_id` sin calificar) sigue siendo
+     * inequívoco dentro del JOIN.
+     */
+    public function dependencies()
+    {
+        return $this->belongsToMany(VideoTask::class, 'task_dependencies', 'task_id', 'depends_on_task_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * Tareas que dependen de esta (no se pueden quedar sin su bloqueante).
+     */
+    public function dependents()
+    {
+        return $this->belongsToMany(VideoTask::class, 'task_dependencies', 'depends_on_task_id', 'task_id')
+            ->withTimestamps();
+    }
 }

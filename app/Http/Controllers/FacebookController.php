@@ -48,7 +48,7 @@ class FacebookController extends Controller
     public function reply(Request $request, CommentsService $comments)
     {
         $request->validate([
-            'comment_id' => 'required|string|max:64',
+            'comment_id' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._\-]+$/'],
             'message' => 'required|string|max:1000',
             'organization_id' => 'sometimes|integer|exists:organizations,id',
         ]);

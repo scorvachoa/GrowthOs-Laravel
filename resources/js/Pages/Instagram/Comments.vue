@@ -1,15 +1,14 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { router, usePage, Link } from '@inertiajs/vue3'
+import { Link } from '@inertiajs/vue3'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useTimeAgo } from '@/Composables/useTimeAgo'
+import { useCommentThreads } from '@/Composables/useCommentThreads'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import ConfirmDelete from '@/Components/Modals/ConfirmDelete.vue'
 import { ArrowLeft, MessageCircle, Send, AlertCircle, Newspaper, Instagram, CheckCircle2, ExternalLink, RefreshCw, Loader2, Search, Inbox, CheckCheck, Clapperboard, Eye, EyeOff, Trash2, Heart } from 'lucide-vue-next'
 
 const { can } = usePermissions()
-const page = usePage()
 const { timeAgo } = useTimeAgo()
 
 const props = defineProps({
@@ -19,131 +18,36 @@ const props = defineProps({
     organization_id: Number,
 })
 
-const filter = ref('all')
-const search = ref('')
-const hasActiveFilters = computed(() => Boolean(search.value.trim()) || filter.value !== 'all')
-const clearFilters = () => { search.value = ''; filter.value = 'all' }
-const replyingTo = ref(null)
-const replyText = ref('')
-const sending = ref(false)
-const refreshing = ref(false)
-
-const threads = computed(() => props.comments?.threads ?? [])
-const commentsError = computed(() => props.comments?.error ?? false)
-
-const visibleThreads = computed(() => {
-    let list = threads.value
-
-    if (filter.value === 'pending') list = list.filter(t => !t.responded)
-    if (filter.value === 'responded') list = list.filter(t => t.responded)
-
-    const q = search.value.trim().toLowerCase()
-    if (q) {
-        list = list.filter(t =>
-            (t.message || '').toLowerCase().includes(q) ||
-            (t.author || '').toLowerCase().includes(q)
-        )
-    }
-
-    return list
+const {
+    filter,
+    search,
+    hasActiveFilters,
+    clearFilters,
+    replyingTo,
+    replyText,
+    sending,
+    refreshing,
+    threads,
+    commentsError,
+    visibleThreads,
+    replyError,
+    deleteTarget,
+    moderatingId,
+    toggleHide,
+    askDelete,
+    confirmDelete,
+    toggleReply,
+    submitReply,
+    refreshComments,
+    isLiked,
+    toggleLike,
+} = useCommentThreads(props, {
+    replyUrl: '/instagram/comments/reply',
+    hideUrl: '/instagram/comments/hide',
+    deleteUrl: '/instagram/comments/delete',
+    hiddenField: 'hidden',
+    likeUrl: '/instagram/comments/like',
 })
-
-const replyError = computed(() => page.props.errors?.message || null)
-
-const deleteTarget = ref(null)
-const moderatingId = ref(null)
-const likedMap = ref({})
-
-function isLiked(thread) {
-    return !!likedMap.value[thread.id]
-}
-
-function toggleLike(thread) {
-    if (!props.organization_id || moderatingId.value) return
-
-    const next = !isLiked(thread)
-    moderatingId.value = thread.id
-    router.post('/instagram/comments/like', {
-        comment_id: thread.id,
-        liked: next,
-        organization_id: props.organization_id,
-    }, {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: () => { likedMap.value = { ...likedMap.value, [thread.id]: next } },
-        onFinish: () => { moderatingId.value = null },
-    })
-}
-
-function toggleHide(thread) {
-    if (!props.organization_id || moderatingId.value) return
-
-    moderatingId.value = thread.id
-    router.post('/instagram/comments/hide', {
-        comment_id: thread.id,
-        hidden: !thread.hidden,
-        organization_id: props.organization_id,
-    }, {
-        preserveScroll: true,
-        preserveState: true,
-        onFinish: () => { moderatingId.value = null },
-    })
-}
-
-function askDelete(thread) {
-    deleteTarget.value = thread
-}
-
-function confirmDelete() {
-    if (!deleteTarget.value || moderatingId.value) return
-
-    const thread = deleteTarget.value
-    moderatingId.value = thread.id
-    router.post('/instagram/comments/delete', {
-        comment_id: thread.id,
-        organization_id: props.organization_id,
-    }, {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: () => { deleteTarget.value = null },
-        onFinish: () => { moderatingId.value = null },
-    })
-}
-
-function toggleReply(threadId) {
-    replyingTo.value = replyingTo.value === threadId ? null : threadId
-    replyText.value = ''
-}
-
-function submitReply(threadId) {
-    const message = replyText.value.trim()
-    if (!message || sending.value || !props.organization_id) return
-
-    router.post('/instagram/comments/reply', {
-        comment_id: threadId,
-        message,
-        organization_id: props.organization_id,
-    }, {
-        preserveScroll: true,
-        preserveState: true,
-        onStart: () => { sending.value = true },
-        onSuccess: () => {
-            replyText.value = ''
-            replyingTo.value = null
-        },
-        onFinish: () => { sending.value = false },
-    })
-}
-
-function refreshComments() {
-    if (refreshing.value) return
-    router.reload({
-        only: ['comments'],
-        preserveState: true,
-        onStart: () => { refreshing.value = true },
-        onFinish: () => { refreshing.value = false },
-    })
-}
 </script>
 
 <template>

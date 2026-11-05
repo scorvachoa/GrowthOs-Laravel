@@ -93,6 +93,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::get('/tasks/extra', [ExtraTaskController::class, 'index'])->middleware('can:view planning')->name('tasks.extra.index');
     Route::post('/tasks/extra', [ExtraTaskController::class, 'store'])->middleware('can:create planning')->name('tasks.extra.store');
     Route::patch('/tasks/extra/{extra_task}', [ExtraTaskController::class, 'update'])->middleware('can:edit planning')->name('tasks.extra.update');
+    Route::patch('/tasks/extra/{extra_task}/move', [ExtraTaskController::class, 'move'])->middleware('can:edit planning')->name('tasks.extra.move');
     Route::delete('/tasks/extra/{extra_task}', [ExtraTaskController::class, 'destroy'])->middleware('can:delete planning')->name('tasks.extra.destroy');
     Route::get('/tasks/{video_task}', [VideoTaskController::class, 'show'])->middleware('can:view planning')->name('tasks.show');
     Route::post('/tasks/generate-copy', [VideoTaskController::class, 'generateCopy'])->middleware(['can:generate ai', 'quota:tasks.generate-copy', 'throttle:10,1'])->name('tasks.generate-copy');
@@ -117,7 +118,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::redirect('/video-tasks/{video_task}/edit', '/tasks/{video_task}/edit');
     Route::redirect('/extra-tasks', '/tasks/extra');
     Route::get('/planning/observation', [PlanningController::class, 'getObservation'])->middleware('can:view planning')->name('planning.observation.get');
-    Route::post('/planning/observation', [PlanningController::class, 'saveObservation'])->middleware('can:view planning')->name('planning.observation.save');
+    Route::post('/planning/observation', [PlanningController::class, 'saveObservation'])->middleware('can:edit planning')->name('planning.observation.save');
 
     // Ideas
     Route::get('/ideas', [IdeaController::class, 'index'])->middleware('can:view ideas')->name('ideas.index');
@@ -131,7 +132,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::delete('/ideas/{idea}', [IdeaController::class, 'destroy'])->middleware('can:delete ideas')->name('ideas.destroy');
 
     // Reports
-    Route::get('/task-reports/pdf', [TaskReportController::class, 'exportPdf'])->name('reports.pdf');
+    Route::get('/task-reports/pdf', [TaskReportController::class, 'exportPdf'])->middleware('permission.any:download reports,export planning')->name('reports.pdf');
     Route::get('/report-history', [ReportHistoryController::class, 'index'])->middleware('can:view reports')->name('report-history.index');
     Route::get('/report-history/{report_history}/download', [ReportHistoryController::class, 'download'])->middleware('can:download reports')->name('report-history.download');
     Route::delete('/report-history/{report_history}', [ReportHistoryController::class, 'destroy'])->middleware('can:delete reports')->name('report-history.destroy');
@@ -182,7 +183,9 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
     // User Settings (per-user preferences)
     Route::get('/settings', [UserSettingsController::class, 'index'])->middleware('can:view configuracion')->name('settings.index');
-    Route::put('/settings', [UserSettingsController::class, 'update'])->middleware('can:view configuracion')->name('settings.update');
+    Route::put('/settings', [UserSettingsController::class, 'update'])
+        ->middleware('permission.any:configure work hours,configure youtube,configure dashboard')
+        ->name('settings.update');
 
     // YouTube
     Route::get('/youtube', [YoutubeController::class, 'index'])->middleware('can:view youtube')->name('youtube.index');
@@ -204,7 +207,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
     // Vacations
     Route::get('/vacations', [VacationController::class, 'index'])->middleware('can:view vacations')->name('vacations.index');
-    Route::post('/vacations', [VacationController::class, 'store'])->middleware('can:view vacations')->name('vacations.store');
+    Route::post('/vacations', [VacationController::class, 'store'])->middleware('can:create vacations')->name('vacations.store');
     Route::patch('/vacations/{vacation}/approve', [VacationController::class, 'approve'])->middleware('can:approve vacations')->name('vacations.approve');
     Route::patch('/vacations/{vacation}/reject', [VacationController::class, 'reject'])->middleware('can:reject vacations')->name('vacations.reject');
     Route::patch('/vacations/{vacation}', [VacationController::class, 'update'])->middleware('can:edit vacations')->name('vacations.update');
@@ -212,7 +215,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
     // Time Off
     Route::get('/time-off', [TimeOffController::class, 'index'])->middleware('can:view time off')->name('time-off.index');
-    Route::post('/time-off', [TimeOffController::class, 'store'])->middleware('can:view time off')->name('time-off.store');
+    Route::post('/time-off', [TimeOffController::class, 'store'])->middleware('can:create time off')->name('time-off.store');
     Route::patch('/time-off/{time_off}/approve', [TimeOffController::class, 'approve'])->middleware('can:approve time off')->name('time-off.approve');
     Route::patch('/time-off/{time_off}/reject', [TimeOffController::class, 'reject'])->middleware('can:reject time off')->name('time-off.reject');
     Route::patch('/time-off/{time_off}', [TimeOffController::class, 'update'])->middleware('can:edit time off')->name('time-off.update');

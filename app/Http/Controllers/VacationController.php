@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\AuthorizesAbsences;
 use App\Models\Vacation;
+use App\Notifications\AbsenceReviewedNotification;
 use App\Services\PlanningCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -12,12 +12,12 @@ use Inertia\Inertia;
 
 class VacationController extends Controller
 {
-    use AuthorizesAbsences;
-
     public function index(Request $request)
     {
         $user = $request->user();
-        $canManage = $this->canManageAbsences($user);
+        $this->authorize('viewAny', Vacation::class);
+
+        $canManage = $user->can('viewAll', Vacation::class);
 
         $vacations = Vacation::query()
             ->with('user', 'approver')
@@ -56,6 +56,8 @@ class VacationController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorize('create', Vacation::class);
+
         $user = $request->user();
 
         $validated = $request->validate([
@@ -85,7 +87,7 @@ class VacationController extends Controller
             'type' => $validated['type'],
             'days_used' => $totalDays,
             'year' => $start->year,
-            'reason' => $validated['reason'],
+            'reason' => $validated['reason'] ?? null,
             'status' => 'pendiente',
         ]);
 
@@ -96,13 +98,15 @@ class VacationController extends Controller
 
     public function approve(Vacation $vacation)
     {
-        $user = $this->ensureAbsenceApprovable($vacation);
+        $this->authorize('approve', $vacation);
 
         $vacation->update([
             'status' => 'aprobado',
-            'approved_by' => $user->id,
+            'approved_by' => auth()->id(),
             'approved_at' => now(),
         ]);
+
+        $this->notifyRequester($vacation, 'aprobado');
 
         PlanningCalendarService::bustCache($vacation->organization_id);
 
@@ -111,16 +115,18 @@ class VacationController extends Controller
 
     public function reject(Request $request, Vacation $vacation)
     {
-        $this->ensureAbsenceApprovable($vacation);
+        $this->authorize('reject', $vacation);
 
         $vacation->update(['status' => 'rechazado']);
+
+        $this->notifyRequester($vacation, 'rechazado');
 
         return redirect()->back()->with('error', 'Vacaciones rechazadas.');
     }
 
     public function update(Request $request, Vacation $vacation)
     {
-        $this->ensureAbsenceModifiable($vacation);
+        $this->authorize('update', $vacation);
 
         if ($vacation->status === 'aprobado') {
             return back()->with('error', 'No puedes editar vacaciones aprobadas.');
@@ -153,7 +159,7 @@ class VacationController extends Controller
             'end_date' => $end,
             'days_used' => $totalDays,
             'year' => $start->year,
-            'reason' => $validated['reason'],
+            'reason' => $validated['reason'] ?? null,
         ]);
 
         PlanningCalendarService::bustCache($vacation->organization_id);
@@ -163,7 +169,7 @@ class VacationController extends Controller
 
     public function destroy(Vacation $vacation)
     {
-        $this->ensureAbsenceModifiable($vacation);
+        $this->authorize('delete', $vacation);
 
         if ($vacation->status === 'aprobado') {
             return back()->with('error', 'No puedes eliminar vacaciones aprobadas.');
@@ -173,5 +179,24 @@ class VacationController extends Controller
         PlanningCalendarService::bustCache($vacation->organization_id);
 
         return redirect()->back()->with('success', 'Solicitud eliminada.');
+    }
+
+    /**
+     * Notifica al solicitante (in-app + email). Un fallo de correo no debe
+     * revertir la aprobación/rechazo ya guardados.
+     */
+    private function notifyRequester(Vacation $vacation, string $status): void
+    {
+        $owner = $vacation->user;
+
+        if (! $owner || $owner->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            $owner->notify(new AbsenceReviewedNotification(auth()->user(), $vacation, 'vacation', $status));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

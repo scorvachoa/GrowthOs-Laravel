@@ -12,13 +12,15 @@ use App\Services\AI\AIContentService;
 use App\Services\AI\DeepLService;
 use App\Services\PlanningCalendarService;
 use App\Services\PlanningValidator;
+use App\Services\TaskDependencyService;
 use App\Services\TaskShareService;
 use App\Support\TimeRange;
 use App\Support\WorkBlocks;
-use App\Traits\TaskAuthorization;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -26,12 +28,11 @@ use Inertia\Inertia;
 
 class VideoTaskController extends Controller
 {
-    use TaskAuthorization;
-
     public function __construct(
         protected PlanningValidator $planningValidator,
         protected AIContentService $ai,
         protected DeepLService $deepl,
+        protected TaskDependencyService $dependencies,
     ) {}
 
     public function generateCopy(Request $request)
@@ -122,7 +123,7 @@ class VideoTaskController extends Controller
 
     public function translateTask(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
+        Gate::authorize('view', $videoTask);
 
         $settings = Auth::user()->merged_settings;
         $useBlocks = $settings['use_blocks'] ?? true;
@@ -203,7 +204,7 @@ class VideoTaskController extends Controller
 
     public function translateContent(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
+        Gate::authorize('view', $videoTask);
 
         $validated = $request->validate([
             'locale' => ['required', Rule::in($this->deepl->supportedTargets())],
@@ -379,6 +380,7 @@ class VideoTaskController extends Controller
             ],
             'statuses' => VideoTaskStatus::options(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'name', 'color', 'locales']),
+            'available_tasks' => $this->dependencyOptions(),
         ]);
     }
 
@@ -390,19 +392,28 @@ class VideoTaskController extends Controller
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];
         $translatedFrom = $validated['translated_from_task_id'] ?? null;
-        unset($validated['shared_user_ids'], $validated['shared_roles'], $validated['translated_from_task_id']);
+        $dependsOnIds = $validated['depends_on_ids'] ?? [];
+        unset($validated['shared_user_ids'], $validated['shared_roles'], $validated['translated_from_task_id'], $validated['depends_on_ids']);
 
         $validated['locale'] = $this->resolveTaskLocale($validated['channel_id'] ?? null, $validated['locale'] ?? null);
 
-        $task = VideoTask::create($validated);
+        // Transacción: las dependencias se validan (tenant + ciclos) después de
+        // crear la tarea, así un error no deja una tarea huérfana creada.
+        $task = DB::transaction(function () use ($validated, $translatedFrom, $dependsOnIds) {
+            $task = VideoTask::create($validated);
 
-        if ($translatedFrom) {
-            $source = VideoTask::find($translatedFrom);
-            if (! $source || (int) $source->organization_id !== (int) auth()->user()->activeOrganizationId()) {
-                throw ValidationException::withMessages(['translated_from_task_id' => 'La tarea origen no existe.']);
+            if ($translatedFrom) {
+                $source = VideoTask::find($translatedFrom);
+                if (! $source || (int) $source->organization_id !== (int) auth()->user()->activeOrganizationId()) {
+                    throw ValidationException::withMessages(['translated_from_task_id' => 'La tarea origen no existe.']);
+                }
+                $this->linkTranslationSource($task, $source);
             }
-            $this->linkTranslationSource($task, $source);
-        }
+
+            $this->dependencies->sync($task, $dependsOnIds);
+
+            return $task;
+        });
 
         if ($sharedUserIds !== null) {
             $shareService->sync($task, $sharedUserIds, $sharedRoles);
@@ -420,8 +431,30 @@ class VideoTaskController extends Controller
 
     public function show(VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
+        Gate::authorize('view', $videoTask);
         $videoTask->load('channel', 'shares.sharedByUser', 'shares.sharedWithUser');
+
+        $dependencies = $videoTask->dependencies()
+            ->orderBy('task_date')
+            ->get(['video_tasks.id', 'video_tasks.title', 'video_tasks.status', 'video_tasks.task_date'])
+            ->map(fn (VideoTask $dependency) => [
+                'id' => $dependency->id,
+                'title' => $dependency->title,
+                'task_date' => $dependency->task_date?->format('Y-m-d'),
+                'status' => $dependency->status,
+                'status_label' => VideoTaskStatus::labelFor($dependency->status),
+            ]);
+
+        $dependents = $videoTask->dependents()
+            ->orderBy('task_date')
+            ->get(['video_tasks.id', 'video_tasks.title', 'video_tasks.status', 'video_tasks.task_date'])
+            ->map(fn (VideoTask $dependent) => [
+                'id' => $dependent->id,
+                'title' => $dependent->title,
+                'task_date' => $dependent->task_date?->format('Y-m-d'),
+                'status' => $dependent->status,
+                'status_label' => VideoTaskStatus::labelFor($dependent->status),
+            ]);
 
         $activities = $videoTask->activities()
             ->with('causer')
@@ -491,6 +524,11 @@ class VideoTaskController extends Controller
             'channels' => Channel::query()->orderBy('name')->get(['id', 'name', 'color', 'locales']),
             'activities' => $activities,
             'translation_history' => $this->translationHistory($videoTask),
+            'dependencies' => $dependencies,
+            'dependents' => $dependents,
+            'is_blocked' => $dependencies->contains(
+                fn (array $dependency) => ! in_array($dependency['status'], TaskDependencyService::RESOLVED_STATUSES, true)
+            ),
             'prev_task' => $prevTask ? ['id' => $prevTask->id, 'title' => $prevTask->title] : null,
             'next_task' => $nextTask ? ['id' => $nextTask->id, 'title' => $nextTask->title] : null,
         ]);
@@ -498,32 +536,43 @@ class VideoTaskController extends Controller
 
     public function edit(VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
+        Gate::authorize('view', $videoTask);
         $settings = Auth::user()->merged_settings;
-        $videoTask->load('channel', 'shares.sharedByUser');
+        $videoTask->load('channel', 'shares.sharedByUser', 'dependencies');
 
         return Inertia::render('VideoTasks/Edit', [
             'task' => $this->serializeTask($videoTask),
             'statuses' => VideoTaskStatus::options(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'name', 'color', 'locales']),
+            'available_tasks' => $this->dependencyOptions($videoTask->id),
         ]);
     }
 
     public function update(StoreVideoTaskRequest $request, VideoTask $videoTask, TaskShareService $shareService)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('update', $videoTask);
         $validated = $request->validated();
 
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];
-        unset($validated['shared_user_ids'], $validated['shared_roles']);
+        $dependsOnIds = $validated['depends_on_ids'] ?? null;
+        unset($validated['shared_user_ids'], $validated['shared_roles'], $validated['depends_on_ids']);
 
         $channelId = array_key_exists('channel_id', $validated) ? $validated['channel_id'] : $videoTask->channel_id;
         $locale = array_key_exists('locale', $validated) ? $validated['locale'] : $videoTask->locale;
         $validated['locale'] = $this->resolveTaskLocale($channelId, $locale);
 
-        $videoTask->update($validated);
+        if (array_key_exists('status', $validated)) {
+            $this->dependencies->assertCanPublish($videoTask, $validated['status']);
+        }
+
+        DB::transaction(function () use ($videoTask, $validated, $dependsOnIds) {
+            $videoTask->update($validated);
+
+            if ($dependsOnIds !== null) {
+                $this->dependencies->sync($videoTask, $dependsOnIds);
+            }
+        });
 
         if ($sharedUserIds !== null) {
             $shareService->sync($videoTask, $sharedUserIds, $sharedRoles);
@@ -538,10 +587,20 @@ class VideoTaskController extends Controller
 
     public function destroy(VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
+        Gate::authorize('delete', $videoTask);
 
-        if ($videoTask->created_by !== Auth::id() && ! Auth::user()->hasRole(['Super Admin', 'Admin'])) {
-            abort(403, 'Solo el creador puede eliminar esta tarea');
+        // No se puede borrar una tarea que todavía bloquea a otras: primero hay
+        // que quitar la dependencia o reasignarla.
+        $dependentsCount = $videoTask->dependents()->count();
+
+        if ($dependentsCount > 0) {
+            $message = 'No puedes eliminar una tarea de la que dependen otras tareas.';
+
+            if (request()->wantsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return back()->with('error', $message);
         }
 
         $date = $videoTask->task_date;
@@ -563,8 +622,7 @@ class VideoTaskController extends Controller
 
     public function updateStatus(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('update', $videoTask);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(VideoTaskStatus::values())],
@@ -575,6 +633,8 @@ class VideoTaskController extends Controller
         if ($request->has('youtube_url')) {
             $data['youtube_url'] = $validated['youtube_url'] ?: null;
         }
+
+        $this->dependencies->assertCanPublish($videoTask, $validated['status']);
 
         $videoTask->update($data);
         PlanningCalendarService::bustCache();
@@ -587,8 +647,7 @@ class VideoTaskController extends Controller
 
     public function move(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('update', $videoTask);
 
         $settings = Auth::user()->merged_settings;
         $useBlocks = $settings['use_blocks'];
@@ -632,8 +691,7 @@ class VideoTaskController extends Controller
 
     public function storeSession(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('create', [WorkSession::class, $videoTask]);
 
         $validated = $request->validate([
             'date' => ['required', 'date', 'after_or_equal:'.$videoTask->task_date->format('Y-m-d')],
@@ -673,6 +731,13 @@ class VideoTaskController extends Controller
 
     public function updateSession(Request $request, VideoTask $videoTask, WorkSession $session)
     {
+        // La sesión debe pertenecer a ESTA tarea: sin esto, un editor podía
+        // modificar sesiones de tareas ajenas de la misma empresa pasando su
+        // propio task_id por la URL.
+        abort_unless((int) $session->video_task_id === (int) $videoTask->id, 404);
+
+        $this->authorize('update', $session);
+
         $validated = $request->validate([
             'date' => ['nullable', 'date', 'after_or_equal:'.$videoTask->task_date->format('Y-m-d')],
             'time_range' => ['nullable', 'string', 'max:30'],
@@ -719,8 +784,9 @@ class VideoTaskController extends Controller
 
     public function destroySession(VideoTask $videoTask, WorkSession $session)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        abort_unless((int) $session->video_task_id === (int) $videoTask->id, 404);
+
+        $this->authorize('delete', $session);
 
         $session->delete();
         PlanningCalendarService::bustCache();
@@ -825,8 +891,7 @@ class VideoTaskController extends Controller
 
     public function moveToPending(VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('update', $videoTask);
 
         $videoTask->update(['is_pending' => true]);
         $videoTask->activities()->latest()->first()?->update(['description' => 'Movido a pendiente']);
@@ -837,8 +902,7 @@ class VideoTaskController extends Controller
 
     public function restorePending(Request $request, VideoTask $videoTask)
     {
-        $this->ensureVisible($videoTask);
-        $this->ensureCanEdit($videoTask);
+        Gate::authorize('update', $videoTask);
 
         $settings = Auth::user()->merged_settings;
         $useBlocks = $settings['use_blocks'];
@@ -942,5 +1006,24 @@ class VideoTaskController extends Controller
     private function serializeTask(VideoTask $task): array
     {
         return VideoTaskResource::make($task->load('sessions'))->resolve();
+    }
+
+    /**
+     * Opciones para elegir dependencias en el formulario.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function dependencyOptions(?int $exceptTaskId = null): array
+    {
+        return $this->dependencies->availableTasks($exceptTaskId)
+            ->map(fn (VideoTask $task) => [
+                'id' => $task->id,
+                'title' => $task->title,
+                'task_date' => $task->task_date?->format('Y-m-d'),
+                'status' => $task->status,
+                'status_label' => VideoTaskStatus::labelFor($task->status),
+            ])
+            ->values()
+            ->all();
     }
 }

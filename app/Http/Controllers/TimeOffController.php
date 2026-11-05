@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\AuthorizesAbsences;
 use App\Models\TimeOff;
+use App\Notifications\AbsenceReviewedNotification;
 use App\Services\PlanningCalendarService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -11,12 +11,12 @@ use Inertia\Inertia;
 
 class TimeOffController extends Controller
 {
-    use AuthorizesAbsences;
-
     public function index(Request $request)
     {
         $user = $request->user();
-        $canManage = $this->canManageAbsences($user);
+        $this->authorize('viewAny', TimeOff::class);
+
+        $canManage = $user->can('viewAll', TimeOff::class);
 
         $timeOffs = TimeOff::query()
             ->with('user', 'approver')
@@ -47,6 +47,8 @@ class TimeOffController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorize('create', TimeOff::class);
+
         $validated = $request->validate([
             'date' => ['required', 'date', 'after_or_equal:today'],
             'start_time' => ['nullable', 'date_format:H:i'],
@@ -72,13 +74,15 @@ class TimeOffController extends Controller
 
     public function approve(TimeOff $timeOff)
     {
-        $user = $this->ensureAbsenceApprovable($timeOff);
+        $this->authorize('approve', $timeOff);
 
         $timeOff->update([
             'status' => 'aprobado',
-            'approved_by' => $user->id,
+            'approved_by' => auth()->id(),
             'approved_at' => now(),
         ]);
+
+        $this->notifyRequester($timeOff, 'aprobado');
 
         PlanningCalendarService::bustCache($timeOff->organization_id);
 
@@ -87,16 +91,18 @@ class TimeOffController extends Controller
 
     public function reject(Request $request, TimeOff $timeOff)
     {
-        $this->ensureAbsenceApprovable($timeOff);
+        $this->authorize('reject', $timeOff);
 
         $timeOff->update(['status' => 'rechazado']);
+
+        $this->notifyRequester($timeOff, 'rechazado');
 
         return redirect()->back()->with('error', 'Permiso rechazado.');
     }
 
     public function update(Request $request, TimeOff $timeOff)
     {
-        $this->ensureAbsenceModifiable($timeOff);
+        $this->authorize('update', $timeOff);
 
         if ($timeOff->status === 'aprobado') {
             return back()->with('error', 'No puedes editar permisos aprobados.');
@@ -125,7 +131,7 @@ class TimeOffController extends Controller
 
     public function destroy(TimeOff $timeOff)
     {
-        $this->ensureAbsenceModifiable($timeOff);
+        $this->authorize('delete', $timeOff);
 
         if ($timeOff->status === 'aprobado') {
             return back()->with('error', 'No puedes eliminar permisos aprobados.');
@@ -135,5 +141,24 @@ class TimeOffController extends Controller
         PlanningCalendarService::bustCache($timeOff->organization_id);
 
         return redirect()->back()->with('success', 'Solicitud eliminada.');
+    }
+
+    /**
+     * Notifica al solicitante (in-app + email). Un fallo de correo no debe
+     * revertir la aprobación/rechazo ya guardados.
+     */
+    private function notifyRequester(TimeOff $timeOff, string $status): void
+    {
+        $owner = $timeOff->user;
+
+        if (! $owner || $owner->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            $owner->notify(new AbsenceReviewedNotification(auth()->user(), $timeOff, 'time_off', $status));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

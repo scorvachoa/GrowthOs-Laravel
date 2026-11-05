@@ -42,6 +42,10 @@ class UserService
 
     public function create(array $data): User
     {
+        // El rol se resuelve ANTES de crear: si no existe o no se puede
+        // asignar, no debe quedar un usuario a medio crear en la base.
+        $role = ! empty($data['role']) ? $this->resolveRole($data['role']) : null;
+
         $user = User::create([
             'organization_id' => Auth::user()->activeOrganizationId(),
             'name' => $data['name'],
@@ -49,8 +53,8 @@ class UserService
             'password' => Hash::make($data['password']),
         ]);
 
-        if (! empty($data['role'])) {
-            $user->assignRole($this->resolveRole($data['role']));
+        if ($role) {
+            $user->assignRole($role);
         }
 
         return $user;
@@ -58,6 +62,10 @@ class UserService
 
     public function update(User $user, array $data): User
     {
+        // Igual que en create: validar el rol antes de escribir evita dejar
+        // nombre/email actualizados con un rol inválido a medias.
+        $role = ! empty($data['role']) ? $this->resolveRole($data['role']) : null;
+
         $user->update([
             'name' => $data['name'],
             'email' => $data['email'],
@@ -69,8 +77,8 @@ class UserService
             ]);
         }
 
-        if (! empty($data['role'])) {
-            $user->syncRoles([$this->resolveRole($data['role'])]);
+        if ($role) {
+            $user->syncRoles([$role]);
             // El middleware de Inertia cachea roles/permisos 5 min por usuario.
             Cache::forget("inertia:user:{$user->id}:roles");
             Cache::forget("inertia:user:{$user->id}:permissions");

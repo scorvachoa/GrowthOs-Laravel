@@ -198,17 +198,14 @@ class PlanningController extends Controller
         $request->validate(['fecha' => ['required', 'date']]);
 
         $user = Auth::user();
-        $isManager = $user->hasRole(['Super Admin', 'Admin']);
 
-        $query = DayObservation::query()
+        // La observación es personal: una por usuario y día. Ni siquiera un
+        // manager lee la nota de otro (el mapa del calendario usa la misma regla).
+        $obs = DayObservation::query()
             ->where('organization_id', $user->activeOrganizationId())
-            ->where('task_date', $request->string('fecha'));
-
-        if (! $isManager) {
-            $query->where('created_by', $user->id);
-        }
-
-        $obs = $query->first();
+            ->where('task_date', $request->string('fecha'))
+            ->where('created_by', $user->id)
+            ->first();
 
         return response()->json([
             'notes' => $obs?->notes ?? '',

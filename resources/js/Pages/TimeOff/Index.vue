@@ -144,7 +144,7 @@ const typeLabels = { medico: 'Médico', personal: 'Personal', tramite: 'Trámite
         <div class="space-y-6">
             <PageHeader title="Permisos">
                 <SearchInput v-model="search" />
-                <button @click="openForm"
+                <button v-if="can('create time off')" @click="openForm"
                     class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center justify-center gap-2 transition">
                     <Plus class="w-4 h-4" /> Solicitar permiso
                 </button>

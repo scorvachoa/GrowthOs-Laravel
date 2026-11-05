@@ -17,7 +17,22 @@ class TaskShareService
      */
     public function sync(object $task, array $userIds, array $roles = [], bool $existingScopedToAuthor = false): void
     {
-        $currentUserId = auth()->id();
+        $currentUserId = (int) auth()->id();
+        $orgId = auth()->user()?->activeOrganizationId();
+
+        // Defensa en profundidad: los FormRequests ya acotan los ids a la
+        // empresa activa, pero cualquier punto de escritura nuevo (o un id
+        // colado entre la validación y el guardado) no debe poder compartir
+        // una tarea con un usuario de otra empresa.
+        $allowedIds = null;
+        if ($orgId) {
+            $allowedIds = User::query()
+                ->where('organization_id', $orgId)
+                ->whereIn('id', collect($userIds)->map(fn ($id) => (int) $id)->all())
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
 
         $existingQuery = $task->shares();
         if ($existingScopedToAuthor) {
@@ -32,7 +47,13 @@ class TaskShareService
         $taskType = $task instanceof VideoTask ? 'video_task' : 'extra_task';
 
         foreach ($userIds as $idx => $userId) {
-            if ((int) $userId === $currentUserId) {
+            $userId = (int) $userId;
+
+            if ($userId === $currentUserId) {
+                continue;
+            }
+
+            if ($allowedIds !== null && ! in_array($userId, $allowedIds, true)) {
                 continue;
             }
 
@@ -42,7 +63,7 @@ class TaskShareService
                 'role' => $roles[$idx] ?? 'editor',
             ]);
 
-            if (! in_array((int) $userId, $existing, true)) {
+            if (! in_array($userId, $existing, true)) {
                 User::find($userId)?->notify(new TaskSharedNotification(
                     auth()->user(), $task, $taskType, $share
                 ));

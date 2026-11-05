@@ -4,9 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Idea;
 use App\Models\Organization;
+use App\Models\TaskShare;
 use App\Models\User;
 use App\Models\VideoTask;
+use App\Notifications\TaskSharedNotification;
+use App\Services\TaskShareService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -232,6 +238,172 @@ class TenancyGuardTest extends TestCase
         $this->assertDatabaseHas('users', [
             'id' => $this->adminB->id,
             'organization_id' => $this->orgB->id,
+        ]);
+    }
+
+    public function test_org_admin_cannot_update_another_organization(): void
+    {
+        $originalName = $this->orgB->name;
+
+        $this->actingAs($this->adminA)
+            ->put('/company/'.$this->orgB->id, ['name' => 'Empresa Secuestrada'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('organizations', [
+            'id' => $this->orgB->id,
+            'name' => $originalName,
+        ]);
+        $this->assertDatabaseMissing('organizations', ['name' => 'Empresa Secuestrada']);
+    }
+
+    public function test_org_admin_can_still_update_own_organization(): void
+    {
+        $this->actingAs($this->adminA)
+            ->put('/company/'.$this->orgA->id, ['name' => 'Org A Renombrada'])
+            ->assertRedirect(route('company.index'));
+
+        $this->assertDatabaseHas('organizations', [
+            'id' => $this->orgA->id,
+            'name' => 'Org A Renombrada',
+        ]);
+    }
+
+    public function test_video_task_form_rejects_share_with_user_from_another_organization(): void
+    {
+        $task = VideoTask::factory()->create([
+            'organization_id' => $this->orgA->id,
+            'created_by' => $this->adminA->id,
+            'task_date' => Carbon::parse('next monday'),
+            'time_range' => '16:00-18:00',
+            'is_pending' => false,
+        ]);
+
+        $this->actingAs($this->adminA)
+            ->put('/tasks/'.$task->id, [
+                'task_date' => $task->task_date->format('Y-m-d'),
+                'time_range' => $task->time_range,
+                'title' => 'Tarea con share ajeno',
+                'status' => 'pending',
+                'shared_user_ids' => [$this->adminB->id],
+                'shared_roles' => ['editor'],
+            ])
+            ->assertSessionHasErrors('shared_user_ids.0');
+
+        $this->assertDatabaseMissing('task_sharings', [
+            'shareable_id' => $task->id,
+            'shared_with_user_id' => $this->adminB->id,
+        ]);
+    }
+
+    public function test_extra_task_form_rejects_share_with_user_from_another_organization(): void
+    {
+        $this->actingAs($this->adminA)
+            ->post('/tasks/extra', [
+                'task_date' => Carbon::parse('next monday')->format('Y-m-d'),
+                'time_range' => '09:00-10:00',
+                'title' => 'Extra con share ajeno',
+                'status' => 'pending',
+                'location' => 'oficina',
+                'shared_user_ids' => [$this->adminB->id],
+                'shared_roles' => ['editor'],
+            ])
+            ->assertSessionHasErrors('shared_user_ids.0');
+
+        $this->assertDatabaseCount('extra_tasks', 0);
+        $this->assertDatabaseCount('task_sharings', 0);
+    }
+
+    public function test_task_share_service_ignores_users_from_another_organization(): void
+    {
+        $this->actingAs($this->adminA);
+
+        app(TaskShareService::class)->sync($this->taskA, [$this->adminB->id], ['editor']);
+
+        $this->assertDatabaseMissing('task_sharings', [
+            'shareable_id' => $this->taskA->id,
+            'shared_with_user_id' => $this->adminB->id,
+        ]);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_task_share_service_still_shares_with_own_organization(): void
+    {
+        $colleague = User::factory()->create(['organization_id' => $this->orgA->id]);
+        $colleague->assignRole('Employee');
+
+        $this->actingAs($this->adminA);
+
+        app(TaskShareService::class)->sync($this->taskA, [$colleague->id], ['reader']);
+
+        $this->assertDatabaseHas('task_sharings', [
+            'shareable_id' => $this->taskA->id,
+            'shared_with_user_id' => $colleague->id,
+            'role' => 'reader',
+        ]);
+    }
+
+    public function test_notification_history_ignores_shares_from_other_organizations(): void
+    {
+        // Share aceptado en la empresa B, pero referenciado por una notificación
+        // de un usuario de la empresa A (escenario que el filtro por rol metía
+        // en la lista por no acotar TaskShare a la empresa activa).
+        $foreignTask = VideoTask::factory()->create([
+            'organization_id' => $this->orgB->id,
+            'created_by' => $this->adminB->id,
+        ]);
+
+        $foreignShare = TaskShare::create([
+            'shareable_type' => VideoTask::class,
+            'shareable_id' => $foreignTask->id,
+            'organization_id' => $this->orgB->id,
+            'shared_with_user_id' => $this->adminA->id,
+            'shared_by_user_id' => $this->adminB->id,
+            'accepted_at' => now(),
+            'role' => 'editor',
+        ]);
+
+        // Control: un share propio de la empresa A que sí debe aparecer.
+        $ownShare = TaskShare::create([
+            'shareable_type' => VideoTask::class,
+            'shareable_id' => $this->taskA->id,
+            'organization_id' => $this->orgA->id,
+            'shared_with_user_id' => $this->adminA->id,
+            'shared_by_user_id' => $this->adminA->id,
+            'accepted_at' => now(),
+            'role' => 'reader',
+        ]);
+
+        $this->makeNotification($this->adminA, $foreignShare->id, 'Compartida desde otra empresa');
+        $this->makeNotification($this->adminA, $ownShare->id, 'Compartida en mi empresa');
+
+        $this->actingAs($this->adminA)
+            ->get('/notifications?status=accepted')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Notifications/Index')
+                ->has('notifications.data', 1)
+                ->where('notifications.data.0.data.task_share_id', $ownShare->id));
+    }
+
+    private function makeNotification(User $user, int $shareId, string $message): void
+    {
+        DatabaseNotification::create([
+            'id' => (string) Str::uuid(),
+            'type' => TaskSharedNotification::class,
+            'notifiable_type' => User::class,
+            'notifiable_id' => $user->id,
+            'data' => [
+                'task_share_id' => $shareId,
+                'message' => $message,
+                'task_title' => 'Tarea de prueba',
+                'task_type' => 'video_task',
+                'task_id' => 1,
+                'task_date' => '2026-11-03',
+                'shared_by_user_id' => $this->adminB->id,
+                'shared_by_user_name' => $this->adminB->name,
+                'action_url' => '/planning',
+            ],
+            'read_at' => null,
         ]);
     }
 }

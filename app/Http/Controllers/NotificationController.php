@@ -50,10 +50,11 @@ class NotificationController extends Controller
             } elseif ($status === 'read') {
                 $query->whereNotNull('read_at');
             } elseif ($status === 'accepted') {
-                $shareIds = TaskShare::whereNotNull('accepted_at')->pluck('id');
+                $shareIds = TaskShare::where('organization_id', $user->activeOrganizationId())
+                    ->whereNotNull('accepted_at')->pluck('id');
                 $query->whereIn('data->task_share_id', $shareIds);
             } elseif ($status === 'rejected') {
-                $shareIds = TaskShare::pluck('id');
+                $shareIds = TaskShare::where('organization_id', $user->activeOrganizationId())->pluck('id');
                 $query->whereNotNull('data->task_share_id')
                     ->whereNotIn('data->task_share_id', $shareIds);
             }

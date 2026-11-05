@@ -138,47 +138,33 @@ class IdeaController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, Idea $idea)
     {
         $validated = $request->validate([
             'content' => ['required', 'string', 'max:65535'],
         ]);
 
-        $idea = Idea::query()->findOrFail($id);
-
-        $user = $request->user();
-        if (! $user->hasRole(['Super Admin', 'Admin']) && $idea->created_by !== $user->id) {
-            abort(403, 'No tienes permiso para editar esta idea');
-        }
+        $this->authorize('update', $idea);
 
         $this->ideaService->update($idea, $validated);
 
         return redirect()->back()->with('success', 'Idea actualizada');
     }
 
-    public function destroy($id)
+    public function destroy(Idea $idea)
     {
-        $idea = Idea::query()->findOrFail($id);
-
-        $user = request()->user();
-        if (! $user->hasRole(['Super Admin', 'Admin']) && $idea->created_by !== $user->id) {
-            abort(403, 'No tienes permiso para eliminar esta idea');
-        }
+        $this->authorize('delete', $idea);
 
         $this->ideaService->delete($idea);
 
         return redirect()->back()->with('success', 'Idea eliminada');
     }
 
-    public function toggleUsed(Request $request, $id)
+    public function toggleUsed(Request $request, Idea $idea)
     {
         $validated = $request->validate(['used' => ['required', 'boolean']]);
-        $idea = Idea::query()->findOrFail($id);
 
-        $user = $request->user();
-        if (! $user->hasRole(['Super Admin', 'Admin']) && $idea->created_by !== $user->id) {
-            abort(403, 'No tienes permiso para modificar esta idea');
-        }
+        $this->authorize('update', $idea);
 
         $this->ideaService->toggleUsed($idea, $validated['used']);
 
@@ -195,7 +181,7 @@ class IdeaController extends Controller
         ]);
 
         $ideas = Idea::whereIn('id', $validated['ids']);
-        if (! $request->user()->hasRole('Super Admin') && ! $request->user()->hasRole('Admin')) {
+        if (! $request->user()->can('viewAll', Idea::class)) {
             $ideas->where('created_by', $request->user()->id);
         }
         $ids = $ideas->pluck('id')->toArray();

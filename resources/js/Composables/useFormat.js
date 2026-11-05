@@ -37,7 +37,15 @@ export function useFormat() {
         return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' }).replace('.', '')
     }
 
-    return { formatDate, formatDateTime, formatShortDate, formatChartDate }
+    /** 1500 → '1.5K' | 2000000 → '2.0M' (métricas de redes sociales) */
+    function formatNumber(value) {
+        if (value === null || value === undefined) return '—'
+        if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M'
+        if (value >= 1000) return (value / 1000).toFixed(1) + 'K'
+        return value.toLocaleString()
+    }
+
+    return { formatDate, formatDateTime, formatShortDate, formatChartDate, formatNumber }
 }
 
 function toDate(value) {

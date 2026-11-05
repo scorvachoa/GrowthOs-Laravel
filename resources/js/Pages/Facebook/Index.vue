@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { router, usePage, Link } from '@inertiajs/vue3'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useTimeAgo } from '@/Composables/useTimeAgo'
 import { useFormat } from '@/Composables/useFormat'
+import { useSocialHub } from '@/Composables/useSocialHub'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import StatCard from '@/Components/UI/StatCard.vue'
@@ -28,6 +29,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, 
 const { can } = usePermissions()
 const page = usePage()
 const { timeAgo } = useTimeAgo()
+const { formatDateTime: formatDate, formatNumber } = useFormat()
 
 const props = defineProps({
     connection: Object,
@@ -39,272 +41,39 @@ const props = defineProps({
 
 const facebookToken = ref('')
 const facebookError = computed(() => page.props.errors?.facebook_token || null)
-
-const rangeDays = ref([7, 28, 90].includes(props.days) ? props.days : 28)
-const comparePrev = ref(true)
 const previewPost = ref(null)
-
-watch(rangeDays, (value) => {
-    router.reload({
-        only: ['insights'],
-        data: { days: value },
-        preserveState: true,
-        preserveScroll: true,
-    })
-})
 
 const posts = computed(() => props.feed?.posts ?? [])
 const feedError = computed(() => props.feed?.error ?? false)
-const insightsReady = computed(() => props.insights?.available && (props.insights?.days?.length ?? 0) > 0)
 
-const formatNumber = (n) => {
-    if (n === null || n === undefined) return '—'
-    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
-    if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
-    return n.toLocaleString()
-}
-
-const { formatDateTime: formatDate, formatChartDate } = useFormat()
-
-const deltaInfo = (current, previous) => {
-    if (previous === null || previous === undefined || previous === 0) return null
-    const pct = Math.round(((current - previous) / previous) * 100)
-    return { pct, up: pct >= 0 }
-}
-
-const deltas = computed(() => {
-    const t = props.insights?.totals
-    const p = props.insights?.previous_totals
-    if (!t || !p) return {}
-    return {
-        views: deltaInfo(t.views, p.views),
-        engagements: deltaInfo(t.engagements, p.engagements),
-        video_views: deltaInfo(t.video_views, p.video_views),
-    }
-})
-
-const engagementOf = (p) => (p.likes || 0) + (p.comments || 0)
-
-const topPosts = computed(() =>
-    [...posts.value].sort((a, b) => engagementOf(b) - engagementOf(a)).slice(0, 3)
-)
-
-const rankOf = (id) => topPosts.value.findIndex(p => p.id === id)
-
-const lastPost = computed(() => posts.value[0] || null)
-
-const daysSinceLastPost = computed(() => {
-    const iso = lastPost.value?.created_time
-    if (!iso) return null
-    const diff = Date.now() - new Date(iso).getTime()
-    if (isNaN(diff)) return null
-    return Math.max(0, Math.floor(diff / 86400000))
-})
-
-const postStreak = computed(() => {
-    if (!lastPost.value?.created_time) return 0
-    const dates = new Set()
-    posts.value.forEach(p => {
-        if (!p.created_time) return
-        const d = new Date(p.created_time)
-        if (!isNaN(d.getTime())) dates.add(`${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`)
-    })
-    const cur = new Date(lastPost.value.created_time)
-    cur.setHours(12, 0, 0, 0)
-    let streak = 0
-    while (dates.has(`${cur.getFullYear()}-${cur.getMonth() + 1}-${cur.getDate()}`)) {
-        streak++
-        cur.setDate(cur.getDate() - 1)
-    }
-    return streak
-})
-
-const weekdayStats = computed(() => {
-    const days = props.insights?.days
-    if (!days || days.length < 14) return null
-    const names = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
-    const short = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-    const sums = Array(7).fill(0)
-    const counts = Array(7).fill(0)
-    days.forEach(d => {
-        const wd = new Date(d.date + 'T12:00:00').getDay()
-        sums[wd] += (d.engagements || 0)
-        counts[wd]++
-    })
-    const avgs = sums.map((s, i) => counts[i] ? s / counts[i] : 0)
-    const max = Math.max(...avgs)
-    if (max <= 0) return null
-    return { short, avgs, max, best: avgs.indexOf(max), bestName: names[avgs.indexOf(max)] }
-})
-
-const health = computed(() => {
-    const d = daysSinceLastPost.value
-    if (d === null) return { label: 'Sin publicaciones', tone: 'gray' }
-    if (d <= 1) return { label: 'Al día', tone: 'green' }
-    if (d <= 3) return { label: `${d} días sin publicar`, tone: 'amber' }
-    return { label: `${d} días sin publicar`, tone: 'red' }
-})
-
-const postsThisMonth = computed(() => {
-    const now = new Date()
-    return posts.value.filter(p => {
-        const d = p.created_time ? new Date(p.created_time) : null
-        return d && !isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-    }).length
+const {
+    rangeDays,
+    comparePrev,
+    insightsReady,
+    deltas,
+    topItems: topPosts,
+    rankOf,
+    lastItem: lastPost,
+    postStreak,
+    weekdayStats,
+    health,
+    thisMonthCount: postsThisMonth,
+    feedTotals,
+    avgEngagement,
+    chartData,
+    chartOptions,
+} = useSocialHub(props, {
+    items: () => posts.value,
+    dateField: 'created_time',
+    weekdayMetric: 'engagements',
+    deltaKeys: ['views', 'engagements', 'video_views'],
+    metrics: [
+        { key: 'views', label: 'Vistas', color: '#1877f2', rgb: '24,119,242', alpha: '0.12' },
+        { key: 'engagements', label: 'Interacciones', color: '#f59e0b', rgb: '245,158,11', alpha: '0.10' },
+    ],
 })
 
 const pageUrl = computed(() => props.connection ? `https://facebook.com/${props.connection.page_id}` : null)
-
-const feedTotals = computed(() => {
-    const t = { likes: 0, comments: 0 }
-    posts.value.forEach(p => {
-        t.likes += p.likes || 0
-        t.comments += p.comments || 0
-    })
-    return t
-})
-
-const avgEngagement = computed(() => {
-    if (!posts.value.length) return 0
-    return Math.round((feedTotals.value.likes + feedTotals.value.comments) / posts.value.length)
-})
-
-const chartData = computed(() => {
-    const days = props.insights?.days
-    if (!days || days.length < 2) return null
-    const isDark = document.documentElement.classList.contains('dark')
-
-    const datasets = [
-        {
-            label: 'Vistas',
-            data: days.map(d => d.views),
-            fill: true,
-            borderColor: '#1877f2',
-            backgroundColor: 'rgba(24,119,242,0.12)',
-            tension: 0.35,
-            pointRadius: 3,
-            pointHoverRadius: 6,
-            pointBackgroundColor: '#1877f2',
-            pointBorderColor: isDark ? '#1f2937' : '#ffffff',
-            pointBorderWidth: 2,
-            borderWidth: 2.5,
-        },
-        {
-            label: 'Interacciones',
-            data: days.map(d => d.engagements),
-            fill: true,
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.10)',
-            tension: 0.35,
-            pointRadius: 3,
-            pointHoverRadius: 6,
-            pointBackgroundColor: '#f59e0b',
-            pointBorderColor: isDark ? '#1f2937' : '#ffffff',
-            pointBorderWidth: 2,
-            borderWidth: 2.5,
-        },
-    ]
-
-    const prev = props.insights?.previous_days
-
-    if (comparePrev.value && prev && prev.length) {
-        const offset = days.length - prev.length
-        const align = (key) => days.map((_, i) => {
-            const j = i - offset
-            return j >= 0 && j < prev.length ? prev[j][key] : null
-        })
-
-        datasets.push(
-            {
-                label: 'Vistas (periodo anterior)',
-                data: align('views'),
-                fill: false,
-                borderColor: 'rgba(24,119,242,0.4)',
-                backgroundColor: 'transparent',
-                borderDash: [5, 4],
-                tension: 0.35,
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                borderWidth: 1.5,
-            },
-            {
-                label: 'Interacciones (periodo anterior)',
-                data: align('engagements'),
-                fill: false,
-                borderColor: 'rgba(245,158,11,0.4)',
-                backgroundColor: 'transparent',
-                borderDash: [5, 4],
-                tension: 0.35,
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                borderWidth: 1.5,
-            }
-        )
-    }
-
-    return {
-        labels: days.map(d => formatChartDate(d.date)),
-        datasets,
-    }
-})
-
-const chartOptions = computed(() => {
-    const isDark = document.documentElement.classList.contains('dark')
-    const gridColor = isDark ? 'rgba(75,85,99,0.3)' : 'rgba(226,232,240,0.8)'
-    const tickColor = isDark ? '#6b7280' : '#9ca3af'
-
-    return {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: { duration: 600 },
-        interaction: { intersect: false, mode: 'index' },
-        plugins: {
-            tooltip: {
-                enabled: true,
-                backgroundColor: isDark ? '#111827' : '#1f2937',
-                titleFont: { size: 12, weight: '600' },
-                bodyFont: { size: 11 },
-                padding: 12,
-                cornerRadius: 8,
-                borderColor: isDark ? 'rgba(75,85,99,0.5)' : 'rgba(255,255,255,0.1)',
-                borderWidth: 1,
-                displayColors: false,
-            },
-            legend: {
-                display: true,
-                position: 'top',
-                align: 'end',
-                labels: {
-                    color: tickColor,
-                    usePointStyle: true,
-                    pointStyle: 'circle',
-                    boxWidth: 8,
-                    font: { size: 11 },
-                },
-            },
-        },
-        scales: {
-            x: {
-                grid: { display: false },
-                ticks: { color: tickColor, font: { size: 10 }, maxTicksLimit: 10 },
-            },
-            y: {
-                grid: { color: gridColor },
-                border: { display: false },
-                ticks: {
-                    color: tickColor,
-                    font: { size: 10 },
-                    padding: 4,
-                    callback: (v) => {
-                        if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M'
-                        if (v >= 1000) return (v / 1000).toFixed(1) + 'K'
-                        return v
-                    },
-                },
-            },
-        },
-    }
-})
 
 function connectFacebook() {
     const token = facebookToken.value.trim()

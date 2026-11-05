@@ -7,15 +7,13 @@ use App\Http\Resources\ExtraTaskResource;
 use App\Models\ExtraTask;
 use App\Services\PlanningCalendarService;
 use App\Services\TaskShareService;
-use App\Traits\TaskAuthorization;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ExtraTaskController extends Controller
 {
-    use TaskAuthorization;
-
     public function index(Request $request)
     {
         Gate::authorize('viewAny', ExtraTask::class);
@@ -62,8 +60,7 @@ class ExtraTaskController extends Controller
 
     public function update(StoreExtraTaskRequest $request, ExtraTask $extraTask, TaskShareService $shareService)
     {
-        $this->ensureVisible($extraTask);
-        $this->ensureCanEdit($extraTask);
+        Gate::authorize('update', $extraTask);
         $validated = $request->validated();
 
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
@@ -86,16 +83,51 @@ class ExtraTaskController extends Controller
 
     public function destroy(ExtraTask $extraTask)
     {
-        $this->ensureVisible($extraTask);
-
-        if ($extraTask->created_by !== auth()->id() && ! auth()->user()->hasRole(['Super Admin', 'Admin'])) {
-            abort(403, 'Solo el creador puede eliminar esta tarea');
-        }
+        Gate::authorize('delete', $extraTask);
 
         $extraTask->delete();
         PlanningCalendarService::bustCache();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Mueve la tarea extra a otra fecha/bloque (drag & drop del calendario
+     * semanal). Se rechaza si el bloque ya tiene otra tarea extra.
+     */
+    public function move(Request $request, ExtraTask $extraTask)
+    {
+        Gate::authorize('update', $extraTask);
+
+        $validated = $request->validate([
+            'task_date' => ['required', 'date'],
+            'time_range' => ['required', 'string', 'max:32'],
+        ]);
+
+        $conflict = ExtraTask::query()
+            ->where('task_date', '>=', $validated['task_date'])
+            ->where('task_date', '<', Carbon::parse($validated['task_date'])->addDay())
+            ->where('time_range', $validated['time_range'])
+            ->where('id', '!=', $extraTask->id)
+            ->exists();
+
+        if ($conflict) {
+            throw ValidationException::withMessages([
+                'time_range' => 'Ese bloque ya tiene otra tarea extra.',
+            ]);
+        }
+
+        $extraTask->update([
+            'task_date' => $validated['task_date'],
+            'time_range' => $validated['time_range'],
+        ]);
+
+        PlanningCalendarService::bustCache();
+
+        return response()->json([
+            'ok' => true,
+            'task' => $this->serialize($extraTask),
+        ]);
     }
 
     private function serialize(ExtraTask $task): array

@@ -27,7 +27,9 @@ class PhrasesController extends Controller
         try {
             $phrases = $this->ai->generatePhrases($script);
         } catch (\Throwable $e) {
-            return response()->json(['error' => 'Error al generar frases: '.$e->getMessage()], 502);
+            report($e);
+
+            return response()->json(['error' => 'No se pudieron generar las frases con IA. Inténtalo de nuevo.'], 502);
         }
 
         $video = $this->resolveVideo($validated, $idea, $script, $phrases);
@@ -59,17 +61,19 @@ class PhrasesController extends Controller
         try {
             $copy = $this->ai->generateCopy($script);
         } catch (\Throwable $e) {
-            $copyError = $e->getMessage();
+            report($e);
+            $copyError = 'No se pudo generar el copy. Inténtalo de nuevo.';
         }
 
         try {
             $phrases = $this->ai->generatePhrases($script);
         } catch (\Throwable $e) {
-            $phrasesError = $e->getMessage();
+            report($e);
+            $phrasesError = 'No se pudieron generar las frases. Inténtalo de nuevo.';
         }
 
         if ($copy === null && $phrases === null) {
-            return response()->json(['error' => 'Error al generar contenido: '.($copyError || $phrasesError)], 502);
+            return response()->json(['error' => 'No se pudo generar contenido con IA. Inténtalo de nuevo.'], 502);
         }
 
         $video = $this->resolveVideoWithBoth($validated, $idea, $script, $copy, $phrases);

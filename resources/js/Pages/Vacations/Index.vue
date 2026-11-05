@@ -117,7 +117,7 @@ function submitEdit() {
                     Días disponibles: <span class="font-semibold text-indigo-600 dark:text-indigo-400">{{ remaining_days }}</span> / 30
                 </template>
                 <SearchInput v-model="search" />
-                <button @click="openForm" :disabled="remaining_days === 0"
+                <button v-if="can('create vacations')" @click="openForm" :disabled="remaining_days === 0"
                     class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
                     <Plus class="w-4 h-4" /> Solicitar
                 </button>

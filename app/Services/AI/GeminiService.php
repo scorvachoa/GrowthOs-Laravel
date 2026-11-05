@@ -115,7 +115,18 @@ class GeminiService
         if ($response->failed()) {
             $status = $response->status();
             $body = $response->body();
-            throw new \RuntimeException("Gemini API error ({$status}): {$body}");
+
+            // Logueamos el body completo para diagnóstico, pero NUNCA lo incluimos
+            // en la excepción: el mensaje llega al cliente y filtraría el prompt,
+            // IDs de proyecto internos, etc. El status sí se conserva porque
+            // isRateLimitError() lo usa para clasificar 429/retry.
+            Log::warning('Gemini API error', [
+                'status' => $status,
+                'model' => self::MODEL_NAME,
+                'body' => mb_substr($body, 0, 2000),
+            ]);
+
+            throw new \RuntimeException("Gemini API error ({$status})");
         }
 
         $data = $response->json();

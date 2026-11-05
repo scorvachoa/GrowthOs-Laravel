@@ -4,9 +4,17 @@ namespace App\Policies;
 
 use App\Models\Channel;
 use App\Models\User;
+use App\Policies\Concerns\ChecksTenant;
 
+/**
+ * Los canales se administran desde la empresa (`create/edit/delete empresa`).
+ * El binding de ruta ya está acotado por el global scope de organización; la
+ * policy añade el chequeo explícito de permiso + empresa.
+ */
 class ChannelPolicy
 {
+    use ChecksTenant;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view empresa');
@@ -33,10 +41,5 @@ class ChannelPolicy
     {
         return $user->can('delete empresa')
             && $this->inOrg($user, $channel);
-    }
-
-    private function inOrg(User $user, Channel $channel): bool
-    {
-        return $channel->organization_id === $user->activeOrganizationId();
     }
 }

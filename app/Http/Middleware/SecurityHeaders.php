@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
@@ -15,6 +16,13 @@ class SecurityHeaders
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Per-request nonce shared with the Blade view so the two inline scripts
+        // (Ziggy @routes + the theme bootstrap) can be allowed by CSP without
+        // resorting to 'unsafe-inline'. View::share makes it available as
+        // $cspNonce in every view rendered during this request.
+        $nonce = base64_encode(random_bytes(16));
+        View::share('cspNonce', $nonce);
+
         $response = $next($request);
 
         // Prevent clickjacking
@@ -34,7 +42,27 @@ class SecurityHeaders
 
         // Content Security Policy - prevent XSS and data injection
         [$devHttp, $devWs] = $this->viteDevSources();
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'{$devHttp}; style-src 'self' 'unsafe-inline' https://fonts.bunny.net{$devHttp}; img-src 'self' data: https:; media-src 'self' data: https:; font-src 'self' data: https://fonts.bunny.net; connect-src 'self' https://fonts.bunny.net{$devHttp}{$devWs}; frame-src https://www.youtube.com https://www.tiktok.com;");
+
+        // script-src uses a per-request nonce (covers Ziggy @routes + theme script).
+        // 'unsafe-eval' is only kept in local (Vite/Vue dev tooling); production runs
+        // without it. 'unsafe-inline' is intentionally dropped from script-src.
+        $scriptSrc = "script-src 'self' 'nonce-{$nonce}'";
+        if (config('app.env') === 'local') {
+            $scriptSrc .= " 'unsafe-eval'";
+        }
+        $scriptSrc .= $devHttp;
+
+        $csp = "default-src 'self'; "
+            .$scriptSrc.';'
+            ." style-src 'self' 'unsafe-inline' https://fonts.bunny.net{$devHttp};"
+            ." img-src 'self' data: https:;"
+            ." media-src 'self' data: https:;"
+            ." font-src 'self' data: https://fonts.bunny.net;"
+            ." connect-src 'self' https://fonts.bunny.net{$devHttp}{$devWs};"
+            .' frame-src https://www.youtube.com https://www.tiktok.com;'
+            ." object-src 'none'; base-uri 'self'; form-action 'self'";
+
+        $response->headers->set('Content-Security-Policy', $csp);
 
         // Prevent cross-domain policy loading
         $response->headers->set('X-Permitted-Cross-Domain-Policies', 'none');

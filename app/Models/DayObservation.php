@@ -22,4 +22,12 @@ class DayObservation extends Model
             'task_date' => 'date:Y-m-d',
         ];
     }
+
+    /**
+     * Autor de la nota (una observación por usuario y día).
+     */
+    public function author()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 }

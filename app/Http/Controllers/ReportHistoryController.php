@@ -13,11 +13,15 @@ class ReportHistoryController extends Controller
     {
         $perPage = min(max((int) $request->input('per_page', 10), 5), 100);
         $user = $request->user();
-        $isManager = $user->hasRole(['Super Admin', 'Admin']);
+
+        $this->authorize('viewAny', ReportHistory::class);
 
         $histories = ReportHistory::query()
             ->with('user')
-            ->when(! $isManager, fn ($q) => $q->where('user_id', $user->id))
+            ->when(
+                ! $user->can('viewAll', ReportHistory::class),
+                fn ($q) => $q->where('user_id', $user->id)
+            )
             ->when(
                 $request->search,
                 fn ($q, $search) => $q->where(function ($q) use ($search) {
@@ -50,10 +54,7 @@ class ReportHistoryController extends Controller
 
     public function download(ReportHistory $reportHistory)
     {
-        $user = request()->user();
-        if (! $user->hasRole(['Super Admin', 'Admin']) && $reportHistory->user_id !== $user->id) {
-            abort(403, 'No tienes permiso para descargar este reporte');
-        }
+        $this->authorize('download', $reportHistory);
 
         $filePath = 'reports/'.$reportHistory->filename;
 
@@ -68,10 +69,7 @@ class ReportHistoryController extends Controller
 
     public function destroy(ReportHistory $reportHistory)
     {
-        $user = request()->user();
-        if (! $user->hasRole(['Super Admin', 'Admin']) && $reportHistory->user_id !== $user->id) {
-            abort(403, 'No tienes permiso para eliminar este reporte');
-        }
+        $this->authorize('delete', $reportHistory);
 
         $filePath = 'reports/'.$reportHistory->filename;
         if (Storage::disk('local')->exists($filePath)) {

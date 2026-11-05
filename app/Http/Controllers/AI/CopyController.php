@@ -27,7 +27,9 @@ class CopyController extends Controller
         try {
             $copy = $this->ai->generateCopy($script);
         } catch (\Throwable $e) {
-            return response()->json(['error' => 'Error al generar copy: '.$e->getMessage()], 502);
+            report($e);
+
+            return response()->json(['error' => 'No se pudo generar el copy con IA. Inténtalo de nuevo.'], 502);
         }
 
         $video = $this->resolveVideo($validated, $idea, $script, $copy);

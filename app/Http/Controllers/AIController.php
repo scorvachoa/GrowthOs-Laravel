@@ -15,6 +15,7 @@ use App\Support\TimeRange;
 use App\Support\WorkBlocks;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -63,21 +64,10 @@ class AIController extends Controller
             : GeneratedVideo::query();
     }
 
-    private function ensureVisible(GeneratedVideo $video): void
-    {
-        $user = auth()->user();
-        if ($user->hasRole(['Super Admin', 'Admin'])) {
-            return;
-        }
-        if ($video->user_id !== $user->id) {
-            abort(403, 'No tienes permiso para acceder a este video');
-        }
-    }
-
     public function show(int $id)
     {
-        $video = GeneratedVideo::findOrFail($id);
-        $this->ensureVisible($video);
+        $video = $this->baseQuery()->findOrFail($id);
+        Gate::authorize('view', $video);
 
         return response()->json(
             GeneratedVideoResource::make($video)->resolve()
@@ -86,8 +76,8 @@ class AIController extends Controller
 
     public function destroy(int $id)
     {
-        $video = GeneratedVideo::findOrFail($id);
-        $this->ensureVisible($video);
+        $video = $this->baseQuery()->findOrFail($id);
+        Gate::authorize('delete', $video);
         $video->delete();
 
         return response()->json(['ok' => true]);
@@ -148,8 +138,8 @@ class AIController extends Controller
 
     public function downloadTxt(int $id)
     {
-        $video = GeneratedVideo::findOrFail($id);
-        $this->ensureVisible($video);
+        $video = $this->baseQuery()->findOrFail($id);
+        Gate::authorize('download', $video);
 
         $lines = [
             'IDEA',

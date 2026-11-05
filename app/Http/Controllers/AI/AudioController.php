@@ -42,7 +42,9 @@ class AudioController extends Controller
         try {
             $response = $this->elevenLabs->generateAudio($script);
         } catch (\Throwable $e) {
-            return response()->json(['error' => 'Error al generar audio: '.$e->getMessage()], 502);
+            report($e);
+
+            return response()->json(['error' => 'No se pudo generar el audio. Inténtalo de nuevo.'], 502);
         }
 
         $filename = $this->safeFilename($idea ?: 'guion-audio');

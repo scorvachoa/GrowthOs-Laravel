@@ -249,16 +249,12 @@ class PlanningCalendarService
     private function loadObservationsMap(Carbon $start, Carbon $end): array
     {
         $user = Auth::user();
-        $isManager = $user->hasRole(['Super Admin', 'Admin']);
 
         $query = DayObservation::query()
             ->where('task_date', '>=', $start)
             ->where('task_date', '<', $end)
-            ->where('organization_id', $user->activeOrganizationId());
-
-        if (! $isManager) {
-            $query->where('created_by', $user->id);
-        }
+            ->where('organization_id', $user->activeOrganizationId())
+            ->where('created_by', $user->id);
 
         return $query->get()
             ->keyBy(fn (DayObservation $obs) => $obs->task_date->format('Y-m-d'))

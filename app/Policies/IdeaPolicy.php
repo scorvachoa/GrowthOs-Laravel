@@ -4,19 +4,35 @@ namespace App\Policies;
 
 use App\Models\Idea;
 use App\Models\User;
+use App\Policies\Concerns\ChecksTenant;
 
+/**
+ * Cada usuario gestiona sus ideas; los managers (Super Admin/Admin) todas las
+ * de su empresa. Reemplaza los chequeos de rol inline de IdeaController.
+ */
 class IdeaPolicy
 {
+    use ChecksTenant;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view ideas');
+    }
+
+    /**
+     * Alcance del listado/bulk: los managers operan sobre todas las ideas de la
+     * empresa; el resto sólo sobre las suyas.
+     */
+    public function viewAll(User $user): bool
+    {
+        return $this->isManager($user);
     }
 
     public function view(User $user, Idea $idea): bool
     {
         return $user->can('view ideas')
             && $this->inOrg($user, $idea)
-            && $this->isOwnerOrAdmin($user, $idea);
+            && $this->isOwnerOrManager($user, $idea);
     }
 
     public function create(User $user): bool
@@ -28,24 +44,18 @@ class IdeaPolicy
     {
         return $user->can('edit ideas')
             && $this->inOrg($user, $idea)
-            && $this->isOwnerOrAdmin($user, $idea);
+            && $this->isOwnerOrManager($user, $idea);
     }
 
     public function delete(User $user, Idea $idea): bool
     {
         return $user->can('delete ideas')
             && $this->inOrg($user, $idea)
-            && $this->isOwnerOrAdmin($user, $idea);
+            && $this->isOwnerOrManager($user, $idea);
     }
 
-    private function inOrg(User $user, Idea $idea): bool
+    private function isOwnerOrManager(User $user, Idea $idea): bool
     {
-        return $idea->organization_id === $user->activeOrganizationId();
-    }
-
-    private function isOwnerOrAdmin(User $user, Idea $idea): bool
-    {
-        return $user->hasRole(['Super Admin', 'Admin'])
-            || $idea->created_by === $user->id;
+        return $this->isManager($user) || $idea->created_by === $user->id;
     }
 }

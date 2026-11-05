@@ -48,6 +48,10 @@ class VideoTaskResource extends JsonResource
             ];
         }
 
+        if ($this->relationLoaded('dependencies')) {
+            $data['depends_on_ids'] = $this->dependencies->pluck('id')->values()->all();
+        }
+
         return $this->withShares($request, $data);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Organization;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,12 @@ class UpdateOrganizationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('edit empresa');
+        $company = $this->route('company');
+
+        // El permiso 'edit empresa' lo tienen los Admin de *cualquier* empresa,
+        // así que la autorización debe mirar también la empresa destino.
+        return $company instanceof Organization
+            && $this->user()->can('update', $company);
     }
 
     public function rules(): array

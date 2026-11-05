@@ -89,12 +89,26 @@ class ReportService
 
     public function buildDayGroups(?int $orgId, Collection $tasks, Collection $extraTasks, Carbon $start, Carbon $end): array
     {
+        // Con una observación por usuario y día puede haber varias por fecha:
+        // se agrupan y, si hay más de una, se identifica al autor (antes un
+        // keyBy() se quedaba con una arbitraria).
+        // task_date es DATE: comparar contra Y-m-d (inclusivo en ambos extremos)
+        // evita la comparación DATE vs DATETIME, que difiere entre MySQL y SQLite.
+        $firstDay = $start->copy()->startOfDay()->toDateString();
+        $lastDay = $end->copy()->startOfDay()->toDateString();
+
         $observations = DayObservation::query()
-            ->where('organization_id', $orgId)
-            ->where('task_date', '>=', $start)
-            ->where('task_date', '<', $end)
+            ->with('author:id,name')
+            ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+            ->where('task_date', '>=', $firstDay)
+            ->where('task_date', '<=', $lastDay)
+            ->orderBy('created_by')
             ->get()
-            ->keyBy(fn ($o) => $o->task_date->format('Y-m-d'));
+            ->groupBy(fn ($o) => $o->task_date->format('Y-m-d'))
+            ->map(fn (Collection $rows) => $rows->count() === 1
+                ? $rows->first()->notes
+                : $rows->map(fn ($o) => ($o->author?->name ?? '—').': '.$o->notes)->implode("\n"))
+            ->all();
 
         $sessionsByDate = [];
         foreach ($tasks as $task) {
@@ -157,7 +171,7 @@ class ReportService
             $days[] = [
                 'date' => $dateStr,
                 'tasks' => $items,
-                'observation' => isset($observations[$dateStr]) ? $observations[$dateStr]->notes : null,
+                'observation' => $observations[$dateStr] ?? null,
             ];
             $current->addDay();
         }

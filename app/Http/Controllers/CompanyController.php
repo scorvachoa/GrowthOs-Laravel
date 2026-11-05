@@ -75,7 +75,7 @@ class CompanyController extends Controller
         $this->authorize('create', Organization::class);
 
         $data = $request->validated();
-        $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $data['name']), 0, 5)).'-'.random_int(10000, 99999);
+        $code = Organization::generateInviteCode($data['name']);
 
         $org = Organization::create([
             'name' => $data['name'],
@@ -135,6 +135,8 @@ class CompanyController extends Controller
 
     public function update(UpdateOrganizationRequest $request, Organization $company)
     {
+        $this->authorize('update', $company);
+
         $data = $request->validated();
         $company->name = $data['name'];
         $company->primary_color = $data['primary_color'] ?? '#4f46e5';
@@ -179,6 +181,8 @@ class CompanyController extends Controller
 
     public function storeChannel(StoreChannelRequest $request)
     {
+        $this->authorize('create', Channel::class);
+
         Channel::create($request->validated());
         YoutubeController::bustCache();
 
@@ -187,6 +191,8 @@ class CompanyController extends Controller
 
     public function updateChannel(StoreChannelRequest $request, Channel $channel)
     {
+        $this->authorize('update', $channel);
+
         $channel->update($request->validated());
         YoutubeController::bustCache();
 
@@ -195,6 +201,8 @@ class CompanyController extends Controller
 
     public function destroyChannel(Channel $channel)
     {
+        $this->authorize('delete', $channel);
+
         $channel->delete();
         YoutubeController::bustCache();
 
@@ -223,11 +231,9 @@ class CompanyController extends Controller
             throw ValidationException::withMessages(['invite_code' => 'No existe la empresa']);
         }
 
-        if (! Auth::user()->hasRole('Super Admin') && $org->id !== Auth::user()->organization_id) {
-            abort(403);
-        }
+        $this->authorize('update', $org);
 
-        $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $org->name), 0, 5)).'-'.random_int(1000, 9999);
+        $code = Organization::generateInviteCode($org->name);
         $org->update(['invite_code' => $code]);
 
         return redirect()->back()->with('success', "Código de invitación generado: $code");
