@@ -64,6 +64,7 @@ npm run dev
 | Módulo | Ruta | Permiso requerido |
 |--------|------|-------------------|
 | Dashboard | `/dashboard` | `view dashboard` |
+| Búsqueda global (Ctrl+K) | `/search` (JSON) | Filtrada por permisos en el controlador |
 | Usuarios (ver) | `/users` | `view users` |
 | Usuarios (crear) | `/users/create` | `create users` |
 | Usuarios (editar) | `/users/{id}/edit` | `edit users` |
@@ -205,6 +206,7 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - Configuración en grid de 2 columnas en desktop
 - Botón copiar con animación check (pop-in) en invitaciones
 - Búsquedas con debounce (400ms) en usuarios y roles
+- **Búsqueda global (Ctrl+K / Cmd+K)**: command palette desde cualquier página (o el botón "Buscar" del Topbar) que devuelve páginas, tareas, tareas extra, ideas, usuarios y canales. Navegación con flechas/Enter, `Esc` para cerrar; cada grupo se poda por permiso y las tareas respetan `visibleTo()` (propias + compartidas aceptadas). Las extra abren el calendario en su día (`/planning?date=...`)
 - Paginación en tabla de roles
 - Nombre de app desde variable de entorno (`VITE_APP_NAME`)
 - DaySidebar: secciones colapsables (Tareas de video, Tareas extra, Observaciones) con iconos ChevronDown/ChevronRight
@@ -335,7 +337,7 @@ app/
 ├── Console/Commands/        # GenerateIdeas (tanda semanal de ideas por canal)
 ├── Enums/                   # VideoTaskStatus (backed string enum PHP 8)
 ├── Http/
-│   ├── Controllers/         # Dashboard, Planning, VideoTask, ExtraTask, TaskReport, ReportHistory,
+│   ├── Controllers/         # Dashboard, Planning, VideoTask, ExtraTask, Search, TaskReport, ReportHistory,
 │   │                        # Settings, Users, Roles, Profile, Youtube, Idea, AI,
 │   │                        # Vacation, TimeOff, Manual, Company, Notification
 │   ├── Middleware/          # HandleInertiaRequests (auth + flash compartidos)
@@ -372,9 +374,9 @@ resources/js/
 │   ├── ExportPdfModal.vue   # Modal reutilizable para exportar PDF (Dashboard + Planning)
 │   ├── Forms/               # TextInput, SearchInput
 │   ├── Modals/              # Modal, ConfirmDelete, AlertModal, ShareModal
-│   ├── Navigation/          # Sidebar, Topbar, SidebarItem
+│   ├── Navigation/          # Sidebar, Topbar, SidebarItem, CommandPalette (Ctrl+K)
 │   └── UI/                  # PrimaryButton, FlashMessage, Pagination, StatCard
-├── Composables/             # useTheme, usePermissions, useDebounce, useCopyFeedback, useAbsenceActions
+├── Composables/             # useTheme, usePermissions, useNavigation, useDebounce, useCopyFeedback, useAbsenceActions
 ├── config/
 │   └── navigation.js        # Menú lateral filtrado por permiso
 ├── Layouts/
@@ -645,10 +647,10 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Notificaciones in-app y por email (compartir tarea y aprobación/rechazo de vacaciones y permisos)
 - [x] Arrastrar y soltar en calendario semanal (tareas de video, tareas extra y sesiones de trabajo)
 - [x] Dependencias y bloqueos entre tareas (ciclos, tenant, bloqueo de publicación y de borrado)
+- [x] Búsqueda global (Cmd+K / Ctrl+K): command palette de páginas, tareas, extras, ideas, usuarios y canales
 
 ### Pendiente
 - [ ] 2FA (autenticación de dos factores)
-- [ ] Búsqueda global (Cmd+K / Ctrl+K)
 - [ ] Atajos de teclado (Ctrl+Enter, Escape)
 - [ ] Reportes PDF programados vía cron
 

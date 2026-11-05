@@ -78,7 +78,7 @@ Time Off:    view time off, create time off, edit time off, delete time off, app
 - Excluded from `recent_users` in DashboardService
 
 ### Navigation Filtering
-`resources/js/config/navigation.js` — 15 top-level items (no incluye Notificaciones: vive en el Topbar); **YouTube, Facebook, Instagram e Ausencias llevan `children`** (submenú desplegable: YouTube→Comentarios; Facebook/Instagram→Mensajes+Comentarios; Ausencias→Vacaciones+Permisos, padre sin permiso propio: visible si algún hijo lo es) y cada entrada/child tiene `permission` (string, optional) y opcionalmente `roles` (array, optional). The `Sidebar` component filters `auth.user.permissions` against `item.permission` and `auth.user.roles` against `item.roles`; items without them are always visible (los hijos se filtran con la misma regla; un grupo con hijos requiere al menos un hijo visible). El estado expandido de los grupos persiste en `localStorage.sidebar_expanded` con comportamiento **acordeón** (solo un grupo abierto a la vez; navegar al hijo de otro grupo cierra el anterior) y el grupo se auto-expande cuando su hijo es la ruta activa. `SidebarItem` alterna el submenú por bubbling en un `div` (`data-parent-row`) porque Inertia `<Link>` anula el `@click` propio (los hijos se cierran el drawer móvil vía evento raíz). "Consola" (`/admin/organizations`) solo se muestra con rol `Super Admin`.
+`resources/js/config/navigation.js` — 15 top-level items (no incluye Notificaciones: vive en el Topbar); **YouTube, Facebook, Instagram e Ausencias llevan `children`** (submenú desplegable: YouTube→Comentarios; Facebook/Instagram→Mensajes+Comentarios; Ausencias→Vacaciones+Permisos, padre sin permiso propio: visible si algún hijo lo es) y cada entrada/child tiene `permission` (string, optional) y opcionalmente `roles` (array, optional). El filtrado por `auth.user.permissions`/`auth.user.roles` vive en **`useNavigation()`** (fuente única que consumen el `Sidebar` y el command palette); items sin reglas son siempre visibles (los hijos se filtran con la misma regla; un grupo con hijos requiere al menos un hijo visible). El estado expandido de los grupos persiste en `localStorage.sidebar_expanded` con comportamiento **acordeón** (solo un grupo abierto a la vez; navegar al hijo de otro grupo cierra el anterior) y el grupo se auto-expande cuando su hijo es la ruta activa. `SidebarItem` alterna el submenú por bubbling en un `div` (`data-parent-row`) porque Inertia `<Link>` anula el `@click` propio (los hijos se cierran el drawer móvil vía evento raíz). "Consola" (`/admin/organizations`) solo se muestra con rol `Super Admin`.
 
 ---
 
@@ -103,10 +103,10 @@ resources/js/
 ├── Components/
 │   ├── Forms/          # TextInput, SearchInput
 │   ├── Modals/         # Modal, ConfirmDelete
-│   ├── Navigation/     # Sidebar, SidebarItem, Topbar
+│   ├── Navigation/     # Sidebar, SidebarItem, Topbar, CommandPalette (Ctrl+K)
 │   ├── UI/             # StatCard, Pagination, FlashMessage, ErrorModal, PrimaryButton
 │   └── AI/             # UseTaskModal
-├── Composables/        # useTheme, usePermissions, useDebounce, useCopyFeedback, useAbsenceActions, useFormat, useModalA11y, useTimeAgo, useMessagesInbox, useCommentThreads, useSocialHub
+├── Composables/        # useTheme, usePermissions, useNavigation, useDebounce, useCopyFeedback, useAbsenceActions, useFormat, useModalA11y, useTimeAgo, useMessagesInbox, useCommentThreads, useSocialHub
 ├── config/
 │   ├── navigation.js   # Sidebar menu definition
 │   ├── statusConstants.js # statusLabels/statusColors/calendarStatusColors (canonical frontend status maps)
@@ -199,6 +199,7 @@ All authenticated routes are under `Route::middleware('auth')` in `routes/web.ph
 - `/settings` — `GET` con `can:view configuracion`; `PUT` con `permission.any:configure work hours,configure youtube,configure dashboard` (el controlador valida lo mismo con `hasAnyPermission`)
 - `/report-history*` — `can:view|download|delete reports` en la ruta y **`ReportHistoryPolicy`** en el controlador (`viewAny` para el listado + `viewAll` para decidir si se ven los reportes de toda la empresa, `download`/`delete` con permiso + org + propiedad/manager). El listado ya no decide con `hasRole` a mano
 - `/task-shares/*` — compartir tareas (JSON, no Inertia): `GET /task-shares/users` (`can:view planning`, usuarios de la org menos uno mismo), `POST /task-shares` y `POST /task-shares/unshare` (`can:edit planning`; `shareable_type` ∈ `video_tasks|extra_tasks`, `roles` ∈ `reader|editor`, `user_ids` validados con `Rule::exists(...)->where('organization_id')`), `POST /task-shares/{taskShare}/accept|reject` (`can:view planning`). Solo el creador de la tarea puede compartir/deshacer; aceptar/rechazar solo el destinatario (`abort(403)`). Consumido por `Components/Modals/ShareModal.vue`, `Planning/Components/DaySidebar.vue`, `VideoTaskForm.vue`, `ExtraTaskModal.vue`, `Topbar.vue` y `Pages/Notifications/Index.vue`
+- `/search` — búsqueda global del command palette (JSON, `throttle:60,1`, **sin `can:*`**): `SearchController@index` valida `q` (2–100) y poda cada grupo por permiso del actor — tareas y extras (`view planning`, con `visibleTo()` y `is_pending = false`), ideas (`view ideas`), usuarios (`view users`, scoping por org activa y sin Super Admin salvo que el actor lo sea) y canales (`view empresa`). Máximo 5 por grupo; `total` y `groups` vacío cuando no hay match. URLs: tarea `/tasks/{id}`, extra `/planning?date=YYYY-MM-DD` (deep link de `usePlanning`), idea `/ideas?q=...&channel_id=...`, usuario `/users?search=...` y canal `/planning?channel_id=...` con fallback a `/company` si no puede ver planificación
 - `/notifications*` — bandeja del Topbar + página `Notifications/Index`: `GET /notifications/unread`, `GET /notifications` (historial), `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /notifications/clear-all` (throttle 60/min, sin `can:*`). El payload es genérico (`type` = `task_share` | `absence_reviewed`, `actor_name`, `title`, `message`, `action_url` y, en shares, `task_share_id` / `share_role` / `task_title`), así que el frontend pinta ambos tipos con la misma tarjeta. `TaskSharedNotification` y `AbsenceReviewedNotification` envían por `database` **y** `mail` (sin `ShouldQueue`: el email sale en la misma request)
 
 ---
@@ -221,6 +222,7 @@ Props: `modelValue` (String). Emits `update:modelValue`. Placeholder "Buscar..."
 
 ### Shared Composables (`resources/js/Composables/`)
 - `usePermissions()` — `{ can }` for permission checks (canonical; replaces per-page `const can` copies). Exception: `AI/Index.vue` keeps its local copy (part of the untouchable `/ai` block).
+- `useNavigation()` — `{ items }` con el menú de `config/navigation.js` ya filtrado por permiso/rol (incluye el colapso de grupos sin hijos visibles). Fuente única que consumen `Sidebar.vue` y `CommandPalette.vue`.
 - `useDebounce(source, cb, delay=400)` — watch with debounce (search filters).
 - `useCopyFeedback()` — `{ copiedKey, copy(text, key) }` clipboard + 1500ms check feedback.
 - `useAbsenceActions(baseUrl)` — approve/reject/delete confirm flow for `/vacations` and `/time-off` pages.
