@@ -53,6 +53,14 @@ class RoleProvisioningService
 
             'view youtube',
 
+            'view facebook',
+            'view facebook comments',
+            'view facebook messages',
+
+            'view instagram',
+            'view instagram comments',
+            'view instagram messages',
+
             'generate ai',
             'view ai history',
             'download ai',

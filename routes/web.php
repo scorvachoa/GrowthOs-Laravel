@@ -160,12 +160,12 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::post('/company/generate-invite', [CompanyController::class, 'generateInviteCode'])->middleware('can:edit empresa');
 
     // Facebook (social connections)
-    Route::get('/facebook', [FacebookController::class, 'index'])->middleware('can:view empresa')->name('facebook.index');
-    Route::get('/facebook/comments', [FacebookController::class, 'comments'])->middleware('can:view empresa')->name('facebook.comments');
+    Route::get('/facebook', [FacebookController::class, 'index'])->middleware('can:view facebook')->name('facebook.index');
+    Route::get('/facebook/comments', [FacebookController::class, 'comments'])->middleware('can:view facebook comments')->name('facebook.comments');
     Route::post('/facebook/comments/reply', [FacebookController::class, 'reply'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.reply');
     Route::post('/facebook/comments/hide', [FacebookController::class, 'hideComment'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.comments.hide');
     Route::post('/facebook/comments/delete', [FacebookController::class, 'deleteComment'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.comments.delete');
-    Route::get('/facebook/messages', [FacebookController::class, 'messages'])->middleware('can:view empresa')->name('facebook.messages');
+    Route::get('/facebook/messages', [FacebookController::class, 'messages'])->middleware('can:view facebook messages')->name('facebook.messages');
     Route::post('/facebook/messages/send', [FacebookController::class, 'send'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.send');
     Route::post('/facebook/publish', [FacebookController::class, 'publish'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.publish');
     Route::post('/facebook/posts/update', [FacebookController::class, 'updatePost'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('facebook.posts.update');
@@ -174,13 +174,13 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::post('/company/facebook/disconnect', [FacebookController::class, 'disconnect'])->middleware('can:edit empresa')->name('company.facebook.disconnect');
 
     // Instagram (rides on the connected Facebook page token)
-    Route::get('/instagram', [InstagramController::class, 'index'])->middleware('can:view empresa')->name('instagram.index');
-    Route::get('/instagram/comments', [InstagramController::class, 'comments'])->middleware('can:view empresa')->name('instagram.comments');
+    Route::get('/instagram', [InstagramController::class, 'index'])->middleware('can:view instagram')->name('instagram.index');
+    Route::get('/instagram/comments', [InstagramController::class, 'comments'])->middleware('can:view instagram comments')->name('instagram.comments');
     Route::post('/instagram/comments/reply', [InstagramController::class, 'reply'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.reply');
     Route::post('/instagram/comments/hide', [InstagramController::class, 'hideComment'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.comments.hide');
     Route::post('/instagram/comments/delete', [InstagramController::class, 'deleteComment'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.comments.delete');
     Route::post('/instagram/comments/like', [InstagramController::class, 'likeComment'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.comments.like');
-    Route::get('/instagram/messages', [InstagramController::class, 'messages'])->middleware('can:view empresa')->name('instagram.messages');
+    Route::get('/instagram/messages', [InstagramController::class, 'messages'])->middleware('can:view instagram messages')->name('instagram.messages');
     Route::post('/instagram/messages/send', [InstagramController::class, 'sendMessage'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.messages.send');
     Route::post('/instagram/publish', [InstagramController::class, 'publish'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.publish');
     Route::post('/instagram/media/delete', [InstagramController::class, 'deleteMedia'])->middleware('can:edit empresa')->middleware('throttle:10,1')->name('instagram.media.delete');

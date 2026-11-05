@@ -1,6 +1,6 @@
 # GrowthOS
 
-GrowthOS es una plataforma SaaS interna para gestión de contenido audiovisual, construida con **Laravel 12**, **Vue 3** e **Inertia.js**. Incluye autenticación, RBAC con 47 permisos, planificación semanal de tareas de video con sesiones de trabajo multi-día, módulo de ideas (con paginación, filtros, selección múltiple y edición en masa), historial de cambios por tarea, modelo **una tarea por idioma** (cada canal admite uno o varios idiomas y cada tarea elige el suyo) con traducción de tareas a través de tareas vinculadas usando DeepL, reportes PDF con logo/color corporativo, dashboard con KPIs reales y resumen semanal generado con IA que analiza la semana considerando las sesiones de trabajo, módulo de vacaciones y permisos, generación de contenido con IA (Gemini + ElevenLabs), interfaz 100 % en español latino, e integración con YouTube API.
+GrowthOS es una plataforma SaaS interna para gestión de contenido audiovisual, construida con **Laravel 12**, **Vue 3** e **Inertia.js**. Incluye autenticación, RBAC con 53 permisos, planificación semanal de tareas de video con sesiones de trabajo multi-día, módulo de ideas (con paginación, filtros, selección múltiple y edición en masa), historial de cambios por tarea, modelo **una tarea por idioma** (cada canal admite uno o varios idiomas y cada tarea elige el suyo) con traducción de tareas a través de tareas vinculadas usando DeepL, reportes PDF con logo/color corporativo, dashboard con KPIs reales y resumen semanal generado con IA que analiza la semana considerando las sesiones de trabajo, módulo de vacaciones y permisos, generación de contenido con IA (Gemini + ElevenLabs), interfaz 100 % en español latino, e integración con YouTube API.
 
 > **Repositorio:** [https://github.com/scorvachoa/GrowthOs-Laravel](https://github.com/scorvachoa/GrowthOs-Laravel)
 
@@ -101,6 +101,13 @@ npm run dev
 | Historial de reportes (ver) | `/report-history` | `view reports` |
 | Historial de reportes (descargar) | — | `download reports` |
 | YouTube (canales + API stats) | `/youtube` | `view youtube` |
+| Facebook (hub) | `/facebook` | `view facebook` |
+| Facebook comentarios | `/facebook/comments` | `view facebook comments` |
+| Facebook mensajes | `/facebook/messages` | `view facebook messages` |
+| Instagram (hub) | `/instagram` | `view instagram` |
+| Instagram comentarios | `/instagram/comments` | `view instagram comments` |
+| Instagram mensajes | `/instagram/messages` | `view instagram messages` |
+| Redes sociales (publicar/responder/editar) | — | `edit empresa` |
 | Empresa (editar) | `/company` | `edit empresa` |
 | Canales (CRUD) | — | `create channels`, `edit channels`, `delete channels` |
 | AI Generator | `/ai` | `view ai` |
@@ -135,7 +142,7 @@ Roles por defecto tras `db:seed`:
 | **Admin** | Por empresa | Todos excepto gestión de roles |
 | **Employee** | Por empresa | Ninguno por defecto (asignable) |
 
-Permisos del sistema (47 en total, agrupados por módulo):
+Permisos del sistema (53 en total, agrupados por módulo):
 
 ```
 Dashboard:       view dashboard
@@ -145,6 +152,8 @@ Planificación:   view planning, create planning, edit planning, delete planning
 Ideas:           view ideas, create ideas, edit ideas, delete ideas, import ideas, export ideas
 Reportes:        view reports, download reports, delete reports
 YouTube:         view youtube
+Facebook:        view facebook, view facebook comments, view facebook messages
+Instagram:       view instagram, view instagram comments, view instagram messages
 IA:              generate ai, view ai history, download ai
 Empresa:         view empresa, create empresa, edit empresa, delete empresa
 Configuración:   view configuracion, configure work hours, configure youtube, configure dashboard
@@ -198,6 +207,7 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - Auto-selección del primer bloque horario libre al crear tarea (salta bloque ocupados)
 - Botón "+" se oculta cuando el bloque o día están completos
 - Selector de color con círculos blancos y círculo interior de color en formularios
+- Campos de contraseña y tokens con botón de ojo (mostrar/ocultar) en login, registro, perfil, usuarios y conexión de Meta
 - StatCards con borde superior y valor coloreados según métrica
 - Dashboard responsivo: stats 2 columnas en mobile, 5 en desktop
 - Modales con scroll interno y márgenes laterales en mobile
@@ -417,7 +427,7 @@ INICIAR.txt                   # Instrucciones de uso del script de inicio
 - **Activity Log** — `spatie/laravel-activitylog` registra automáticamente cambios en `User`, `VideoTask` (incluyendo `script`, `copy`, `key_phrases`) y `WorkSession` (quién, qué, cuándo)
 - **PDF generation** — `barryvdh/laravel-dompdf` con plantilla Blade agrupada por días, logo empresa (base64), color corporativo, links en cursiva y footer con nombre del sistema. Incluye tareas extra con descripción detallada.
 - **AI Generator** — Módulo de generación de contenido con **Google Gemini 2.5 Flash** (rotación de hasta 5 API keys con retry automático y manejo de rate-limit) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `Prompts` (configurables por `.env`). Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
-- **Permisos granulares** — cada acción CRUD tiene su propio permiso (47 permisos en 12 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
+- **Permisos granulares** — cada acción CRUD tiene su propio permiso (53 permisos en 14 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
 - **Traducciones (DeepL)** — `DeepLService` con `DEEPL_API_KEY`; una tarea por idioma, tareas hermanas vinculadas vía `translation_group_id`/`translated_from_task_id`, historial de traducciones en el detalle y candidatas a traducir con búsqueda.
 - **Resumen semanal session-aware** — `DashboardService::weeklySummaryContext()` calcula el estado efectivo de cada tarea contando sus sesiones completadas (`withCount`) y cachea el resultado con clave versionada `weekly_summary:v2:{empresa}:{semana}`.
 - **CSRF handling** — token refrescado cliente-side en cada navegación Inertia, recarga automática en error 419

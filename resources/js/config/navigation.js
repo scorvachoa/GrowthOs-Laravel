@@ -45,10 +45,10 @@ export default [
         title: 'Facebook',
         icon: Facebook,
         route: '/facebook',
-        permission: 'view empresa',
+        permission: 'view facebook',
         children: [
-            { title: 'Mensajes', route: '/facebook/messages', permission: 'view empresa' },
-            { title: 'Comentarios', route: '/facebook/comments', permission: 'view empresa' },
+            { title: 'Mensajes', route: '/facebook/messages', permission: 'view facebook messages' },
+            { title: 'Comentarios', route: '/facebook/comments', permission: 'view facebook comments' },
         ],
     },
 
@@ -56,10 +56,10 @@ export default [
         title: 'Instagram',
         icon: Instagram,
         route: '/instagram',
-        permission: 'view empresa',
+        permission: 'view instagram',
         children: [
-            { title: 'Mensajes', route: '/instagram/messages', permission: 'view empresa' },
-            { title: 'Comentarios', route: '/instagram/comments', permission: 'view empresa' },
+            { title: 'Mensajes', route: '/instagram/messages', permission: 'view instagram messages' },
+            { title: 'Comentarios', route: '/instagram/comments', permission: 'view instagram comments' },
         ],
     },
 

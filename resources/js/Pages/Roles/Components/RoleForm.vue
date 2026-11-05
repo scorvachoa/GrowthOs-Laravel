@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
-import { Shield, ShieldCheck, LayoutDashboard, Users, Shield as ShieldIcon, ClipboardList, BarChart3, Youtube, Sparkles, Lightbulb, Building2, Settings, Search, SearchX, Umbrella, CalendarClock } from 'lucide-vue-next'
+import { Shield, ShieldCheck, LayoutDashboard, Users, Shield as ShieldIcon, ClipboardList, BarChart3, Youtube, Facebook, Instagram, Sparkles, Lightbulb, Building2, Settings, Search, SearchX, Umbrella, CalendarClock } from 'lucide-vue-next'
 
 const props = defineProps({
     form: Object,
@@ -32,6 +32,8 @@ const groups = computed(() => {
         'view ideas': Lightbulb,
         'view reports': BarChart3,
         'view youtube': Youtube,
+        'view facebook': Facebook,
+        'view instagram': Instagram,
         'generate ai': Sparkles,
         'view empresa': Building2,
         'view configuracion': Settings,
@@ -64,6 +66,12 @@ const groups = computed(() => {
         'download reports': 'Reportes',
         'delete reports': 'Reportes',
         'view youtube': 'YouTube',
+        'view facebook': 'Facebook',
+        'view facebook comments': 'Facebook',
+        'view facebook messages': 'Facebook',
+        'view instagram': 'Instagram',
+        'view instagram comments': 'Instagram',
+        'view instagram messages': 'Instagram',
         'generate ai': 'Generador IA',
         'view ai history': 'Generador IA',
         'download ai': 'Generador IA',
@@ -90,7 +98,7 @@ const groups = computed(() => {
         'reject time off': 'Permisos',
     }
 
-    const groupOrder = ['Dashboard', 'Usuarios', 'Roles', 'Planificación', 'Ideas', 'Reportes', 'YouTube', 'Generador IA', 'Empresa', 'Configuración', 'Vacaciones', 'Permisos']
+    const groupOrder = ['Dashboard', 'Usuarios', 'Roles', 'Planificación', 'Ideas', 'Reportes', 'YouTube', 'Facebook', 'Instagram', 'Generador IA', 'Empresa', 'Configuración', 'Vacaciones', 'Permisos']
     const grouped = {}
 
     for (const p of props.permissions || []) {
