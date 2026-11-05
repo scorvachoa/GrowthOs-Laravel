@@ -6,7 +6,7 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import { useDebounce } from '@/Composables/useDebounce'
 import Pagination from '@/Components/UI/Pagination.vue'
-import { Bell, Share2, Search, Eye, CheckCircle, XCircle, RefreshCw, Video, FileText, Clock } from 'lucide-vue-next'
+import { Bell, Share2, Search, Eye, CheckCircle, XCircle, RefreshCw, Video, FileText, Clock, ArrowRight } from 'lucide-vue-next'
 
 const page = usePage()
 const currentUserId = computed(() => page.props.auth?.user?.id)
@@ -62,6 +62,14 @@ function switchTab(tab) {
 function viewDetail(notif) {
     selectedNotif.value = notif
     showDetail.value = true
+}
+
+function openAction(notif) {
+    const url = notif?.data?.action_url
+    if (url) {
+        showDetail.value = false
+        router.visit(url)
+    }
 }
 
 async function acceptShare(notif) {
@@ -231,7 +239,7 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                                 <tr class="border-b border-gray-200 dark:border-gray-700">
                                     <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 w-[150px]">Fecha</th>
                                     <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 w-[150px]">Usuario</th>
-                                    <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400">Compartió</th>
+                                    <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400">Notificación</th>
                                     <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 w-[120px]">Estado</th>
                                     <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 w-[100px]"></th>
                                 </tr>
@@ -241,8 +249,8 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                                     class="border-b border-gray-100 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition last:border-0"
                                     :class="{ 'bg-indigo-50/40 dark:bg-indigo-900/15': !notif.read_at }">
                                     <td class="px-4 py-3 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ notif.created_at }}</td>
-                                    <td class="px-4 py-3 text-xs font-medium text-gray-900 dark:text-white">{{ notif.data.shared_by_user_name || '—' }}</td>
-                                    <td class="px-4 py-3 text-xs text-gray-700 dark:text-gray-300 truncate max-w-[250px]">{{ notif.data.task_title || notif.data.message }}</td>
+                                    <td class="px-4 py-3 text-xs font-medium text-gray-900 dark:text-white">{{ notif.data.actor_name || notif.data.shared_by_user_name || '—' }}</td>
+                                    <td class="px-4 py-3 text-xs text-gray-700 dark:text-gray-300 truncate max-w-[250px]">{{ notif.data.title || notif.data.task_title || notif.data.message }}</td>
                                     <td class="px-4 py-3">
                                         <span v-if="notif.share_status === 'accepted'" class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">Aceptado</span>
                                         <span v-else-if="notif.share_status === 'rejected'" class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">Rechazado</span>
@@ -253,6 +261,9 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                                         <div class="flex items-center justify-end gap-1">
                                             <button @click="viewDetail(notif)" class="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition" title="Ver detalle">
                                                 <Eye class="w-4 h-4" />
+                                            </button>
+                                            <button v-if="notif.data.action_url" @click="openAction(notif)" class="p-1.5 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition" title="Abrir">
+                                                <ArrowRight class="w-4 h-4" />
                                             </button>
                                             <template v-if="notif.share_status === 'pending' && notif.data.task_share_id">
                                                 <button @click="acceptShare(notif)" :disabled="processing" class="p-1.5 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/30 text-green-600 dark:text-green-400 transition disabled:opacity-50" title="Aceptar">
@@ -364,35 +375,52 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                                 <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Mensaje</p>
                                 <p class="text-sm text-gray-900 dark:text-white">{{ selectedNotif.data.message }}</p>
                             </div>
-                            <div class="grid grid-cols-2 gap-4">
+                            <template v-if="selectedNotif.data.task_share_id">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Tipo</p>
+                                        <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.task_type === 'video_task' ? 'Tarea de video' : 'Tarea extra' }}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Fecha tarea</p>
+                                        <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.task_date || 'Sin fecha' }}</p>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Título</p>
+                                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ selectedNotif.data.task_title }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Compartido por</p>
+                                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.shared_by_user_name }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Estado</p>
+                                    <span v-if="selectedNotif.share_status === 'accepted'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                                        <CheckCircle class="w-3 h-3" /> Aceptado
+                                    </span>
+                                    <span v-else-if="selectedNotif.share_status === 'rejected'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                        <XCircle class="w-3 h-3" /> Rechazado
+                                    </span>
+                                    <span v-else class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                        Pendiente
+                                    </span>
+                                </div>
+                            </template>
+                            <div v-else-if="selectedNotif.data.type === 'absence_reviewed'" class="grid grid-cols-2 gap-4">
                                 <div>
                                     <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Tipo</p>
-                                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.task_type === 'video_task' ? 'Tarea de video' : 'Tarea extra' }}</p>
+                                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.absence_type === 'vacation' ? 'Vacaciones' : 'Permiso' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Fecha tarea</p>
-                                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.task_date || 'Sin fecha' }}</p>
+                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Estado</p>
+                                    <span v-if="selectedNotif.data.status === 'aprobado'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                                        <CheckCircle class="w-3 h-3" /> Aprobado
+                                    </span>
+                                    <span v-else class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                        <XCircle class="w-3 h-3" /> Rechazado
+                                    </span>
                                 </div>
-                            </div>
-                            <div>
-                                <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Título</p>
-                                <p class="text-sm font-medium text-gray-900 dark:text-white">{{ selectedNotif.data.task_title }}</p>
-                            </div>
-                            <div>
-                                <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Compartido por</p>
-                                <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.shared_by_user_name }}</p>
-                            </div>
-                            <div v-if="selectedNotif.data.task_share_id">
-                                <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Estado</p>
-                                <span v-if="selectedNotif.share_status === 'accepted'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
-                                    <CheckCircle class="w-3 h-3" /> Aceptado
-                                </span>
-                                <span v-else-if="selectedNotif.share_status === 'rejected'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                                    <XCircle class="w-3 h-3" /> Rechazado
-                                </span>
-                                <span v-else class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                                    Pendiente
-                                </span>
                             </div>
                         </div>
                         <div v-if="selectedNotif.share_status === 'pending' && selectedNotif.data.task_share_id"
@@ -404,6 +432,13 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                             <button @click="acceptShare(selectedNotif)" :disabled="processing"
                                 class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-medium transition disabled:opacity-50">
                                 Aceptar
+                            </button>
+                        </div>
+                        <div v-else-if="selectedNotif.data.action_url"
+                            class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-end">
+                            <button @click="openAction(selectedNotif)"
+                                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+                                Abrir <ArrowRight class="w-4 h-4" />
                             </button>
                         </div>
                     </div>

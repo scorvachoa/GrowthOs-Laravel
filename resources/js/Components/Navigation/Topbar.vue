@@ -120,6 +120,17 @@ async function markAsRead(id) {
     } catch (e) {}
 }
 
+async function openNotification(notif) {
+    try {
+        if (!notif.read_at) await markAsRead(notif.id)
+        const url = notif.data?.action_url
+        if (url) {
+            notifOpen.value = false
+            router.visit(url)
+        }
+    } catch (e) {}
+}
+
 async function markAllAsRead() {
     try {
         const res = await fetch('/notifications/read-all', {
@@ -355,8 +366,9 @@ onUnmounted(() => {
                             No hay notificaciones
                         </div>
                         <div v-for="notif in notifications" :key="notif.id"
-                            class="px-4 py-3 border-b border-gray-100 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
-                            :class="{ 'bg-indigo-50/50 dark:bg-indigo-900/20': !notif.read_at }">
+                            class="px-4 py-3 border-b border-gray-100 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition cursor-pointer"
+                            :class="{ 'bg-indigo-50/50 dark:bg-indigo-900/20': !notif.read_at }"
+                            @click="openNotification(notif)">
                             <div class="flex items-start gap-3">
                                 <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center shrink-0 mt-0.5">
                                     <Check class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
