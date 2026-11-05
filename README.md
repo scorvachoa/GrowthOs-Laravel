@@ -641,16 +641,16 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Suite de tests PHPUnit con SQLite en memoria (auth, policies, servicios, traducción de tareas, sesiones, planning, dashboard semanal)
 - [x] Limpieza de flags de IA/DeepL (`title_ai_generated`, `copy_ai_generated`, `translated_with`, `translation_engines` eliminados de código y BD)
 - [x] Manual y página de bienvenida actualizados con el modelo una tarea por idioma, sesiones con idioma y resumen semanal IA
+- [x] Cobertura de tests ampliada al CRUD restante (usuarios, roles, configuración, empresa/canales, notificaciones y shares)
+- [x] Notificaciones in-app y por email (compartir tarea y aprobación/rechazo de vacaciones y permisos)
+- [x] Arrastrar y soltar en calendario semanal (tareas de video, tareas extra y sesiones de trabajo)
+- [x] Dependencias y bloqueos entre tareas (ciclos, tenant, bloqueo de publicación y de borrado)
 
 ### Pendiente
-- [ ] Ampliar cobertura de tests (CRUD restante de módulos)
 - [ ] 2FA (autenticación de dos factores)
-- [ ] Notificaciones in-app y por email
 - [ ] Búsqueda global (Cmd+K / Ctrl+K)
-- [ ] Arrastrar y soltar en calendario semanal
 - [ ] Atajos de teclado (Ctrl+Enter, Escape)
 - [ ] Reportes PDF programados vía cron
-- [ ] Dependencias y bloqueos entre tareas
 
 ---
 

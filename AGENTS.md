@@ -18,16 +18,22 @@ Business logic lives in `app/Services/`. Controllers call services and return In
 External platform integrations live in per-provider subfolders (`AI/`, `YouTube/`, `Facebook/`); internal domain services and cross-platform orchestration stay at the root. Platform folders never import each other — cross-platform flows go through a root-level orchestrator. **Exception:** the Instagram services (`InstagramService`, `InstagramCommentsService`) live inside `Facebook/` because they ride on the exact same Graph API, page token and `SocialConnection` (the account is resolved via the page's `instagram_business_account` field).
 
 ### Policies
-`app/Policies/` — authorization on CRUD operations. Used via `Gate` in controllers, middleware `can:*` on routes, and blade directives. Key patterns:
-- **UserPolicy:** Super Admin can only be edited/deleted by another Super Admin; org-scoped access
-- **ChannelPolicy, VideoTaskPolicy, IdeaPolicy, ExtraTaskPolicy:** Org-scoped via `BelongsToOrganization` trait + policy checks
-- **VacationPolicy, TimeOffPolicy:** Org-scoped; approve/reject require different user than creator
-- **WorkSessionPolicy:** Org-scoped; nested under video tasks
-- **ReportHistoryPolicy, GeneratedVideoPolicy:** Org-scoped; delete requires ownership (GeneratedVideo)
+`app/Policies/` es la **fuente única de autorización**. Los controladores llaman `Gate::authorize(...)` / `$this->authorize(...)`; las rutas sólo llevan `can:*` como primer filtro grueso. Ya **no** existen traits de autorización en controladores (se eliminaron `TaskAuthorization` y `AuthorizesAbsences`). Reglas:
+- **`Concerns/ChecksTenant`** — trait compartido por las policies: `inOrg($user, $model)` (misma empresa activa; un Super Admin **sin** empresa activa conserva el acceso global), `isManager($user)` (Super Admin/Admin) e `isSuperAdminWithoutActiveOrg($user)`.
+- **VideoTaskPolicy / ExtraTaskPolicy** — `view` = permiso + empresa + (manager | dueño | share aceptado | share pendiente); `update` = permiso + empresa + (manager | dueño | share `editor`); `delete` = permiso + empresa + (manager | dueño). Un share `reader` sólo lee; uno pendiente sólo permite ver la tarjeta para aceptar/rechazar.
+- **WorkSessionPolicy** — delega en la tarea padre: `create` recibe la tarea; `view/update/delete` exigen que la sesión tenga tarea y que el usuario pueda verla/editarla. El controlador **además** valida que la sesión pertenezca a la tarea de la URL (404).
+- **VacationPolicy / TimeOffPolicy** — `viewAll` decide el alcance del listado (quien puede aprobar/rechazar ve toda la empresa); `view/update/delete` = dueño o manager; `approve/reject` exigen permiso, misma empresa y **otro usuario** (nadie aprueba su propia ausencia → 403).
+- **IdeaPolicy** — `viewAll` (managers) para listados y acciones en lote; `view/update/delete` = dueño o manager.
+- **ChannelPolicy** — los canales se administran con `view|create|edit|delete empresa` + empresa (`CompanyController` autoriza store/update/destroy y `generateInviteCode` vía `OrganizationPolicy::update`).
+- **GeneratedVideoPolicy** — privacidad por usuario (scope `OwnedByUser`): `view/delete/download` sólo del dueño, salvo Super Admin (global); el controlador usa `baseQuery()` antes del `Gate` para devolver 404 (no 403) si el registro no entra en el scope.
+- **ReportHistoryPolicy** — `viewAny` + `viewAll` (reportes de toda la empresa) y `download`/`delete` con permiso + empresa + propiedad/manager.
+- **UserPolicy / OrganizationPolicy** — un Super Admin sólo puede ser editado/borrado por otro Super Admin; org-scoped.
+- **Sharing:** no existe `TaskSharePolicy` — la autorización vive en `TaskShareController` (sólo el creador comparte/deshace; aceptar/rechazar sólo el destinatario) y en las reglas de shares de `VideoTaskPolicy`/`ExtraTaskPolicy`.
 
 ### Global Scopes (Traits)
-- `BelongsToOrganization` — auto-filters all queries by `organization_id` from `Auth::user()->activeOrganizationId()`. Fail-closed: no Auth → no filter (console/seed), authenticated Super Admin without org → sees all orgs, authenticated non–Super Admin without org → `whereRaw('1 = 0')` (matches nothing). Applied to: `VideoTask`, `Channel`, `Idea`, `ExtraTask`, `GeneratedVideo`, `ReportHistory`, `DayObservation`, `UsageEvent`. También define `tapActivity()` — si el modelo usa LogsActivity estampa `organization_id` en el `activity_log` (idem `User::tapActivity`)
+- `BelongsToOrganization` — auto-filters all queries by `organization_id` from `Auth::user()->activeOrganizationId()`. Fail-closed: no Auth → no filter (console/seed), authenticated Super Admin without org → sees all orgs, authenticated non–Super Admin without org → `whereRaw('1 = 0')` (matches nothing). Applied to: `VideoTask`, `Channel`, `Idea`, `ExtraTask`, `GeneratedVideo`, `ReportHistory`, `DayObservation`, `UsageEvent`, `SocialConnection`, `WorkSession`, `Vacation`, `TimeOff`. También define `tapActivity()` — si el modelo usa LogsActivity estampa `organization_id` en el `activity_log` (idem `User::tapActivity`)
 - `OwnedByUser` — auto-filters by `user_id`. Applied to: `GeneratedVideo`
+- `SharedWithUser` — **scope local, no global**: `scopeVisibleTo()` deja pasar todo a Super Admin/Admin; al resto le da `created_by = yo` **o** tareas con un `TaskShare` aceptado (`accepted_at` no nulo). Añade `shares()` (morphMany → `TaskShare`) y los helpers `isSharedWithUser()`, `isPendingForUser()`, `shareRoleForUser()`. Applied to: `VideoTask`, `ExtraTask`. **Hay que llamar `->visibleTo()` explícitamente** en las consultas de negocio — lo hacen `DashboardService` (8 usos), `PlanningCalendarService` (9), `PlanningController`, `VideoTaskController` y `ExtraTaskController`; sin él un Employee vería tareas ajenas de su org
 
 ### Enums (PHP 8)
 `app/Enums/VideoTaskStatus.php` — backed string enum with `label()` (Spanish), `values()`, `labels()`, `options()`, `isValid()`.
@@ -35,6 +41,7 @@ External platform integrations live in per-provider subfolders (`AI/`, `YouTube/
 ### Suscripción y cuotas
 - **Middleware `subscription`** (`EnsureSubscriptionActive`, alias en `bootstrap/app.php`) — en el grupo `auth` de `routes/web.php`; redirige a `/subscription/blocked` si la org está `suspended`/`expired` (trial vencido se evalúa en-request vía `Organization::effectiveStatus()`, sin cron). Exentos: Super Admin, rutas `logout` y `profile.*`.
 - **Middleware `quota:{event}`** (`CheckQuota`) — en las 12 rutas de generación IA; chequea el límite, y si la respuesta es < 400 registra el uso vía `UsageTrackingService`. El **techo de seguridad** (`quotas.safety_ceiling`, default 10000/mes por org+event) se aplica siempre → redirect back con flash `error` (o 429 JSON); los límites de plan (`quotas.limits.*`, todos `null` por ahora) solo bloquean con `QUOTA_MODE=enforce` — por defecto `observe` (log + medición durante ~2 semanas antes de fijar planes).
+- **Middleware `permission.any:a,b,c`** (`EnsureAnyPermission`) — autoriza si el usuario tiene **al menos uno** de los permisos; el `can:` nativo los combina con AND. Recorta los espacios de cada parámetro (Laravel separa por coma sin `trim`). Se usa en `/task-reports/pdf` y `PUT /settings`.
 - **Licencia:** `LICENSE.txt` = MIT (relicenciada en Fase 5, coincide con `composer.json`).
 
 ---
@@ -83,13 +90,14 @@ app/
 ├── Enums/              # VideoTaskStatus (backed string enum)
 ├── Http/
 │   ├── Controllers/    # One per module, thin (delegate to services)
-│   ├── Middleware/      # HandleInertiaRequests
+│   ├── Middleware/      # HandleInertiaRequests, SecurityHeaders, CheckQuota, EnsureSubscriptionActive, EnsureAnyPermission
 │   └── Requests/       # Form request validation
-├── Models/             # Eloquent models (14 total)
-├── Policies/           # 6 policies
+├── Notifications/      # TaskSharedNotification (database+mail), AbsenceReviewedNotification (database+mail)
+├── Models/             # Eloquent models (16 total)
+├── Policies/           # 11 policies + Concerns/ChecksTenant (tenancy compartida)
 ├── Services/           # Business logic (platform subfolders: AI/, YouTube/, Facebook/)
 ├── Support/            # WorkBlocks (block time logic)
-└── Traits/             # BelongsToOrganization, OwnedByUser
+└── Traits/             # BelongsToOrganization, OwnedByUser, SharedWithUser
 
 resources/js/
 ├── Components/
@@ -98,7 +106,7 @@ resources/js/
 │   ├── Navigation/     # Sidebar, SidebarItem, Topbar
 │   ├── UI/             # StatCard, Pagination, FlashMessage, ErrorModal, PrimaryButton
 │   └── AI/             # UseTaskModal
-├── Composables/        # useTheme, usePermissions, useDebounce, useCopyFeedback, useAbsenceActions, useFormat, useModalA11y
+├── Composables/        # useTheme, usePermissions, useDebounce, useCopyFeedback, useAbsenceActions, useFormat, useModalA11y, useTimeAgo, useMessagesInbox, useCommentThreads, useSocialHub
 ├── config/
 │   ├── navigation.js   # Sidebar menu definition
 │   ├── statusConstants.js # statusLabels/statusColors/calendarStatusColors (canonical frontend status maps)
@@ -115,17 +123,20 @@ resources/js/
 | Model | Table | Traits | Key Relations | Fillable Highlights |
 |-------|-------|--------|---------------|---------------------|
 | User | users | HasRoles, LogsActivity, HasFactory, Notifiable | organization() | name, email, password, organization_id, settings |
-| VideoTask | video_tasks | SoftDeletes, LogsActivity, BelongsToOrganization | channel(), sessions() | task_date, time_range, title, script, copy, youtube_url, status, channel_id, locale, key_phrases, translation_group_id, translated_from_task_id |
-| ExtraTask | extra_tasks | SoftDeletes, BelongsToOrganization | — | task_date, time_range, title, status, location |
+| VideoTask | video_tasks | SoftDeletes, LogsActivity, HasFactory, BelongsToOrganization, SharedWithUser | channel(), sessions(), shares(), dependencies(), dependents() | task_date, time_range, title, script, copy, youtube_url, status, channel_id, locale, key_phrases, translation_group_id, translated_from_task_id, created_by, is_pending |
+| TaskDependency | task_dependencies | — (pivote `video_tasks` ↔ `video_tasks`, **sin** `organization_id`) | task(), dependsOn(), creator() | task_id, depends_on_task_id, created_by |
+| ExtraTask | extra_tasks | SoftDeletes, BelongsToOrganization, SharedWithUser | shares() | task_date, time_range, title, status, location, created_by |
 | Organization | organizations | — | users(), channels() | name, logo_path, primary_color, invite codes, **status** (active/trial/suspended/expired, default active), **plan**, **trial_ends_at**; helpers `effectiveStatus()` (trial vencido → expired en-request, sin cron), `isAccessBlocked()`, `statusLabels()` |
 | Channel | channels | BelongsToOrganization | — | name, color, youtube_channel_id, channel_url, locales (JSON array) |
 | Idea | ideas | BelongsToOrganization | — | channel_id, content, is_used, tags, priority |
 | GeneratedVideo | generated_videos | BelongsToOrganization, OwnedByUser | — | idea, script, copy fields, used_in_planner |
 | ReportHistory | report_history | BelongsToOrganization | user() | scope, filename, filters_json |
-| DayObservation | day_observations | BelongsToOrganization | — | task_date, notes, created_by |
-| Vacation | vacations | — | — | user_id, start_date, end_date, status |
-| TimeOff | time_offs | — | — | user_id, date, type, status |
+| DayObservation | day_observations | BelongsToOrganization | author() (`created_by`) | task_date, notes, created_by — una nota privada por usuario y día (único `organization_id+task_date+created_by`) |
+| WorkSession | work_sessions | BelongsToOrganization, HasFactory, LogsActivity | videoTask() | video_task_id, date, time_range, status, locale, organization_id; activity log `logOnlyDirty` sobre date/time_range/status/locale |
+| Vacation | vacations | BelongsToOrganization | — | user_id, start_date, end_date, status |
+| TimeOff | time_offs | BelongsToOrganization | — | user_id, date, type, status |
 | SocialConnection | social_connections | BelongsToOrganization | — | provider, page_id, page_name, page_picture, access_token (encrypted), user_token (encrypted, long-lived 60d user token), expires_at (user-token expiry), meta (JSON) |
+| TaskShare | task_sharings | — (estampa `organization_id` en el hook `creating`; **sin scope de lectura por org**) | shareable() (morphTo VideoTask/ExtraTask), sharedWithUser(), sharedByUser(), organization() | shareable_type, shareable_id, organization_id, shared_with_user_id, shared_by_user_id, accepted_at, role (`reader`\|`editor`); helper `isAccepted()` |
 | UsageEvent | usage_events | BelongsToOrganization, HasFactory | user() | organization_id, user_id, event (p.ej. `ai.generate`), quantity, metadata; índice (organization_id, event, created_at) para agregados mensuales |
 
 ---
@@ -139,7 +150,7 @@ resources/js/
 | `UserService` | `create(data)`, `update(user, data)` | User with role assignment, org-scoped; roles resolved via `RoleProvisioningService` (`ValidationException` on Super Admin/inexistent role, self-heals missing Admin/Employee) |
 | `RoleProvisioningService` | `ensureDefaultsFor(orgId)`, `ensureRoleFor(orgId, name)`, `resolveFor(orgId, name)` | Single source of the 47-permission catalog and default roles (Super Admin global / Admin 43 perms / Employee 0). Used by seeder, registration, `CompanyController::store`, `UserService` and the `2026_10_07_000001` backfill migration (unique index `organization_id+name+guard_name` on `roles`) |
 | `IdeaService` | `list(channelId, search, sort)` | Collection of ideas ordered by used status + sort |
-| `ReportService` | `generateAndSave(scope, start, title, days, company, systemName)` | Saves PDF to the **private** `local` disk (`reports/`, never web-servible), returns filename |
+| `ReportService` | `generateAndSave(scope, start, title, days, company, systemName)`, `buildDayGroups(...)` | Saves PDF to the **private** `local` disk (`reports/`, never web-servible), returns filename. `buildDayGroups` agrupa las observaciones de cada día y, si hay más de una (una por usuario), las prefija con el nombre del autor; compara `task_date` contra strings `Y-m-d` (no `Carbon` con hora) para que MySQL y SQLite se comporten igual |
 | `YouTube\YouTubeService` | — | Channel stats from YouTube Data API v3 |
 | `YouTube\AutoPublishService` | `publishLiveScheduled()` | Auto-publishes "scheduled" tasks whose video is already live |
 | `YouTube\CommentsService` | `channelThreads(channel, limit)`, `channelAvatars(ids)` | Latest comment threads + channel avatar thumbnails (API key) |
@@ -152,6 +163,8 @@ resources/js/
 | `Facebook\InstagramCommentsService` | `threads(orgId, mediaLimit=8)`, `reply(orgId, commentId, text)`, `hide(orgId, commentId, hidden)`, `delete(orgId, commentId)`, `setLike(orgId, commentId, liked)` | Comments on latest media: media list + one `/{media-id}/comments` call each with nested `replies{...}` (2 min cache, 60s negative; skips the account's own top-level comments, `responded` when a reply username matches the account); reply via `POST /{comment-id}/replies`, hide toggles `hide=true\|false` (reversible), delete removes permanently (`DELETE /{comment-id}`) — all need `instagram_manage_comments`; like/unlike via `POST\|DELETE /{ig-user-id}/likes` with `comment_id` (needs `instagram_manage_engagement`); every mutation clears the threads cache |
 | `QuotaService` | `used(org, event)`, `limitFor(event)`, `safetyCeiling()`, `monthlyUsage(org, months=1)`, `isEnforcing()` | Conteo mensual (mes calendario) por org+event desde `usage_events` (consulta con `withoutGlobalScope`); lee `config/quotas.php` (mode observe/enforce, techo duro, limits por evento null = sin límite) |
 | `UsageTrackingService` | `record(event, qty=1, metadata=[])` | Inserta `UsageEvent` para la org activa; try/catch — un fallo de tracking nunca rompe el flujo IA que lo origina |
+| `TaskShareService` | `sync(task, userIds, roles[], existingScopedToAuthor=false)` | Reemplaza los shares que el usuario actual creó sobre la tarea (`role` default `editor`, se salta a sí mismo) y notifica **solo** a quienes no tenían acceso previo con `TaskSharedNotification` (canales `database` + `mail`). Filtra `userIds` contra `users.organization_id` de la org activa antes de crear/notificar (los ids de otra empresa se ignoran en silencio; sin org activa, p. ej. Super Admin, no filtra) |
+| `TaskDependencyService` | `sync(task, dependsOnIds)`, `wouldCreateCycle(taskId, dependencyId)`, `pendingBlockers(task)`, `isBlocked(task)`, `assertCanPublish(task, status)`, `availableTasks(exceptTaskId)` | Reemplaza las dependencias de una tarea. Rechaza auto-dependencia, ids de otra empresa **o no visibles** (`VideoTask::visibleTo()`) y ciclos directos/transitivos (`ValidationException` en `depends_on_ids`). `pendingBlockers` = dependencias fuera de `RESOLVED_STATUSES` (`published`, `cancelled`); `assertCanPublish` sólo bloquea el paso a `published` (422 en `status`) |
 
 ---
 
@@ -160,12 +173,13 @@ resources/js/
 All authenticated routes are under `Route::middleware('auth')` in `routes/web.php`. Protected with `->middleware('can:*')`. Key patterns:
 - Resourceful routes for users, roles, ideas, company
 - `/planning/*` group under `can:view planning` — includes snapshot, tasks-by-date, occupied-blocks
-- `/tasks/{id}/*` individually permissioned (create, edit, delete); legacy `/video-tasks*` and `/extra-tasks*` only kept as GET redirects
+- `/planning/observation` (`GET ?fecha=`, `POST`) — nota **privada por usuario y día**: tanto la lectura (`PlanningController::getObservation`) como `observations_map` del snapshot filtran `created_by = Auth::id()` sin excepción de rol (ni un Admin lee la nota de otro). Índice único `(organization_id, task_date, created_by)`
+- `/tasks/{id}/*` individually permissioned (create, edit, delete); legacy `/video-tasks*` and `/extra-tasks*` only kept as GET redirects. Las rutas anidadas de sesiones (`PATCH|DELETE /tasks/{videoTask}/sessions/{session}`) además exigen que la sesión pertenezca a la tarea de la URL (`abort_unless(..., 404)`), no sólo autorización sobre la tarea
 - `/ai/*` throttled at 10 requests/minute for generation endpoints; all generation endpoints (`ai/*`, `tasks/generate-*`, `tasks/translate*`, `ideas/generate`) también llevan `quota:{event}` (ver "Suscripción y cuotas")
 - `/subscription/blocked` — página Inertia de cuenta bloqueada (`Subscription/Blocked`); los usuarios con org suspendida/expirada son redirigidos aquí por el middleware `subscription` (exento: Super Admin, logout, `profile.*`); trial vencido se detecta en-request
 - `/admin/organizations` (+ `PATCH .../suspend|activate|plan`) — consola Super Admin bajo `prefix('admin')` + `role:Super Admin`; lista orgs con `users_count`, estado efectivo, plan y `usage_this_month`; suspend/activate/setPlan auditados con activity log estampado con `organization_id`
 - Translation: `GET /tasks/translate-candidates` (registered **before** `GET /tasks/{video_task}`, `can:view planning`), `POST /tasks/translate` (fill fields, `can:generate ai` + throttle), `POST /tasks/{id}/translate` and `POST /tasks/{id}/translate-content` (`can:create planning` + `can:generate ai` + throttle)
-- `/company/*` CRUD + channel/invite sub-routes
+- `/company/*` CRUD + channel/invite sub-routes. `update` exige autorización sobre la **empresa destino**, no sólo el permiso `edit empresa`: `UpdateOrganizationRequest::authorize()` → `can('update', $company)` **y** `CompanyController::update` → `$this->authorize('update', $company)` (sin esto, un Admin de la empresa A podía renombrar la empresa B)
 - `/facebook` — Facebook hub page (page info, insights chart with `?days=7|28|90` range (invalid → 28) + previous-period comparison (delta % + dashed lines), publication health card, top posts, recent feed with engagement totals, connect/disconnect), `can:view empresa`; clicking a post (feed card or top-posts row) opens `Components/Modals/PostPreviewModal.vue` — a native Facebook-style mockup (avatar/page name/time + globe, linkified text with blue hashtags, image **or playable video** — feed requests `attachments{media{source},media_type}` and the modal embeds `video_url` with controls, poster = `full_picture`, play overlay when the source is missing —, like/comment counts, Me gusta/Comentar/Compartir row); the old image lightbox was removed. Sidebar item uses the same permission (no `view facebook` perm exists). Insights use only metrics alive after Meta's June 2026 Page Insights deprecation (`page_views_total`, `page_post_engagements`, `page_video_views` — legacy ones like `page_impressions`/`page_engaged_users`/`page_fan_adds` now return "(#100) The value must be a valid insights metric"); on failure the UI shows the raw Graph error
 - `/company/facebook/connect|disconnect` — manual token paste (no OAuth redirect flow), `can:edit empresa`; accepts a **User Access Token** (exchanged server-side to a 60-day token when App ID/Secret are configured — flash reports the expiry date) or a legacy Page Access Token (~1h, flash warns); validated via `me/accounts`/`me?fields=id,name,picture{url},followers_count,fan_count`
 - `/facebook/comments` — comment inbox of latest posts (todos/sin responder filters, reply form, hide toggle + delete behind `ConfirmDelete`), `can:view empresa`; `POST /facebook/comments/reply|/facebook/comments/hide|/facebook/comments/delete` (`can:edit empresa`, throttle 10/min each, `comment_id` regex-validated `[A-Za-z0-9._-]{1,64}`, flash success/error with raw Graph message)
@@ -178,7 +192,14 @@ All authenticated routes are under `Route::middleware('auth')` in `routes/web.ph
 - `/instagram/publish` — publish now (caption ≤2200 optional; `image_url`/`video_url` required_without each other; `reel` flag → `media_type=REELS`), `can:edit empresa`, throttle 10/min; requires `instagram_content_publish`
 - `/instagram/media/delete` — delete own media, `can:edit empresa`, throttle 10/min, `media_id` regex-validated, flash success/error
 - `/youtube/comments` inbox of latest YouTube comment threads, last 7 days only (`can:view youtube`, API key only, 120s per-user cache)
-- `/vacations/*` and `/time-off/*` under `can:view planning`
+- `/vacations/*` and `/time-off/*` — lectura con `can:view vacations`/`can:view time off`; **crear la solicitud exige `can:create vacations`/`can:create time off`** (antes bastaba el permiso de lectura: cualquiera con acceso a la página podía hacer POST). Los botones "Solicitar" del frontend están gateados con el mismo permiso
+- `/task-reports/pdf` — `permission.any:download reports,export planning` (middleware propio `EnsureAnyPermission`, alias `permission.any`): el `can:` nativo combina permisos con AND y aquí hay dos vías válidas de acceso. El controlador mantiene el mismo chequeo como defensa en profundidad
+- Drag & drop del calendario semanal: `POST /tasks/{video_task}/move` (JSON `task_date` + `time_range`, `Gate::authorize('update')`, valida día laborable/bloque vía `PlanningValidator` y hace bust de caché) y `PATCH /tasks/extra/{extra_task}/move` (mismo contrato, valida además que ninguna otra extra ocupe el bloque). Las sesiones se mueven reutilizando `PATCH /tasks/{video_task}/sessions/{session}` con `date`+`time_range`
+- Dependencias entre tareas: `depends_on_ids` se envía en el `POST/PUT` de `/tasks` (validado por `StoreVideoTaskRequest` + `TaskDependencyService`); `tasks.show` expone `dependencies`, `dependents` e `is_blocked`, y `tasks.edit`/`tasks.create` exponen `available_tasks` (tareas visibles de la empresa, sin la propia). Publicar estando bloqueado devuelve 422 en `status`; borrar una tarea con dependientes devuelve 422 (JSON) o `back()->with('error')`
+- `/settings` — `GET` con `can:view configuracion`; `PUT` con `permission.any:configure work hours,configure youtube,configure dashboard` (el controlador valida lo mismo con `hasAnyPermission`)
+- `/report-history*` — `can:view|download|delete reports` en la ruta y **`ReportHistoryPolicy`** en el controlador (`viewAny` para el listado + `viewAll` para decidir si se ven los reportes de toda la empresa, `download`/`delete` con permiso + org + propiedad/manager). El listado ya no decide con `hasRole` a mano
+- `/task-shares/*` — compartir tareas (JSON, no Inertia): `GET /task-shares/users` (`can:view planning`, usuarios de la org menos uno mismo), `POST /task-shares` y `POST /task-shares/unshare` (`can:edit planning`; `shareable_type` ∈ `video_tasks|extra_tasks`, `roles` ∈ `reader|editor`, `user_ids` validados con `Rule::exists(...)->where('organization_id')`), `POST /task-shares/{taskShare}/accept|reject` (`can:view planning`). Solo el creador de la tarea puede compartir/deshacer; aceptar/rechazar solo el destinatario (`abort(403)`). Consumido por `Components/Modals/ShareModal.vue`, `Planning/Components/DaySidebar.vue`, `VideoTaskForm.vue`, `ExtraTaskModal.vue`, `Topbar.vue` y `Pages/Notifications/Index.vue`
+- `/notifications*` — bandeja del Topbar + página `Notifications/Index`: `GET /notifications/unread`, `GET /notifications` (historial), `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /notifications/clear-all` (throttle 60/min, sin `can:*`). El payload es genérico (`type` = `task_share` | `absence_reviewed`, `actor_name`, `title`, `message`, `action_url` y, en shares, `task_share_id` / `share_role` / `task_title`), así que el frontend pinta ambos tipos con la misma tarjeta. `TaskSharedNotification` y `AbsenceReviewedNotification` envían por `database` **y** `mail` (sin `ShouldQueue`: el email sale en la misma request)
 
 ---
 
@@ -204,7 +225,10 @@ Props: `modelValue` (String). Emits `update:modelValue`. Placeholder "Buscar..."
 - `useCopyFeedback()` — `{ copiedKey, copy(text, key) }` clipboard + 1500ms check feedback.
 - `useAbsenceActions(baseUrl)` — approve/reject/delete confirm flow for `/vacations` and `/time-off` pages.
 - `useTimeAgo()` — `{ timeAgo(iso) }` relative time in ES ("hace 3 h", "ayer") with formatted fallback; used by the Facebook hub, comments inbox, messages inbox and Instagram hub/comments.
-- `useFormat()` — `{ formatDate, formatDateTime, formatShortDate, formatChartDate }` unified es-PE date helpers; replaces the per-page `formatDate` copies (AI history, FB/IG hubs + chart labels, YT comments/index, VideoTasks/Show, Roles/Edit, PostPreviewModal). Do NOT use it in `usePlanning.js` (its `formatDate` is a key for API calls, not display).
+- `useFormat()` — `{ formatDate, formatDateTime, formatShortDate, formatChartDate, formatNumber }` unified es-PE date helpers + `1500 → "1.5K"` abbreviation; replaces the per-page `formatDate`/`formatNumber` copies (AI history, FB/IG hubs + chart labels, YT comments/index, VideoTasks/Show, Roles/Edit, PostPreviewModal). Do NOT use it in `usePlanning.js` (its `formatDate` is a key for API calls, not display).
+- `useMessagesInbox(props, { sendUrl })` — state + Inertia reloads + send flow shared by `Facebook/Messages.vue` and `Instagram/Messages.vue` (conversation list/filter, thread scroll-to-bottom, `selectConversation`, `refresh`, `sendMessage`). Templates stay per-platform for theming (FB blue vs IG gradient).
+- `useCommentThreads(props, { replyUrl, hideUrl, deleteUrl, hiddenField, likeUrl })` — shared by `Facebook/Comments.vue` and `Instagram/Comments.vue`: filters, reply form, hide toggle, delete confirm and (IG only) likes. `hiddenField` is `is_hidden` on FB and `hidden` on IG; `likeUrl` is only passed by Instagram.
+- `useSocialHub(props, { items, dateField, weekdayMetric, metrics, deltaKeys })` — analytics of the FB/IG hub pages: insights range watcher, previous-period `deltas`, line-chart `chartData`/`chartOptions` (palette per metric), publication `health`, `postStreak`, `weekdayStats`, `thisMonthCount`, `feedTotals`, `avgEngagement` and `topItems`/`rankOf`. Only the metric keys (`views/engagements` vs `reach/impressions/followers`) and the feed date field (`created_time` vs `timestamp`) differ per platform.
 - `useModalA11y()` — Escape + focus trap + focus restore for modals; used by Modal, AlertModal, ConfirmDelete and PostPreviewModal (role=dialog/alertdialog + aria-labelledby).
 - `useTheme()` — dark mode.
 
@@ -226,6 +250,8 @@ Global 403 modal (backdrop, icon, "Entendido" button, navigates back). Triggered
 - **Toggle sidebar:** Persisted in localStorage
 - **Dark mode:** Tailwind `dark:` classes, toggled via `useTheme` composable
 - **Responsive modals:** `mx-4 max-h-[90vh] overflow-y-auto`
+- **Drag & drop (calendario semanal):** HTML5 nativo, sin librerías. `CalendarWeek.vue` marca cada placement con `draggable="canEdit"`, escucha `dragstart/end` y `dragenter/over/leave/drop` en las celdas (resaltadas con `ring-inset ring-indigo-500`), ignora días no laborables y emite `moveTask({ task, date, time_range })`; `usePlanning.js` lo traduce a tres endpoints distintos (video / extra / sesión). Los placements llevan `task_date` y, si son sesiones, `is_session` + `session_id`
+- **Dependencias:** `VideoTaskForm.vue` pinta una card "Depende de" (búsqueda + checkboxes + chips con fecha y estado) alimentada por la prop `available_tasks`; `Show.vue` añade el banner "Tarea bloqueada", la card Dependencias/Bloquea a y deshabilita el botón "Publicado" cuando `is_blocked`, mostrando el 422 de `status` dentro de `CompleteVideoUrlModal` (prop `server_error`)
 
 ---
 
@@ -234,8 +260,17 @@ Global 403 modal (backdrop, icon, "Entendido" button, navigates back). Triggered
 ### BelongsToOrganization Global Scope
 Every query on scoped models auto-filters by `organization_id`. For Super Admin switching companies, this uses `session('active_company_id')`. The scope is **fail-closed**: authenticated non–Super Admin users without an org match nothing; unauthenticated context (console/seed/queue) is unfiltered. To query across orgs, use `->withoutGlobalScope('organization')`.
 
+### Task sharing (`TaskShare` / `SharedWithUser`)
+`TaskShare` **no** lleva `BelongsToOrganization`: estampa `organization_id` en el hook `creating` (contexto del usuario autenticado) pero no filtra lecturas por org. La seguridad depende de `shared_with_user_id`/`shared_by_user_id` y de que `TaskShareController` valide `user_ids` con `Rule::exists('users', 'id')->where('organization_id', $orgId)` **y** de que `TaskShareService::sync()` vuelva a filtrar contra la org activa (defensa en profundidad: `shared_user_ids` también llega desde `StoreVideoTaskRequest`/`StoreExtraTaskRequest`) — si agregás otro punto de escritura de shares, replicá ambas validaciones. Además, cualquier consulta nueva sobre `VideoTask`/`ExtraTask` debe encadenar `->visibleTo()`: el scope no es global y su ausencia hace que un Employee vea tareas de otros usuarios de su org.
+
 ### Activity Log
-Only logs changes (dirty), not full snapshots. Uses `logOnlyDirty()`. The `activity_log` table has no `organization_id` column — don't scope activity queries by org.
+Only logs changes (dirty), not full snapshots. Uses `logOnlyDirty()`. The `activity_log` table **does** have a nullable `organization_id` column (migration `2026_10_09_000003`): `BelongsToOrganization::tapActivity()` and `User::tapActivity` stamp it on every write, so activity queries *can* be scoped by org/model instance.
+
+### Task dependencies (`task_dependencies`)
+Pivote `video_tasks` ↔ `video_tasks` **sin `organization_id`** ni global scope: ambas puntas ya las acota `VideoTask`. La escritura vive sólo en `TaskDependencyService::sync()`, que valida tenant **y visibilidad** (`VideoTask::visibleTo()`: propias o compartidas) y ciclos antes de `syncWithPivotValues(['created_by' => auth()->id()])`. `store`/`update` envuelven la escritura + el sync en `DB::transaction` para que un ciclo o un id inválido no deje una tarea huérfana. Sólo `published` y `cancelled` desbloquean (`RESOLVED_STATUSES`), y el bloqueo únicamente se aplica al pasar a `published` (`updateStatus` y `update`). Borrar una tarea con `dependents` devuelve 422 (JSON) o flash `error`. Si agregás otro punto de escritura, llamá siempre al servicio.
+
+### Notificaciones
+`TaskSharedNotification` y `AbsenceReviewedNotification` usan `via: ['database', 'mail']` y **no** implementan `ShouldQueue`: se envían en la misma request (no requiere worker). Los envíos desde `VacationController`/`TimeOffController` van en `try/catch` para que un fallo de correo no rompa la aprobación. El frontend consume un payload genérico (`type`, `actor_name`, `title`, `message`, `action_url`), así que cualquier notificación nueva debe respetar esas claves.
 
 ### Topbar Memory Leak
 Topbar listens for `scroll` event on `window`. Must call `removeEventListener('scroll', handler)` in `onUnmounted`.
