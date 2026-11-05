@@ -35,7 +35,7 @@ const {
     openDay, closeSidebar,
     createTask, viewTask, editTask,
     confirmDeleteTask, executeDelete,
-    updateTaskStatus, updateExtraTaskStatus, saveObservation,
+    updateTaskStatus, updateExtraTaskStatus, saveObservation, moveTask,
     createSession, completeSession, editSession, deleteSession,
     showQuickSessionModal, quickSessionTask, quickSessionDate,
     quickSessionTimeRange, quickSessionOccupied,
@@ -235,11 +235,13 @@ onUnmounted(() => {
                         :status-colors="statusColors"
                         :status-labels="statusLabels"
                         :can-create="can('create planning')"
+                        :can-edit="can('edit planning')"
                         :highlight-date="highlightDate"
                         @openDay="openDay"
                         @createTask="createTask"
                         @openExtraModal="openExtraModal"
-                        @viewTask="viewTask" />
+                        @viewTask="viewTask"
+                        @moveTask="moveTask" />
 
                     <div v-if="viewMode === 'pending'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         <div v-if="filteredPendingTasks.length === 0" class="col-span-full text-center py-12 text-gray-500 dark:text-gray-400">

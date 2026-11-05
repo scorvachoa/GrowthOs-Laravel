@@ -319,7 +319,7 @@ export function usePlanning(props) {
                 if (startRow === -1) return
                 const duration = Math.max(1, endH - startH)
                 if (!byDayHour[key][startH]) byDayHour[key][startH] = []
-                byDayHour[key][startH].push({ ...task, _type: 'video', _col: col, _row: `${startRow + 2} / span ${duration}`, _duration: duration })
+                byDayHour[key][startH].push({ ...task, task_date: key, _type: 'video', _col: col, _row: `${startRow + 2} / span ${duration}`, _duration: duration })
             })
             day.extraTasks.forEach(task => {
                 const startH = taskStartHour(task)
@@ -328,7 +328,7 @@ export function usePlanning(props) {
                 if (startRow === -1) return
                 const duration = Math.max(1, endH - startH)
                 if (!byDayHour[key][startH]) byDayHour[key][startH] = []
-                byDayHour[key][startH].push({ ...task, _type: 'extra', _col: col, _row: `${startRow + 2} / span ${duration}`, _duration: duration })
+                byDayHour[key][startH].push({ ...task, task_date: key, _type: 'extra', _col: col, _row: `${startRow + 2} / span ${duration}`, _duration: duration })
             })
         })
         for (const dayKey of Object.keys(byDayHour)) {
@@ -537,6 +537,29 @@ export function usePlanning(props) {
             await fetchSnapshot()
         } catch (e) {
             notifyError(e, 'No se pudo actualizar el estado de la tarea extra.')
+        }
+    }
+
+    /**
+     * Drag & drop del calendario semanal: mueve una tarea de video, una sesión
+     * de trabajo o una tarea extra a otra fecha/bloque y recarga el snapshot.
+     */
+    async function moveTask({ task, date, time_range }) {
+        try {
+            if (task._type === 'extra') {
+                await axios.patch(`/tasks/extra/${task.id}/move`, { task_date: date, time_range })
+            } else if (task.is_session && task.session_id) {
+                await axios.patch(`/tasks/${task.id}/sessions/${task.session_id}`, {
+                    date,
+                    time_range,
+                    status: task.status,
+                })
+            } else {
+                await axios.post(`/tasks/${task.id}/move`, { task_date: date, time_range })
+            }
+            await fetchSnapshot()
+        } catch (e) {
+            notifyError(e, 'No se pudo mover la tarea.')
         }
     }
 
@@ -891,6 +914,7 @@ export function usePlanning(props) {
         createTask, viewTask, editTask,
         confirmDeleteTask, executeDelete,
         updateTaskStatus, updateExtraTaskStatus, saveObservation,
+        moveTask,
         openExtraModal, closeExtraModal, saveExtraTask,
         confirmDeleteExtra, executeExtraDelete,
         createSession, completeSession, editSession, deleteSession,
