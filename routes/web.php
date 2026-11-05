@@ -16,6 +16,7 @@ use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportHistoryController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskReportController;
 use App\Http\Controllers\TaskShareController;
 use App\Http\Controllers\TimeOffController;
@@ -48,6 +49,9 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Búsqueda global (command palette). Sin can:*: cada grupo se poda por permiso.
+    Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:60,1')->name('search.index');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'history'])->name('notifications.history');
