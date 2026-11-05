@@ -11,7 +11,7 @@ import StatCard from '@/Components/UI/StatCard.vue'
 import Modal from '@/Components/Modals/Modal.vue'
 import ConfirmDelete from '@/Components/Modals/ConfirmDelete.vue'
 import PostPreviewModal from '@/Components/Modals/PostPreviewModal.vue'
-import { Facebook, AlertCircle, ExternalLink, ThumbsUp, Newspaper, MessageCircle, MessagesSquare, FileText, BarChart3, Clock, Flame, Trophy, TrendingUp, TrendingDown, Megaphone, Loader2, Pencil, Trash2 } from 'lucide-vue-next'
+import { Facebook, AlertCircle, ExternalLink, ThumbsUp, Newspaper, MessageCircle, MessagesSquare, FileText, BarChart3, Clock, Flame, Trophy, TrendingUp, TrendingDown, Megaphone, Loader2, Pencil, Trash2, Eye, EyeOff } from 'lucide-vue-next'
 import { Line } from 'vue-chartjs'
 import {
     Chart as ChartJS,
@@ -40,6 +40,7 @@ const props = defineProps({
 })
 
 const facebookToken = ref('')
+const showFacebookToken = ref(false)
 const facebookError = computed(() => page.props.errors?.facebook_token || null)
 const previewPost = ref(null)
 
@@ -188,11 +189,11 @@ function confirmDelete() {
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm transition">
                     <Megaphone class="w-4 h-4" /> Publicar
                 </button>
-                <Link v-if="connection" href="/facebook/comments"
+                <Link v-if="connection && can('view facebook comments')" href="/facebook/comments"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-sm font-medium hover:bg-blue-100 dark:hover:bg-blue-900/50 transition">
                     <MessageCircle class="w-4 h-4" /> Comentarios
                 </Link>
-                <Link v-if="connection" href="/facebook/messages"
+                <Link v-if="connection && can('view facebook messages')" href="/facebook/messages"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-sm font-medium hover:bg-blue-100 dark:hover:bg-blue-900/50 transition">
                     <MessagesSquare class="w-4 h-4" /> Mensajes
                 </Link>
@@ -226,10 +227,19 @@ function confirmDelete() {
 
                 <div v-if="can('edit empresa')" class="max-w-xl mx-auto mt-6 px-4 flex flex-col sm:flex-row gap-3 text-left">
                     <div class="flex-1">
-                        <input v-model="facebookToken" type="password" placeholder="User o Page Access Token" autocomplete="off"
-                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-blue-500 focus:border-blue-500 text-sm"
-                            :class="{ 'border-red-400 focus:border-red-500 focus:ring-red-500': facebookError }"
-                            @keyup.enter="connectFacebook" />
+                        <div class="relative">
+                            <input v-model="facebookToken" :type="showFacebookToken ? 'text' : 'password'" placeholder="User o Page Access Token" autocomplete="off"
+                                class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-blue-500 focus:border-blue-500 text-sm pr-10"
+                                :class="{ 'border-red-400 focus:border-red-500 focus:ring-red-500': facebookError }"
+                                @keyup.enter="connectFacebook" />
+                            <button type="button" @click="showFacebookToken = !showFacebookToken"
+                                class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition"
+                                :aria-label="showFacebookToken ? 'Ocultar token' : 'Mostrar token'"
+                                :aria-pressed="showFacebookToken"
+                                :title="showFacebookToken ? 'Ocultar token' : 'Mostrar token'">
+                                <component :is="showFacebookToken ? EyeOff : Eye" class="w-4 h-4" />
+                            </button>
+                        </div>
                         <p v-if="facebookError" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ facebookError }}</p>
                     </div>
                     <button @click="connectFacebook" :disabled="!facebookToken.trim() || !organization_id"

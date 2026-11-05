@@ -8,7 +8,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, ArrowLeft, Facebook } from 'lucide-vue-next'
+import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 
@@ -186,6 +186,7 @@ function createCompany() {
 
 const page = usePage()
 const facebookToken = ref('')
+const showFacebookToken = ref(false)
 
 const facebookError = computed(() => page.props.errors?.facebook_token || null)
 const facebookFollowers = computed(() => {
@@ -486,10 +487,19 @@ function disconnectFacebook() {
                         </p>
                         <div v-if="can('edit empresa')" class="flex flex-col sm:flex-row gap-3">
                             <div class="flex-1">
-                                <input v-model="facebookToken" type="password" placeholder="User o Page Access Token" autocomplete="off"
-                                    class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-blue-500 focus:border-blue-500 text-sm"
-                                    :class="{ 'border-red-400 focus:border-red-500 focus:ring-red-500': facebookError }"
-                                    @keyup.enter="connectFacebook" />
+                                <div class="relative">
+                                    <input v-model="facebookToken" :type="showFacebookToken ? 'text' : 'password'" placeholder="User o Page Access Token" autocomplete="off"
+                                        class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-blue-500 focus:border-blue-500 text-sm pr-10"
+                                        :class="{ 'border-red-400 focus:border-red-500 focus:ring-red-500': facebookError }"
+                                        @keyup.enter="connectFacebook" />
+                                    <button type="button" @click="showFacebookToken = !showFacebookToken"
+                                        class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition"
+                                        :aria-label="showFacebookToken ? 'Ocultar token' : 'Mostrar token'"
+                                        :aria-pressed="showFacebookToken"
+                                        :title="showFacebookToken ? 'Ocultar token' : 'Mostrar token'">
+                                        <component :is="showFacebookToken ? EyeOff : Eye" class="w-4 h-4" />
+                                    </button>
+                                </div>
                                 <p v-if="facebookError" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ facebookError }}</p>
                             </div>
                             <button @click="connectFacebook" :disabled="!facebookToken.trim()"

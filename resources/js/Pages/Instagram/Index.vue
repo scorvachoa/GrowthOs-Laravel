@@ -168,11 +168,11 @@ const thumbnailOf = (m) => m.thumbnail_url || m.media_url
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#833ab4] via-[#e1306c] to-[#f77737] hover:opacity-95 text-white text-sm font-medium shadow-sm transition">
                     <Megaphone class="w-4 h-4" /> Publicar
                 </button>
-                <Link v-if="linked" href="/instagram/comments"
+                <Link v-if="linked && can('view instagram comments')" href="/instagram/comments"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-pink-200 dark:border-pink-800 bg-pink-50 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 text-sm font-medium hover:bg-pink-100 dark:hover:bg-pink-900/50 transition">
                     <MessageCircle class="w-4 h-4" /> Comentarios
                 </Link>
-                <Link v-if="linked" href="/instagram/messages"
+                <Link v-if="linked && can('view instagram messages')" href="/instagram/messages"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-pink-200 dark:border-pink-800 bg-pink-50 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 text-sm font-medium hover:bg-pink-100 dark:hover:bg-pink-900/50 transition">
                     <MessagesSquare class="w-4 h-4" /> Mensajes
                     <span class="text-[10px] font-semibold uppercase tracking-wide bg-white/70 dark:bg-black/40 border border-white/60 dark:border-black/40 px-1.5 py-0.5 rounded-md">Próximamente</span>
