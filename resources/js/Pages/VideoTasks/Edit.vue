@@ -13,6 +13,7 @@ const props = defineProps({
     task: Object,
     statuses: Array,
     channels: Array,
+    available_tasks: { type: Array, default: () => [] },
 })
 
 const isCreator = computed(() => props.task.created_by === currentUserId)
@@ -29,6 +30,7 @@ const form = useForm({
     channel_id: props.task.channel?.id || null,
     locale: props.task.locale || 'es',
     shared_user_ids: props.task.shared_user_ids || [],
+    depends_on_ids: props.task.depends_on_ids || [],
 })
 
 provide('taskForm', form)
@@ -53,7 +55,7 @@ const submit = () => {
             </PageHeader>
 
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-                <VideoTaskForm :statuses="statuses" :channels="channels" :except-task-id="props.task.id" :task-id="props.task.id" :task-date="props.task.task_date" :sessions="props.task.sessions || []" :is-creator="isCreator" submit-label="Actualizar Tarea" @submit="submit" />
+                <VideoTaskForm :statuses="statuses" :channels="channels" :available-tasks="available_tasks" :except-task-id="props.task.id" :task-id="props.task.id" :task-date="props.task.task_date" :sessions="props.task.sessions || []" :is-creator="isCreator" submit-label="Actualizar Tarea" @submit="submit" />
             </div>
         </div>
     </AppLayout>

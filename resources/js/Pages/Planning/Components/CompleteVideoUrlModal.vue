@@ -8,6 +8,7 @@ const props = defineProps({
     task: { type: Object, default: null },
     optional: { type: Boolean, default: false },
     confirmLabel: { type: String, default: 'Completar' },
+    serverError: { type: String, default: '' },
 })
 
 const emit = defineEmits(['close', 'confirm'])
@@ -64,6 +65,7 @@ function submit() {
             @keydown.enter.prevent="submit"
         />
         <p v-if="error" class="text-xs text-red-500 mt-1">{{ error }}</p>
+        <p v-else-if="serverError" class="text-xs text-red-500 mt-1">{{ serverError }}</p>
         <div class="flex justify-end gap-3 mt-5">
             <button
                 type="button"

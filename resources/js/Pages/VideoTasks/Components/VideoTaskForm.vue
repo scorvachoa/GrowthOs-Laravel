@@ -10,7 +10,7 @@ import { usePermissions } from '@/Composables/usePermissions'
 import { useCopyFeedback } from '@/Composables/useCopyFeedback'
 import { localeLabel } from '@/config/localeLabels'
 import { useDebounce } from '@/Composables/useDebounce'
-import { Sparkles, Loader2, Plus, X, Users, Languages } from 'lucide-vue-next'
+import { Sparkles, Loader2, Plus, X, Users, Languages, Link2 } from 'lucide-vue-next'
 
 const page = usePage()
 const userSettings = computed(() => page.props.auth?.user?.settings ?? {})
@@ -22,6 +22,7 @@ const form = inject('taskForm')
 const props = defineProps({
     statuses: Array,
     channels: Array,
+    availableTasks: { type: Array, default: () => [] },
     submitLabel: { type: String, default: 'Guardar' },
     exceptTaskId: { type: Number, default: null },
     taskId: { type: Number, default: null },
@@ -66,6 +67,28 @@ onMounted(async () => {
 watch(selectedUsers, (val) => {
     form.shared_user_ids = val
     form.shared_roles = val.map(uid => shareRoles.value[uid] || 'editor')
+}, { immediate: true })
+
+// Dependencias / bloqueantes: la tarea no podrá publicarse hasta que éstas
+// estén publicadas (o canceladas).
+const dependencySearch = ref('')
+const selectedDependencies = ref(Array.isArray(form.depends_on_ids) ? [...form.depends_on_ids] : [])
+
+const filteredAvailableTasks = computed(() => {
+    const q = dependencySearch.value.trim().toLowerCase()
+    return (props.availableTasks || []).filter(task => {
+        if (selectedDependencies.value.includes(task.id)) return false
+        if (!q) return true
+        return (task.title || '').toLowerCase().includes(q)
+    })
+})
+
+const selectedDependencyTasks = computed(() =>
+    selectedDependencies.value.map(id => (props.availableTasks || []).find(task => task.id === id) || { id, title: `Tarea #${id}` })
+)
+
+watch(selectedDependencies, (val) => {
+    form.depends_on_ids = [...val]
 }, { immediate: true })
 
 const taskChannelLocale = computed(() => form.locale || 'es')
@@ -649,6 +672,49 @@ function onSubmit() {
                             Sin resultados
                         </p>
                     </div>
+                </div>
+
+                <div v-if="availableTasks.length" class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center gap-2 mb-1">
+                        <Link2 class="w-4 h-4 text-gray-400" />
+                        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Depende de</span>
+                    </div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mb-3">
+                        La tarea queda bloqueada hasta que estas tareas estén publicadas o canceladas.
+                    </p>
+
+                    <div v-if="selectedDependencies.length" class="space-y-2 mb-3">
+                        <div v-for="dep in selectedDependencyTasks" :key="dep.id"
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-medium text-amber-800 dark:text-amber-200 truncate">{{ dep.title }}</p>
+                                <p class="text-[11px] text-amber-600 dark:text-amber-300">
+                                    {{ dep.task_date || 'Sin fecha' }} · {{ dep.status_label || dep.status }}
+                                </p>
+                            </div>
+                            <button type="button" @click="selectedDependencies = selectedDependencies.filter(id => id !== dep.id)"
+                                class="p-1 rounded hover:bg-amber-200 dark:hover:bg-amber-800 transition text-amber-600 dark:text-amber-300">
+                                <X class="w-3 h-3" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <SearchInput v-model="dependencySearch" placeholder="Buscar tarea..." class="!w-full" />
+                    </div>
+                    <div class="max-h-40 overflow-y-auto space-y-1">
+                        <label v-for="task in filteredAvailableTasks" :key="task.id"
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                            <input type="checkbox" :value="task.id" v-model="selectedDependencies"
+                                class="rounded border-gray-300 dark:border-gray-700 text-indigo-600 focus:ring-indigo-500" />
+                            <span class="min-w-0 flex-1 truncate">{{ task.title }}</span>
+                            <span class="text-[11px] text-gray-400 shrink-0">{{ task.task_date || '—' }}</span>
+                        </label>
+                        <p v-if="filteredAvailableTasks.length === 0" class="text-xs text-gray-400 dark:text-gray-500 text-center py-2">
+                            {{ dependencySearch ? 'Sin resultados' : 'No hay otras tareas disponibles' }}
+                        </p>
+                    </div>
+                    <div v-if="form.errors.depends_on_ids" class="mt-2 text-sm text-red-500">{{ form.errors.depends_on_ids }}</div>
                 </div>
             </div>
 

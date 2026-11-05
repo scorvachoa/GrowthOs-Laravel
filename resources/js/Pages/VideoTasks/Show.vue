@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2 } from 'lucide-vue-next'
+import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2 } from 'lucide-vue-next'
 import ShareModal from '@/Components/Modals/ShareModal.vue'
 import CompleteVideoUrlModal from '@/Pages/Planning/Components/CompleteVideoUrlModal.vue'
 import axios from 'axios'
@@ -31,6 +31,9 @@ const props = defineProps({
     translation_history: { type: Array, default: () => [] },
     prev_task: { type: Object, default: null },
     next_task: { type: Object, default: null },
+    dependencies: { type: Array, default: () => [] },
+    dependents: { type: Array, default: () => [] },
+    is_blocked: { type: Boolean, default: false },
 })
 
 const statusLabel = (value) => {
@@ -56,20 +59,24 @@ const showShareModal = ref(false)
 
 const showVideoUrlModal = ref(false)
 const publishing = ref(false)
+const publishError = ref('')
 
 function openPublishModal() {
+    publishError.value = ''
     showVideoUrlModal.value = true
 }
 
 async function confirmPublish(url) {
     if (publishing.value) return
     publishing.value = true
+    publishError.value = ''
     try {
         await axios.patch(`/tasks/${props.task.id}/status`, { status: 'published', youtube_url: url })
         showVideoUrlModal.value = false
         router.reload({ only: ['task'] })
     } catch (e) {
-        console.error('Failed to publish task', e)
+        const data = e?.response?.data
+        publishError.value = data?.errors?.status?.[0] || data?.message || 'No se pudo publicar la tarea.'
     } finally {
         publishing.value = false
     }
@@ -414,8 +421,9 @@ function exportTxt() {
                         <Share2 class="w-4 h-4" />
                         Compartir
                     </button>
-                    <button v-if="can('edit planning')" @click="openPublishModal"
-                        class="px-4 py-2 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-sm font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition flex items-center gap-2">
+                    <button v-if="can('edit planning')" @click="openPublishModal" :disabled="is_blocked"
+                        :title="is_blocked ? 'Tarea bloqueada por sus dependencias' : 'Marcar como publicada'"
+                        class="px-4 py-2 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-sm font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
                         <Check class="w-4 h-4" />
                         Publicado
                     </button>
@@ -483,6 +491,57 @@ function exportTxt() {
                     </button>
                 </div>
                 <p class="text-gray-900 dark:text-white font-medium">{{ task.title }}</p>
+            </div>
+
+            <!-- Dependencies -->
+            <div v-if="is_blocked" class="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                <Lock class="w-4 h-4 text-amber-500 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div class="text-sm text-amber-700 dark:text-amber-300">
+                    <p class="font-medium">Tarea bloqueada</p>
+                    <p class="text-xs">No se puede publicar hasta que sus dependencias estén publicadas o canceladas.</p>
+                </div>
+            </div>
+
+            <div v-if="dependencies.length || dependents.length"
+                class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5">
+                <div class="flex items-center gap-2 mb-3">
+                    <Link2 class="w-4 h-4 text-gray-400" />
+                    <h2 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Dependencias</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Depende de</p>
+                        <ul v-if="dependencies.length" class="space-y-1.5">
+                            <li v-for="dep in dependencies" :key="dep.id" class="flex items-center gap-2">
+                                <Link :href="`/tasks/${dep.id}`"
+                                    class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate flex-1">
+                                    {{ dep.title }}
+                                </Link>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0" :class="statusColor(dep.status)">
+                                    {{ dep.status_label }}
+                                </span>
+                                <span class="text-[11px] text-gray-400 shrink-0">{{ dep.task_date || '—' }}</span>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-gray-400 dark:text-gray-500">Sin dependencias</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Bloquea a</p>
+                        <ul v-if="dependents.length" class="space-y-1.5">
+                            <li v-for="dependent in dependents" :key="dependent.id" class="flex items-center gap-2">
+                                <Link :href="`/tasks/${dependent.id}`"
+                                    class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate flex-1">
+                                    {{ dependent.title }}
+                                </Link>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0" :class="statusColor(dependent.status)">
+                                    {{ dependent.status_label }}
+                                </span>
+                                <span class="text-[11px] text-gray-400 shrink-0">{{ dependent.task_date || '—' }}</span>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-gray-400 dark:text-gray-500">Ninguna tarea depende de esta</p>
+                    </div>
+                </div>
             </div>
 
             <!-- Content grid -->
@@ -729,6 +788,7 @@ function exportTxt() {
                 :show="showVideoUrlModal"
                 :task="task"
                 :confirm-label="publishing ? 'Guardando...' : 'Publicar'"
+                :server-error="publishError"
                 @close="showVideoUrlModal = false"
                 @confirm="confirmPublish"
             />

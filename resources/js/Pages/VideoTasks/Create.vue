@@ -9,6 +9,7 @@ const props = defineProps({
     prefilled: Object,
     statuses: Array,
     channels: Array,
+    available_tasks: { type: Array, default: () => [] },
 })
 
 const form = useForm({
@@ -24,6 +25,7 @@ const form = useForm({
     channel_id: null,
     locale: 'es',
     shared_user_ids: [],
+    depends_on_ids: [],
 })
 
 provide('taskForm', form)
@@ -40,7 +42,7 @@ const submit = () => {
                 <Link href="/planning" class="text-indigo-600 hover:text-indigo-700">Volver al calendario</Link>
             </PageHeader>
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
-                <VideoTaskForm :statuses="statuses" :channels="channels" submit-label="Crear Tarea" @submit="submit" />
+                <VideoTaskForm :statuses="statuses" :channels="channels" :available-tasks="available_tasks" submit-label="Crear Tarea" @submit="submit" />
             </div>
         </div>
     </AppLayout>
