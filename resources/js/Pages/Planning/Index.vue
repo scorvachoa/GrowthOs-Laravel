@@ -45,7 +45,7 @@ const {
     confirmDeleteExtra, executeExtraDelete,
     moveToPending, openRestoreModal, closeRestoreModal, restoreFromPending,
     searchQuery, searchResults, searchedDates, showSearchResults, highlightDate, searching,
-    goToSearchResult, clearSearch,
+    goToSearchResult, clearSearch, focusInitialDate,
     filters, hasActiveFilters, setFilter, clearFilters,
     filteredDayTasks, filteredExtraTasks, filteredPendingTasks,
 } = usePlanning(props)
@@ -61,6 +61,7 @@ function handleClickOutside(e) {
 
 onMounted(() => {
     if (viewMode.value === 'pending') fetchPendingTasks()
+    focusInitialDate()
     window.addEventListener('share-accepted', fetchSnapshot)
     document.addEventListener('click', handleClickOutside)
 })

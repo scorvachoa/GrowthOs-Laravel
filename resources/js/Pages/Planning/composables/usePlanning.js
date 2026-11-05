@@ -895,6 +895,36 @@ export function usePlanning(props) {
         searching.value = false
     }
 
+    /**
+     * Deep link ?date=YYYY-MM-DD: abre el mes del día, hace scroll hasta la
+     * celda y la resalta. Lo usa el palette global para saltar a una tarea
+     * extra (que no tiene ficha propia).
+     */
+    async function focusDate(date) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return
+
+        const [y, m] = date.split('-').map(Number)
+        const sameMonth = viewMode.value === 'month' && y === currentYear.value && m === currentMonth.value
+
+        viewMode.value = 'month'
+        currentYear.value = y
+        currentMonth.value = m
+
+        if (!sameMonth) {
+            await fetchSnapshot()
+        }
+
+        await nextTick()
+        document.querySelector(`[data-date="${date}"]`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        highlightDate.value = date
+    }
+
+    async function focusInitialDate() {
+        const date = urlParams.get('date')
+        if (date) await focusDate(date)
+    }
+
     return {
         can,
         statusColors,
@@ -924,7 +954,7 @@ export function usePlanning(props) {
         fetchQuickSessionBlocks, closeQuickSession, confirmQuickSession,
         moveToPending, openRestoreModal, closeRestoreModal, restoreFromPending,
         searchQuery, searchResults, searchedDates, showSearchResults, highlightDate, searching,
-        goToSearchResult, clearSearch,
+        goToSearchResult, clearSearch, focusInitialDate,
         filters, hasActiveFilters, setFilter, clearFilters,
         filteredDayTasks, filteredExtraTasks, filteredPendingTasks,
     }

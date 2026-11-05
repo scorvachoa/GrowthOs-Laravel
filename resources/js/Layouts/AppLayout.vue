@@ -5,6 +5,7 @@ import Sidebar from '@/Components/Navigation/Sidebar.vue'
 import FlashMessage from '@/Components/UI/FlashMessage.vue'
 import ErrorModal from '@/Components/UI/ErrorModal.vue'
 import Topbar from '@/Components/Navigation/Topbar.vue'
+import CommandPalette from '@/Components/Navigation/CommandPalette.vue'
 import { Building2, ArrowRight } from 'lucide-vue-next'
 
 const page = usePage()
@@ -81,6 +82,8 @@ provide('closeMobileSidebar', closeMobileSidebar)
         </Teleport>
 
         <ErrorModal />
+
+        <CommandPalette />
 
         <Teleport to="body">
             <Transition name="fade">

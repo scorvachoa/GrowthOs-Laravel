@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { X, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
-import navigation from '@/config/navigation'
+import { useNavigation } from '@/Composables/useNavigation'
 import SidebarItem from './SidebarItem.vue'
 
 const page = usePage()
@@ -39,35 +39,7 @@ const toggleExpanded = (route) => {
     persistExpanded()
 }
 
-const items = computed(() => {
-    const permissions = page.props.auth?.user?.permissions ?? []
-    const permissionList = Array.isArray(permissions)
-        ? permissions
-        : Object.values(permissions)
-
-    const roles = page.props.auth?.user?.roles ?? []
-    const roleList = Array.isArray(roles) ? roles : Object.values(roles)
-
-    const passes = entry => {
-        const allowedByPermission = !entry.permission || permissionList.includes(entry.permission)
-        const allowedByRole = !entry.roles || entry.roles.some(role => roleList.includes(role))
-        return allowedByPermission && allowedByRole
-    }
-
-    // Un grupo con hijos solo es visible si el padre pasa su regla
-    // y al menos uno de sus hijos es visible (p. ej. "Ausencias").
-    return navigation
-        .filter(item => {
-            if (item.children?.length) {
-                return passes(item) && item.children.some(passes)
-            }
-            return passes(item)
-        })
-        .map(item => ({
-            ...item,
-            children: item.children ? item.children.filter(passes) : undefined,
-        }))
-})
+const { items } = useNavigation()
 
 // Ruta activa: la entrada que coincide con el prefijo MÁS LARGO
 // (incluye subentradas: en /youtube/comments se resalta el hijo "Comentarios").

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight } from 'lucide-vue-next'
+import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search } from 'lucide-vue-next'
 import { useTheme } from '@/Composables/useTheme'
 import Modal from '@/Components/Modals/Modal.vue'
 
@@ -232,6 +232,10 @@ function onShareUpdated() {
     fetchNotifications()
 }
 
+function openSearch() {
+    window.dispatchEvent(new CustomEvent('global-search:open'))
+}
+
 onMounted(() => {
     document.addEventListener('click', onDocClick)
     window.addEventListener('share-accepted', onShareUpdated)
@@ -304,6 +308,21 @@ onUnmounted(() => {
         </div>
 
         <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+
+            <button @click="openSearch"
+                class="hidden sm:flex items-center gap-2 pl-3 pr-2 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
+                title="Buscar (Ctrl+K)">
+                <Search class="w-4 h-4" />
+                <span class="text-sm">Buscar…</span>
+                <kbd class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    Ctrl K
+                </kbd>
+            </button>
+            <button @click="openSearch"
+                class="sm:hidden p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+                title="Buscar">
+                <Search class="w-5 h-5 text-gray-500 dark:text-gray-400" />
+            </button>
 
             <button @click="toggleDark"
                 class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
