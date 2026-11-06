@@ -1,13 +1,17 @@
 <script setup>
+import { computed } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { router } from '@inertiajs/vue3'
-import { Ban } from 'lucide-vue-next'
+import { router, usePage } from '@inertiajs/vue3'
+import { Ban, Mail } from 'lucide-vue-next'
 
 defineProps({
     statusLabel: String,
     plan: String,
     trialEndsAt: String,
 })
+
+const page = usePage()
+const supportEmail = computed(() => page.props.platform?.support_email || null)
 
 const logout = () => {
     router.post('/logout')
@@ -39,7 +43,17 @@ const logout = () => {
                 </p>
 
                 <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                    Contacta al administrador para reactivar tu cuenta.
+                    <template v-if="supportEmail">
+                        Escribe a
+                        <a :href="`mailto:${supportEmail}`"
+                            class="inline-flex items-center gap-1 font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                            <Mail class="w-3.5 h-3.5" /> {{ supportEmail }}
+                        </a>
+                        para reactivar tu cuenta.
+                    </template>
+                    <template v-else>
+                        Contacta al administrador para reactivar tu cuenta.
+                    </template>
                 </p>
 
                 <button

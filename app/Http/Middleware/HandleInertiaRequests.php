@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Organization;
+use App\Models\PlatformSettings;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -90,6 +91,11 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'platform_mode' => $platformMode,
+            // Identidad de la plataforma editable desde /admin/settings.
+            'platform' => fn () => [
+                'name' => PlatformSettings::name(),
+                'support_email' => PlatformSettings::supportEmail(),
+            ],
             'csrf_token' => csrf_token(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

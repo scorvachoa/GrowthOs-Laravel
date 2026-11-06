@@ -56,6 +56,5 @@ export default [
         title: 'Configuración',
         icon: Settings,
         route: '/admin/settings',
-        comingSoon: true,
     },
 ]

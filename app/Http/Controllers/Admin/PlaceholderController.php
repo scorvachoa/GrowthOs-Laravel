@@ -27,10 +27,6 @@ class PlaceholderController extends Controller
             'title' => 'Roles y permisos',
             'description' => 'Configuración de accesos y privilegios de los administradores de plataforma.',
         ],
-        'settings' => [
-            'title' => 'Configuración',
-            'description' => 'Ajustes generales del SaaS: identidad, moneda, impuestos y límites por defecto.',
-        ],
     ];
 
     public function show(Request $request): Response

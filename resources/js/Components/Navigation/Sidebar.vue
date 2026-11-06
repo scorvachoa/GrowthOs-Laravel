@@ -7,7 +7,9 @@ import { useNavigation } from '@/Composables/useNavigation'
 import SidebarItem from './SidebarItem.vue'
 
 const page = usePage()
-const appName = import.meta.env.VITE_APP_NAME || 'GrowthOS'
+// Nombre editable desde /admin/settings; el .env queda como fallback.
+const appName = computed(() => page.props.platform?.name || import.meta.env.VITE_APP_NAME || 'GrowthOS')
+const appInitial = computed(() => (appName.value || 'G').charAt(0).toUpperCase())
 const collapsed = inject('sidebarCollapsed')
 const toggle = inject('toggleSidebar')
 const mobileOpen = inject('mobileSidebarOpen')
@@ -93,7 +95,7 @@ const isExpanded = (item) => expandedRoutes.value.has(item.route)
                 {{ appName }}
             </h1>
             <h1 v-else class="text-xl font-bold text-indigo-600 mx-auto">
-                G
+                {{ appInitial }}
             </h1>
             <button @click="closeMobile"
                 class="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition ml-auto"

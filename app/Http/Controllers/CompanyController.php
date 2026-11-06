@@ -7,6 +7,7 @@ use App\Http\Requests\StoreOrganizationRequest;
 use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\Channel;
 use App\Models\Organization;
+use App\Models\PlatformSettings;
 use App\Models\User;
 use App\Services\Facebook\AuthService;
 use App\Services\RoleProvisioningService;
@@ -78,11 +79,16 @@ class CompanyController extends Controller
         $data = $request->validated();
         $code = Organization::generateInviteCode($data['name']);
 
+        // El trial por defecto se configura en /admin/settings (0 = alta directa
+        // como empresa activa, sin trial).
+        $trialDays = PlatformSettings::defaultTrialDays();
+
         $org = Organization::create([
             'name' => $data['name'],
             'primary_color' => $data['primary_color'] ?? '#4f46e5',
             'admin_invite_code' => $code,
-            'status' => Organization::STATUS_ACTIVE,
+            'status' => $trialDays > 0 ? Organization::STATUS_TRIAL : Organization::STATUS_ACTIVE,
+            'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays)->endOfDay() : null,
         ]);
 
         app(RoleProvisioningService::class)->ensureDefaultsFor($org->id);

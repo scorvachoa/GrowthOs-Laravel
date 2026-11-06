@@ -3,13 +3,18 @@
 namespace App\Services;
 
 use App\Models\Organization;
+use App\Models\PlatformSettings;
 use App\Models\UsageEvent;
 
 class QuotaService
 {
+    /**
+     * Modo efectivo: override de la consola de plataforma o, si está vacío,
+     * `config('quotas.mode')` (env `QUOTA_MODE`).
+     */
     public function mode(): string
     {
-        return config('quotas.mode', 'observe');
+        return PlatformSettings::quotaMode() ?? config('quotas.mode', 'observe');
     }
 
     public function isEnforcing(): bool
@@ -19,7 +24,7 @@ class QuotaService
 
     public function safetyCeiling(): int
     {
-        return (int) config('quotas.safety_ceiling', 10000);
+        return PlatformSettings::safetyCeiling() ?? (int) config('quotas.safety_ceiling', 10000);
     }
 
     public function limitFor(string $event): ?int
