@@ -28,7 +28,6 @@ export default [
         title: 'Suscripciones',
         icon: CreditCard,
         route: '/admin/subscriptions',
-        comingSoon: true,
     },
     {
         title: 'Pagos y facturación',

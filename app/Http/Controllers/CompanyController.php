@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Facebook\AuthService;
 use App\Services\RoleProvisioningService;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -81,9 +82,11 @@ class CompanyController extends Controller
             'name' => $data['name'],
             'primary_color' => $data['primary_color'] ?? '#4f46e5',
             'admin_invite_code' => $code,
+            'status' => Organization::STATUS_ACTIVE,
         ]);
 
         app(RoleProvisioningService::class)->ensureDefaultsFor($org->id);
+        app(SubscriptionService::class)->created($org, 'Alta de empresa');
 
         if ($request->hasFile('logo')) {
             $org->update(['logo_path' => $request->file('logo')->store('logos', 'public')]);

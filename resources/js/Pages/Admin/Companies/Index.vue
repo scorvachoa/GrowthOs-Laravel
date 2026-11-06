@@ -9,7 +9,7 @@ import Modal from '@/Components/Modals/Modal.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import { useDebounce } from '@/Composables/useDebounce'
 import { useFormat } from '@/Composables/useFormat'
-import { Ban, Check, Gauge, Pencil, Play, Eye, LogIn, Plus } from 'lucide-vue-next'
+import { Ban, Check, CreditCard, Gauge, Pencil, Play, Eye, LogIn, Plus } from 'lucide-vue-next'
 
 const props = defineProps({
     organizations: { type: Array, default: () => [] },
@@ -26,7 +26,8 @@ const showPlanModal = ref(false)
 const showSuspendModal = ref(false)
 const selectedOrg = ref(null)
 
-const planForm = ref({ plan: '', trial_ends_at: '' })
+const planForm = ref({ plan: '', trial_ends_at: '', note: '' })
+const suspendNote = ref('')
 
 const statusColors = {
     active: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
@@ -53,6 +54,7 @@ const openPlanModal = (org) => {
     planForm.value = {
         plan: org.plan || '',
         trial_ends_at: org.trial_ends_at || '',
+        note: '',
     }
     showPlanModal.value = true
 }
@@ -61,6 +63,7 @@ const submitPlan = () => {
     router.patch(`/admin/companies/${selectedOrg.value.id}/plan`, {
         plan: planForm.value.plan || null,
         trial_ends_at: planForm.value.trial_ends_at || null,
+        note: planForm.value.note || null,
     }, {
         preserveState: true,
         onSuccess: () => { showPlanModal.value = false },
@@ -69,11 +72,14 @@ const submitPlan = () => {
 
 const openSuspendModal = (org) => {
     selectedOrg.value = org
+    suspendNote.value = ''
     showSuspendModal.value = true
 }
 
 const confirmSuspend = () => {
-    router.patch(`/admin/companies/${selectedOrg.value.id}/suspend`, {}, {
+    router.patch(`/admin/companies/${selectedOrg.value.id}/suspend`, {
+        note: suspendNote.value || null,
+    }, {
         preserveState: true,
         onSuccess: () => { showSuspendModal.value = false },
     })
@@ -110,6 +116,10 @@ const totalUsage = (org) => {
                         {{ opt.label }}
                     </option>
                 </select>
+                <Link href="/admin/subscriptions"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                    <CreditCard class="w-4 h-4" /> Suscripciones
+                </Link>
                 <Link href="/company/create"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
                     <Plus class="w-4 h-4" /> Nueva empresa
@@ -227,6 +237,19 @@ const totalUsage = (org) => {
                         />
                     </div>
 
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                            Nota (opcional)
+                        </label>
+                        <textarea
+                            v-model="planForm.note"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="Motivo del cambio, referencia de pago..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        ></textarea>
+                    </div>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="showPlanModal = false"
                             class="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
@@ -247,6 +270,19 @@ const totalUsage = (org) => {
                     <p class="text-sm text-gray-600 dark:text-gray-400">
                         Los usuarios de esta empresa perderán el acceso hasta que se reactive.
                     </p>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                            Nota (opcional)
+                        </label>
+                        <textarea
+                            v-model="suspendNote"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="Motivo de la suspensión..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        ></textarea>
+                    </div>
 
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="showSuspendModal = false"

@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuditController as AdminAuditController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationController;
 use App\Http\Controllers\Admin\PlaceholderController as AdminPlaceholderController;
+use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\AI\AudioController;
 use App\Http\Controllers\AI\CopyController;
 use App\Http\Controllers\AI\PhrasesController;
@@ -251,9 +252,10 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
 
         Route::get('/audit', [AdminAuditController::class, 'index'])->name('audit.index');
 
-        // Secciones pendientes (F2+): placeholder honesto hasta construirlas.
+        Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+
+        // Secciones pendientes (F3+): placeholder honesto hasta construirlas.
         foreach ([
-            'subscriptions',
             'billing',
             'support',
             'roles',

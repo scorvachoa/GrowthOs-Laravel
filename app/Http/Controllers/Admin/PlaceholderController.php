@@ -15,10 +15,6 @@ use Inertia\Response;
 class PlaceholderController extends Controller
 {
     public const SECTIONS = [
-        'subscriptions' => [
-            'title' => 'Suscripciones',
-            'description' => 'Planes, altas, renovaciones y estado de las suscripciones de cada empresa.',
-        ],
         'billing' => [
             'title' => 'Pagos y facturación',
             'description' => 'Pagos recibidos, ingresos del mes y facturas emitidas por empresa.',

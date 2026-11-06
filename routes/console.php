@@ -26,3 +26,8 @@ Schedule::command('tasks:publish-scheduled')
     ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->description('Auto-publicar tareas Programadas cuando su video ya esté en YouTube');
+
+Schedule::command('subscriptions:sync-expired')
+    ->dailyAt('00:15')
+    ->withoutOverlapping()
+    ->description('Marcar como expiradas las empresas con trial vencido');

@@ -20,6 +20,7 @@ import {
     Activity,
     Users,
     ScrollText,
+    CreditCard,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -27,6 +28,7 @@ const props = defineProps({
     metrics: { type: Object, required: true },
     users: { type: Array, default: () => [] },
     activity: { type: Array, default: () => [] },
+    subscriptionEvents: { type: Array, default: () => [] },
 })
 
 const { formatDate, formatNumber } = useFormat()
@@ -39,13 +41,43 @@ const statusColors = {
     expired: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300',
 }
 
+const eventColors = {
+    created: 'bg-indigo-500',
+    trial_started: 'bg-blue-500',
+    trial_expired: 'bg-amber-500',
+    plan_changed: 'bg-violet-500',
+    suspended: 'bg-red-500',
+    reactivated: 'bg-green-500',
+}
+
+const eventDetails = event => {
+    const details = []
+
+    if (event.from_plan !== event.to_plan) {
+        details.push(`Plan: ${event.from_plan || 'sin plan'} → ${event.to_plan || 'sin plan'}`)
+    }
+
+    if (event.from_status !== event.to_status) {
+        details.push(`Estado: ${event.from_status_label || '—'} → ${event.to_status_label || '—'}`)
+    }
+
+    if (event.trial_ends_at) {
+        details.push(`Trial hasta ${formatDate(event.trial_ends_at)}`)
+    }
+
+    return details
+}
+
 const showPlanModal = ref(false)
 const showSuspendModal = ref(false)
 
 const planForm = ref({
     plan: props.organization.plan || '',
     trial_ends_at: props.organization.trial_ends_at || '',
+    note: '',
 })
+
+const suspendForm = ref({ note: '' })
 
 const totalUsage = () =>
     Object.values(props.metrics.usage_this_month || {}).reduce((a, b) => a + b, 0)
@@ -54,6 +86,7 @@ const openPlanModal = () => {
     planForm.value = {
         plan: props.organization.plan || '',
         trial_ends_at: props.organization.trial_ends_at || '',
+        note: '',
     }
     showPlanModal.value = true
 }
@@ -62,14 +95,22 @@ const submitPlan = () => {
     router.patch(`/admin/companies/${props.organization.id}/plan`, {
         plan: planForm.value.plan || null,
         trial_ends_at: planForm.value.trial_ends_at || null,
+        note: planForm.value.note || null,
     }, {
         preserveState: true,
         onSuccess: () => { showPlanModal.value = false },
     })
 }
 
+const openSuspendModal = () => {
+    suspendForm.value = { note: '' }
+    showSuspendModal.value = true
+}
+
 const confirmSuspend = () => {
-    router.patch(`/admin/companies/${props.organization.id}/suspend`, {}, {
+    router.patch(`/admin/companies/${props.organization.id}/suspend`, {
+        note: suspendForm.value.note || null,
+    }, {
         preserveState: true,
         onSuccess: () => { showSuspendModal.value = false },
     })
@@ -148,7 +189,7 @@ const enterCompany = () => {
                             class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
                             <Pencil class="w-4 h-4" /> Plan
                         </button>
-                        <button v-if="organization.status !== 'suspended'" @click="showSuspendModal = true"
+                        <button v-if="organization.status !== 'suspended'" @click="openSuspendModal"
                             class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-red-200 dark:border-red-800 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
                             <Ban class="w-4 h-4" /> Suspender
                         </button>
@@ -189,6 +230,48 @@ const enterCompany = () => {
                 <StatCard title="Canales" :value="formatNumber(metrics.channels)" color="#0ea5e9" />
                 <StatCard title="Tareas publicadas" :value="formatNumber(metrics.published)" color="#22c55e" />
                 <StatCard title="Uso IA este mes" :value="formatNumber(totalUsage())" color="#a855f7" />
+            </div>
+
+            <!-- Historial de suscripción -->
+            <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+                <div class="flex items-center gap-2 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+                    <CreditCard class="w-4 h-4 text-indigo-500" />
+                    <h2 class="text-base font-semibold text-gray-900 dark:text-white">Historial de suscripción</h2>
+                    <Link href="/admin/subscriptions"
+                        class="ml-auto text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                        Ver todas
+                    </Link>
+                </div>
+
+                <div v-if="!subscriptionEvents.length" class="px-6 py-10 text-center text-sm text-gray-400">
+                    <CreditCard class="w-10 h-10 mx-auto mb-2 opacity-40" />
+                    Sin cambios de suscripción registrados todavía
+                </div>
+
+                <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
+                    <li v-for="event in subscriptionEvents" :key="event.id" class="px-6 py-3 flex gap-3">
+                        <span class="mt-1.5 w-2 h-2 rounded-full shrink-0"
+                            :class="eventColors[event.type] || 'bg-gray-400'"></span>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <p class="text-sm font-medium text-gray-900 dark:text-white">{{ event.type_label }}</p>
+                                <span class="text-xs text-gray-400">{{ event.created_at }} · {{ event.created_at_human }}</span>
+                            </div>
+
+                            <div v-if="eventDetails(event).length" class="mt-1 flex flex-wrap gap-1.5">
+                                <span v-for="detail in eventDetails(event)" :key="detail"
+                                    class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                    {{ detail }}
+                                </span>
+                            </div>
+
+                            <p v-if="event.note" class="mt-1.5 text-sm text-gray-600 dark:text-gray-400">{{ event.note }}</p>
+
+                            <p class="mt-1 text-xs text-gray-400">por {{ event.causer || 'Sistema' }}</p>
+                        </div>
+                    </li>
+                </ul>
             </div>
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -269,6 +352,19 @@ const enterCompany = () => {
                         />
                     </div>
 
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                            Nota (opcional)
+                        </label>
+                        <textarea
+                            v-model="planForm.note"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="Motivo del cambio, referencia de pago..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        ></textarea>
+                    </div>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="showPlanModal = false"
                             class="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
@@ -290,6 +386,19 @@ const enterCompany = () => {
                     <p class="text-sm text-gray-600 dark:text-gray-400">
                         Los usuarios de esta empresa perderán el acceso hasta que se reactive.
                     </p>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                            Nota (opcional)
+                        </label>
+                        <textarea
+                            v-model="suspendForm.note"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="Motivo de la suspensión..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        ></textarea>
+                    </div>
 
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="showSuspendModal = false"

@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
 use App\Models\Organization;
+use App\Models\OrganizationSubscriptionEvent;
 use App\Models\User;
 use App\Models\VideoTask;
 use App\Services\QuotaService;
+use App\Services\SubscriptionService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -119,40 +122,88 @@ class OrganizationController extends Controller
             ],
             'users' => $users,
             'activity' => $activity,
+            'subscriptionEvents' => OrganizationSubscriptionEvent::withoutGlobalScope('organization')
+                ->with('causedBy')
+                ->where('organization_id', $organization->id)
+                ->latest()
+                ->take(15)
+                ->get()
+                ->map(fn (OrganizationSubscriptionEvent $event) => $event->toPanelArray())
+                ->values(),
         ]);
     }
 
-    public function suspend(Organization $organization)
+    public function suspend(Request $request, Organization $organization, SubscriptionService $subscriptions)
     {
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $previousStatus = $organization->status;
+
         $organization->update(['status' => Organization::STATUS_SUSPENDED]);
-        $this->logAdminAction($organization, 'admin.organization.suspended');
+        $subscriptions->suspended($organization, $previousStatus, $data['note'] ?? null);
+        $this->logAdminAction($organization, 'admin.organization.suspended', [
+            'note' => $data['note'] ?? null,
+        ]);
 
         return back()->with('success', "Empresa \"{$organization->name}\" suspendida.");
     }
 
-    public function activate(Organization $organization)
+    public function activate(Request $request, Organization $organization, SubscriptionService $subscriptions)
     {
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $previousStatus = $organization->status;
+
         $organization->update(['status' => Organization::STATUS_ACTIVE]);
-        $this->logAdminAction($organization, 'admin.organization.activated');
+        $subscriptions->reactivated($organization, $previousStatus, $data['note'] ?? null);
+        $this->logAdminAction($organization, 'admin.organization.activated', [
+            'note' => $data['note'] ?? null,
+        ]);
 
         return back()->with('success', "Empresa \"{$organization->name}\" reactivada.");
     }
 
-    public function setPlan(Request $request, Organization $organization)
+    public function setPlan(Request $request, Organization $organization, SubscriptionService $subscriptions)
     {
         $data = $request->validate([
             'plan' => ['nullable', 'string', 'max:30'],
             'trial_ends_at' => ['nullable', 'date', 'after_or_equal:today'],
+            'note' => ['nullable', 'string', 'max:500'],
         ]);
+
+        $previous = [
+            'plan' => $organization->plan,
+            'status' => $organization->status,
+        ];
+
+        // El date input llega como Y-m-d: guardamos el final del día para que el
+        // trial cubra completo el día elegido. Si la empresa estaba expirada y
+        // se le da un trial vigente, recupera el estado `trial`.
+        $trialEndsAt = isset($data['trial_ends_at'])
+            ? Carbon::parse($data['trial_ends_at'])->endOfDay()
+            : null;
+
+        $status = $organization->status;
+        if ($trialEndsAt?->isFuture() && $status === Organization::STATUS_EXPIRED) {
+            $status = Organization::STATUS_TRIAL;
+        }
 
         $organization->update([
             'plan' => $data['plan'] ?? null,
-            'trial_ends_at' => $data['trial_ends_at'] ?? null,
+            'trial_ends_at' => $trialEndsAt,
+            'status' => $status,
         ]);
+
+        $subscriptions->planUpdated($organization, $previous, $data['note'] ?? null);
 
         $this->logAdminAction($organization, 'admin.organization.plan_updated', [
             'plan' => $organization->plan,
             'trial_ends_at' => $organization->trial_ends_at?->toDateString(),
+            'note' => $data['note'] ?? null,
         ]);
 
         return back()->with('success', "Plan de \"{$organization->name}\" actualizado.");

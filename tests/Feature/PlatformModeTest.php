@@ -154,12 +154,12 @@ class PlatformModeTest extends TestCase
     public function test_pending_sections_render_the_coming_soon_page(): void
     {
         $this->actingAs($this->makeSuperAdmin())
-            ->get('/admin/subscriptions')
+            ->get('/admin/billing')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/ComingSoon')
-                ->where('section.key', 'subscriptions')
-                ->where('section.title', 'Suscripciones'));
+                ->where('section.key', 'billing')
+                ->where('section.title', 'Pagos y facturación'));
 
         $this->actingAs($this->makeSuperAdmin())
             ->get('/admin/no-existe')
