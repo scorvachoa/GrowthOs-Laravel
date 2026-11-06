@@ -52,7 +52,6 @@ export default [
         title: 'Auditoría',
         icon: ScrollText,
         route: '/admin/audit',
-        comingSoon: true,
     },
     {
         title: 'Configuración',

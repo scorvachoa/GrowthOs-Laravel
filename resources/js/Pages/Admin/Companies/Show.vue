@@ -19,6 +19,7 @@ import {
     Play,
     Activity,
     Users,
+    ScrollText,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -97,6 +98,10 @@ const enterCompany = () => {
                 <Link :href="`/company/${organization.id}/edit`"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
                     <Pencil class="w-4 h-4" /> Editar
+                </Link>
+                <Link :href="`/admin/audit?organization_id=${organization.id}`"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                    <ScrollText class="w-4 h-4" /> Auditoría
                 </Link>
             </PageHeader>
 

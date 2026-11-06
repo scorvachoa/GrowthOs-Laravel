@@ -31,10 +31,6 @@ class PlaceholderController extends Controller
             'title' => 'Roles y permisos',
             'description' => 'Configuración de accesos y privilegios de los administradores de plataforma.',
         ],
-        'audit' => [
-            'title' => 'Auditoría',
-            'description' => 'Registro de acciones realizadas en el sistema, filtrable por empresa y usuario.',
-        ],
         'settings' => [
             'title' => 'Configuración',
             'description' => 'Ajustes generales del SaaS: identidad, moneda, impuestos y límites por defecto.',

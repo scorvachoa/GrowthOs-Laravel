@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditController as AdminAuditController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationController;
 use App\Http\Controllers\Admin\PlaceholderController as AdminPlaceholderController;
@@ -248,13 +249,14 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
         // Compatibilidad con la antigua consola.
         Route::redirect('/organizations', '/admin/companies');
 
+        Route::get('/audit', [AdminAuditController::class, 'index'])->name('audit.index');
+
         // Secciones pendientes (F2+): placeholder honesto hasta construirlas.
         foreach ([
             'subscriptions',
             'billing',
             'support',
             'roles',
-            'audit',
             'settings',
         ] as $section) {
             Route::get("/{$section}", [AdminPlaceholderController::class, 'show'])

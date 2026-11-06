@@ -198,6 +198,7 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - Layout con sidebar dinámico según permisos
 - Topbar fijo con perfil, logout y selector de empresa (Super Admin); en modo plataforma ofrece "Volver a la plataforma"
 - Modo plataforma del Super Admin: dashboard global en `/admin`, menú SaaS de 8 secciones y selección de empresa como acción secundaria (sin modal obligatorio)
+- Auditoría global en `/admin/audit`: lee todo el `activity_log` sin scoping de empresa, con filtros por texto (descripción o usuario), empresa, evento, canal de log y rango de fechas, filas expandibles con los datos registrados y resumen de eventos totales/hoy/7 días
 - Flash messages y toasts
 - Modal centrado de error 403 para respuestas Inertia (con backdrop, icono, botón "Entendido")
 - Modal de confirmación para eliminaciones
@@ -598,6 +599,7 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Dashboard multi-empresa (Super Admin ve stats de todas o por empresa)
 - [x] Ideas: paginación, filtro Todas/Pendientes/Usadas, selección múltiple con checkboxes, edición en masa
 - [x] Company picker forzoso para Super Admin sin empresa activa → reemplazado por el **modo plataforma** (dashboard global + menú SaaS; entrar a una empresa es una acción secundaria)
+- [x] Auditoría global de plataforma en `/admin/audit` (filtros por empresa, usuario, evento, canal y fechas; detalle expandible de cambios)
 - [x] CSRF token refrescado cliente-side, recarga en 419
 - [x] Sesiones de trabajo multi-día (WorkSessions): tareas continuadas en días posteriores, visibles en calendario y PDF
 - [x] Multi-idioma en VideoTasks: una tarea por idioma (columna `video_tasks.locale`), canales con uno o varios idiomas (`channels.locales`), tareas vinculadas por traducción
