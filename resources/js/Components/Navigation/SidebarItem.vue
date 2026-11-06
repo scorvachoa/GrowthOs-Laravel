@@ -100,8 +100,15 @@ const onRootClick = (event) => {
                 class="w-5 h-5 shrink-0"
             />
 
-            <span v-if="!collapsed" class="font-medium truncate">
+            <span v-if="!collapsed" class="font-medium truncate flex-1">
                 {{ item.title }}
+            </span>
+
+            <span
+                v-if="!collapsed && item.comingSoon"
+                class="shrink-0 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+            >
+                Pronto
             </span>
         </Link>
 

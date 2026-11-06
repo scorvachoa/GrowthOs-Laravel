@@ -18,7 +18,7 @@ import { useModalA11y } from '@/Composables/useModalA11y'
 import { useNavigation } from '@/Composables/useNavigation'
 import { statusColors } from '@/config/statusConstants'
 
-const { items: navigationItems } = useNavigation()
+const { items: navigationItems, platformMode } = useNavigation()
 
 const open = ref(false)
 const query = ref('')
@@ -169,6 +169,13 @@ watch(query, value => {
 
     clearTimeout(debounceTimer)
 
+    // En modo plataforma no se buscan datos tenant: sólo páginas del menú.
+    if (platformMode.value) {
+        groups.value = []
+        loading.value = false
+        return
+    }
+
     if (q.length < 2) {
         groups.value = []
         loading.value = false
@@ -238,7 +245,7 @@ onUnmounted(() => {
                             aria-autocomplete="list"
                             :aria-expanded="true"
                             :aria-activedescendant="activeKey ? `search-${activeKey}` : undefined"
-                            placeholder="Buscar tareas, ideas, personas o páginas..."
+                            :placeholder="platformMode ? 'Ir a una sección de la plataforma...' : 'Buscar tareas, ideas, personas o páginas...'"
                             class="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
                             @keydown.down.prevent="move(1)"
                             @keydown.up.prevent="move(-1)"
@@ -331,7 +338,9 @@ onUnmounted(() => {
                             <span class="hidden sm:inline">↵ abrir</span>
                             <span class="hidden sm:inline">esc cerrar</span>
                         </div>
-                        <span class="truncate">Tareas, extras, ideas, usuarios y canales</span>
+                        <span class="truncate">
+                            {{ platformMode ? 'Secciones de la plataforma' : 'Tareas, extras, ideas, usuarios y canales' }}
+                        </span>
                     </div>
                 </div>
             </div>

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationController;
+use App\Http\Controllers\Admin\PlaceholderController as AdminPlaceholderController;
 use App\Http\Controllers\AI\AudioController;
 use App\Http\Controllers\AI\CopyController;
 use App\Http\Controllers\AI\PhrasesController;
@@ -43,7 +45,7 @@ Route::middleware('auth')->get('/subscription/blocked', function () {
     ]);
 })->name('subscription.blocked');
 
-Route::middleware(['auth', 'subscription'])->group(function () {
+Route::middleware(['auth', 'subscription', 'company.context'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('can:view dashboard')->name('dashboard');
     Route::get('/dashboard/weekly-summary', [DashboardController::class, 'weeklySummary'])->middleware(['can:view dashboard', 'throttle:5,1'])->name('dashboard.weekly-summary');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -152,6 +154,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
     // Company switcher (Super Admin only)
     Route::post('/company/switch', [CompanyController::class, 'switchCompany'])->middleware('can:view empresa')->name('company.switch');
+    Route::post('/company/platform', [CompanyController::class, 'switchToPlatform'])->middleware('can:view empresa')->name('company.platform');
 
     // Company channels & invites (keep specific routes before wildcards)
     Route::post('/company/channels', [CompanyController::class, 'storeChannel'])->middleware('can:create empresa');
@@ -232,12 +235,32 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::post('/task-shares/{taskShare}/accept', [TaskShareController::class, 'accept'])->middleware('can:view planning')->name('task-shares.accept');
     Route::post('/task-shares/{taskShare}/reject', [TaskShareController::class, 'reject'])->middleware('can:view planning')->name('task-shares.reject');
 
-    // Admin console (Super Admin only)
+    // Plataforma (Super Admin). Se navega sin empresa activa.
     Route::prefix('admin')->name('admin.')->middleware('role:Super Admin')->group(function () {
-        Route::get('/organizations', [AdminOrganizationController::class, 'index'])->name('organizations.index');
-        Route::patch('/organizations/{organization}/suspend', [AdminOrganizationController::class, 'suspend'])->name('organizations.suspend');
-        Route::patch('/organizations/{organization}/activate', [AdminOrganizationController::class, 'activate'])->name('organizations.activate');
-        Route::patch('/organizations/{organization}/plan', [AdminOrganizationController::class, 'setPlan'])->name('organizations.plan');
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/companies', [AdminOrganizationController::class, 'index'])->name('companies.index');
+        Route::get('/companies/{organization}', [AdminOrganizationController::class, 'show'])->name('companies.show');
+        Route::patch('/companies/{organization}/suspend', [AdminOrganizationController::class, 'suspend'])->name('companies.suspend');
+        Route::patch('/companies/{organization}/activate', [AdminOrganizationController::class, 'activate'])->name('companies.activate');
+        Route::patch('/companies/{organization}/plan', [AdminOrganizationController::class, 'setPlan'])->name('companies.plan');
+
+        // Compatibilidad con la antigua consola.
+        Route::redirect('/organizations', '/admin/companies');
+
+        // Secciones pendientes (F2+): placeholder honesto hasta construirlas.
+        foreach ([
+            'subscriptions',
+            'billing',
+            'support',
+            'roles',
+            'audit',
+            'settings',
+        ] as $section) {
+            Route::get("/{$section}", [AdminPlaceholderController::class, 'show'])
+                ->defaults('section', $section)
+                ->name("{$section}.index");
+        }
     });
 });
 

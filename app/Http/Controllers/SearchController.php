@@ -35,6 +35,17 @@ class SearchController extends Controller
         $q = trim($validated['q']);
         $like = '%'.addcslashes($q, '%_\\').'%';
 
+        // Modo plataforma: sin empresa activa no hay contexto tenant que buscar.
+        // (El Super Admin conserva acceso global en el modelo, así que sin este
+        // corte la búsqueda devolvería datos de todas las empresas mezclados.)
+        if ($user->hasRole('Super Admin') && ! $user->activeOrganizationId()) {
+            return response()->json([
+                'query' => $q,
+                'groups' => [],
+                'total' => 0,
+            ]);
+        }
+
         $groups = [];
 
         if ($user->can('view planning')) {

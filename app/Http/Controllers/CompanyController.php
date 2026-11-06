@@ -219,7 +219,27 @@ class CompanyController extends Controller
 
         session(['active_company_id' => (int) $request->company_id]);
 
+        // Desde la consola de plataforma se entra directo al panel de la empresa;
+        // desde el selector del Topbar se conserva la página actual.
+        if ($request->boolean('go_to_dashboard')) {
+            return redirect()->route('dashboard')->with('success', 'Empresa cambiada');
+        }
+
         return redirect()->back()->with('success', 'Empresa cambiada');
+    }
+
+    /**
+     * Vuelve al modo plataforma (Super Admin sin empresa activa).
+     */
+    public function switchToPlatform()
+    {
+        if (! auth()->user()->hasRole('Super Admin')) {
+            abort(403);
+        }
+
+        session()->forget('active_company_id');
+
+        return redirect()->route('admin.dashboard')->with('success', 'Modo plataforma');
     }
 
     public function generateInviteCode(Request $request)

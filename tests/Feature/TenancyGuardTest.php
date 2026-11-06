@@ -163,6 +163,7 @@ class TenancyGuardTest extends TestCase
                 ->has('super_admins', 0));
 
         $this->actingAs($superAdmin)
+            ->withSession(['active_company_id' => $this->orgA->id])
             ->get('/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page

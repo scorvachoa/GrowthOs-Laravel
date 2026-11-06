@@ -37,11 +37,11 @@ class AdminConsoleTest extends TestCase
         $user->assignRole('Admin');
 
         $this->actingAs($user)
-            ->get('/admin/organizations')
+            ->get('/admin/companies')
             ->assertForbidden();
 
         $this->actingAs($user)
-            ->patch('/admin/organizations/'.$org->id.'/suspend')
+            ->patch('/admin/companies/'.$org->id.'/suspend')
             ->assertForbidden();
     }
 
@@ -55,10 +55,10 @@ class AdminConsoleTest extends TestCase
         ]);
 
         $this->actingAs($this->makeSuperAdmin())
-            ->get('/admin/organizations')
+            ->get('/admin/companies')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Admin/Organizations/Index')
+                ->component('Admin/Companies/Index')
                 ->has('organizations', 2)
                 ->where('organizations.0.name', 'ACME')
                 ->where('organizations.0.status', 'trial')
@@ -74,7 +74,7 @@ class AdminConsoleTest extends TestCase
         $this->actingAs($member)->get('/dashboard')->assertOk();
 
         $this->actingAs($this->makeSuperAdmin())
-            ->patch('/admin/organizations/'.$org->id.'/suspend')
+            ->patch('/admin/companies/'.$org->id.'/suspend')
             ->assertRedirect();
 
         $this->assertDatabaseHas('organizations', [
@@ -93,7 +93,7 @@ class AdminConsoleTest extends TestCase
         $superAdmin = $this->makeSuperAdmin();
 
         $this->actingAs($superAdmin)
-            ->patch('/admin/organizations/'.$org->id.'/activate')
+            ->patch('/admin/companies/'.$org->id.'/activate')
             ->assertRedirect();
 
         $this->assertDatabaseHas('organizations', [
@@ -102,7 +102,7 @@ class AdminConsoleTest extends TestCase
         ]);
 
         $this->actingAs($superAdmin)
-            ->patch('/admin/organizations/'.$org->id.'/plan', [
+            ->patch('/admin/companies/'.$org->id.'/plan', [
                 'plan' => 'pro',
                 'trial_ends_at' => now()->addDays(14)->toDateString(),
             ])
@@ -118,7 +118,7 @@ class AdminConsoleTest extends TestCase
         $org = Organization::factory()->create();
 
         $this->actingAs($this->makeSuperAdmin())
-            ->patch('/admin/organizations/'.$org->id.'/suspend');
+            ->patch('/admin/companies/'.$org->id.'/suspend');
 
         $this->assertDatabaseHas('activity_log', [
             'organization_id' => $org->id,

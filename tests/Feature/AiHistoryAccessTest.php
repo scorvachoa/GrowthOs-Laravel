@@ -91,9 +91,17 @@ class AiHistoryAccessTest extends TestCase
     public function test_super_admin_can_read_any_video(): void
     {
         $this->actingAs($this->superAdmin)
+            ->withSession(['active_company_id' => $this->org->id])
             ->getJson("/ai/history/{$this->videoA->id}")
             ->assertOk()
             ->assertJsonFragment(['id' => $this->videoA->id]);
+    }
+
+    public function test_super_admin_in_platform_mode_cannot_read_tenant_data(): void
+    {
+        $this->actingAs($this->superAdmin)
+            ->getJson("/ai/history/{$this->videoA->id}")
+            ->assertForbidden();
     }
 
     public function test_history_listing_does_not_include_other_users_videos(): void

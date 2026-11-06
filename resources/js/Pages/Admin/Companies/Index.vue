@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { Link, router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import SearchInput from '@/Components/Forms/SearchInput.vue'
@@ -9,7 +9,7 @@ import Modal from '@/Components/Modals/Modal.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import { useDebounce } from '@/Composables/useDebounce'
 import { useFormat } from '@/Composables/useFormat'
-import { Ban, Check, Gauge, Pencil, Play } from 'lucide-vue-next'
+import { Ban, Check, Gauge, Pencil, Play, Eye, LogIn, Plus } from 'lucide-vue-next'
 
 const props = defineProps({
     organizations: { type: Array, default: () => [] },
@@ -36,7 +36,7 @@ const statusColors = {
 }
 
 const applyFilters = () => {
-    router.get('/admin/organizations', {
+    router.get('/admin/companies', {
         search: search.value || undefined,
         status: status.value || undefined,
     }, { preserveState: true, replace: true })
@@ -58,7 +58,7 @@ const openPlanModal = (org) => {
 }
 
 const submitPlan = () => {
-    router.patch(`/admin/organizations/${selectedOrg.value.id}/plan`, {
+    router.patch(`/admin/companies/${selectedOrg.value.id}/plan`, {
         plan: planForm.value.plan || null,
         trial_ends_at: planForm.value.trial_ends_at || null,
     }, {
@@ -73,14 +73,21 @@ const openSuspendModal = (org) => {
 }
 
 const confirmSuspend = () => {
-    router.patch(`/admin/organizations/${selectedOrg.value.id}/suspend`, {}, {
+    router.patch(`/admin/companies/${selectedOrg.value.id}/suspend`, {}, {
         preserveState: true,
         onSuccess: () => { showSuspendModal.value = false },
     })
 }
 
 const activate = (org) => {
-    router.patch(`/admin/organizations/${org.id}/activate`, {}, { preserveState: true })
+    router.patch(`/admin/companies/${org.id}/activate`, {}, { preserveState: true })
+}
+
+const enterCompany = (org) => {
+    router.post('/company/switch', {
+        company_id: org.id,
+        go_to_dashboard: true,
+    })
 }
 
 const totalUsage = (org) => {
@@ -91,7 +98,7 @@ const totalUsage = (org) => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Consola" subtitle="Empresas, planes y uso">
+            <PageHeader title="Empresas" subtitle="Administra las empresas registradas en la plataforma">
                 <SearchInput v-model="search" placeholder="Buscar empresa..." />
                 <select
                     v-model="status"
@@ -103,6 +110,10 @@ const totalUsage = (org) => {
                         {{ opt.label }}
                     </option>
                 </select>
+                <Link href="/company/create"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
+                    <Plus class="w-4 h-4" /> Nueva empresa
+                </Link>
             </PageHeader>
 
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
@@ -115,13 +126,18 @@ const totalUsage = (org) => {
                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[90px]">Usuarios</th>
                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden lg:table-cell">Uso del mes</th>
                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden xl:table-cell w-[110px]">Creado</th>
-                            <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[120px]">Acciones</th>
+                            <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[160px]">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="org in organizations" :key="org.id"
                             class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
-                            <td class="px-4 py-4 font-medium text-gray-900 dark:text-white">{{ org.name }}</td>
+                            <td class="px-4 py-4">
+                                <Link :href="`/admin/companies/${org.id}`"
+                                    class="font-medium text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400">
+                                    {{ org.name }}
+                                </Link>
+                            </td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap"
                                     :class="statusColors[org.status] || 'bg-gray-100 text-gray-700'">
@@ -150,6 +166,16 @@ const totalUsage = (org) => {
                             </td>
                             <td class="px-4 py-4 text-right">
                                 <div class="flex items-center justify-end gap-1">
+                                    <Link :href="`/admin/companies/${org.id}`"
+                                        class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition"
+                                        title="Ver empresa">
+                                        <Eye class="w-4 h-4" />
+                                    </Link>
+                                    <button @click="enterCompany(org)"
+                                        class="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                                        title="Entrar a esta empresa">
+                                        <LogIn class="w-4 h-4" />
+                                    </button>
                                     <button @click="openPlanModal(org)"
                                         class="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 transition"
                                         title="Editar plan">

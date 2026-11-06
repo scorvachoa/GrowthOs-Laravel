@@ -19,13 +19,21 @@ class DashboardController extends Controller
 
     public function index()
     {
-        $settings = Auth::user()->merged_settings;
+        $user = Auth::user();
+
+        // Defensa en profundidad: el middleware company.context ya redirige,
+        // pero el dashboard nunca debe mezclar organizaciones.
+        if ($user->hasRole('Super Admin') && ! $user->activeOrganizationId()) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $settings = $user->merged_settings;
         $scope = $settings['dashboard_default_view'] ?? 'week';
 
         return Inertia::render(
             'Dashboard/Index',
             [
-                'stats' => $this->dashboardService->stats($scope, Auth::user()),
+                'stats' => $this->dashboardService->stats($scope, $user),
             ]
         );
     }

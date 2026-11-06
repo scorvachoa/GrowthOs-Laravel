@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search } from 'lucide-vue-next'
+import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search, Gauge } from 'lucide-vue-next'
 import { useTheme } from '@/Composables/useTheme'
 import Modal from '@/Components/Modals/Modal.vue'
 
@@ -30,6 +30,8 @@ const companies = computed(() =>
 const activeCompany = computed(() =>
     user.value?.active_company
 )
+
+const platformMode = computed(() => !!page.props.platform_mode)
 
 const appName = import.meta.env.VITE_APP_NAME || 'GrowthOS'
 const switcherOpen = ref(false)
@@ -100,7 +102,8 @@ async function fetchNotifications() {
 
 function refreshTopbar() {
     fetchNotifications()
-    fetchTodaySummary()
+    // En modo plataforma no hay empresa activa: las tareas de hoy no aplican.
+    if (!platformMode.value) fetchTodaySummary()
 }
 
 async function markAsRead(id) {
@@ -214,10 +217,18 @@ function onDocClick(e) {
 
 function switchCompany(companyId) {
     switcherOpen.value = false
-    router.post('/company/switch', { company_id: companyId }, {
+    router.post('/company/switch', {
+        company_id: companyId,
+        go_to_dashboard: platformMode.value,
+    }, {
         preserveScroll: true,
         preserveState: false,
     })
+}
+
+function backToPlatform() {
+    switcherOpen.value = false
+    router.post('/company/platform')
 }
 
 const logout = () => {
@@ -245,7 +256,7 @@ onMounted(() => {
 })
 
 watch(activeCompany, () => {
-    fetchTodaySummary()
+    if (!platformMode.value) fetchTodaySummary()
 })
 
 onUnmounted(() => {
@@ -271,11 +282,16 @@ onUnmounted(() => {
                     class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition text-left">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
                         :style="{ backgroundColor: activeCompany?.primary_color || '#4f46e5' }">
-                        {{ activeCompany?.name?.charAt(0) || '?' }}
+                        {{ activeCompany?.name?.charAt(0) || 'P' }}
                     </div>
                     <div class="hidden sm:block">
-                        <p class="text-sm font-semibold text-gray-900 dark:text-white truncate max-w-[150px]">{{ activeCompany?.name || 'Seleccionar empresa' }}</p>
-                        <p class="text-[10px] text-gray-400 uppercase tracking-wider">Super Admin</p>
+                        <p class="text-sm font-semibold text-gray-900 dark:text-white truncate max-w-[150px]">
+                            {{ activeCompany?.name || 'Plataforma' }}
+                        </p>
+                        <p class="text-[10px] uppercase tracking-wider"
+                            :class="platformMode ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400'">
+                            {{ platformMode ? 'Modo plataforma' : 'Super Admin' }}
+                        </p>
                     </div>
                     <svg class="w-4 h-4 text-gray-400 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -284,7 +300,17 @@ onUnmounted(() => {
 
                 <div v-if="switcherOpen"
                     class="absolute top-full left-0 mt-1 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50 max-h-60 overflow-y-auto">
-                    <p class="px-3 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Cambiar empresa</p>
+                    <button v-if="!platformMode" @click="backToPlatform"
+                        class="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition text-left border-b border-gray-100 dark:border-gray-700">
+                        <div class="w-6 h-6 rounded-md bg-indigo-600 flex items-center justify-center text-white shrink-0">
+                            <Gauge class="w-3.5 h-3.5" />
+                        </div>
+                        <span class="text-sm font-medium text-gray-900 dark:text-white">Volver a la plataforma</span>
+                    </button>
+
+                    <p class="px-3 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                        {{ platformMode ? 'Entrar a una empresa' : 'Cambiar empresa' }}
+                    </p>
                     <button v-for="company in companies" :key="company.id" @click="switchCompany(company.id)"
                         class="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition text-left"
                         :class="{ 'bg-indigo-50 dark:bg-indigo-900/30': company.id === activeCompany?.id }">
@@ -359,7 +385,7 @@ onUnmounted(() => {
                         </div>
                     </div>
 
-                    <div v-if="user?.permissions?.includes('view planning')"
+                    <div v-if="!platformMode && user?.permissions?.includes('view planning')"
                         class="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
                         <button @click="openSummary"
                             class="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition text-left">

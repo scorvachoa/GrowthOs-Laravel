@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
         $companies = null;
         $activeCompany = null;
         $roleNames = [];
+        $platformMode = false;
 
         if ($user) {
             $roleNames = $this->cachedRoleNames($user);
@@ -46,7 +47,11 @@ class HandleInertiaRequests extends Middleware
             if (in_array('Super Admin', $roleNames, true)) {
                 $activeId = session('active_company_id');
 
-                if ($activeId) {
+                // Modo plataforma: sin empresa activa (o navegando la consola
+                // /admin, que siempre se muestra con la navegación de plataforma).
+                $platformMode = ! $activeId || $request->routeIs('admin.*');
+
+                if ($activeId && ! $platformMode) {
                     $org = Organization::find($activeId, ['id', 'name', 'primary_color', 'logo_path']);
                     $activeCompany = $org ? [
                         'id' => $org->id,
@@ -84,6 +89,7 @@ class HandleInertiaRequests extends Middleware
                     'companies' => $companies,
                 ] : null,
             ],
+            'platform_mode' => $platformMode,
             'csrf_token' => csrf_token(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

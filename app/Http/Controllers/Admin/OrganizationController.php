@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Channel;
 use App\Models\Organization;
+use App\Models\User;
+use App\Models\VideoTask;
 use App\Services\QuotaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Activitylog\Models\Activity;
 
 class OrganizationController extends Controller
 {
@@ -42,7 +47,7 @@ class OrganizationController extends Controller
             ];
         });
 
-        return Inertia::render('Admin/Organizations/Index', [
+        return Inertia::render('Admin/Companies/Index', [
             'organizations' => $organizations,
             'statusOptions' => collect((new Organization)->statusLabels())
                 ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])
@@ -51,6 +56,69 @@ class OrganizationController extends Controller
                 'search' => $search,
                 'status' => $status,
             ],
+        ]);
+    }
+
+    public function show(Organization $organization, QuotaService $quota): Response
+    {
+        $effective = $organization->effectiveStatus();
+
+        $tasks = fn () => VideoTask::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->id);
+
+        $users = User::query()
+            ->where('organization_id', $organization->id)
+            ->with('roles')
+            ->orderBy('name')
+            ->take(10)
+            ->get()
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->getRoleNames()->first(),
+                'created_at' => $user->created_at?->format('d/m/Y'),
+            ]);
+
+        $activity = Activity::query()
+            ->where('organization_id', $organization->id)
+            ->latest()
+            ->take(10)
+            ->get()
+            ->map(fn (Activity $log) => [
+                'id' => $log->id,
+                'description' => $log->description,
+                'causer' => $log->causer?->name,
+                'created_at' => $log->created_at?->diffForHumans(),
+            ]);
+
+        return Inertia::render('Admin/Companies/Show', [
+            'organization' => [
+                'id' => $organization->id,
+                'name' => $organization->name,
+                'logo_url' => $organization->logo_path
+                    ? Storage::url($organization->logo_path)
+                    : null,
+                'primary_color' => $organization->primary_color,
+                'status' => $effective,
+                'status_label' => $organization->statusLabels()[$effective] ?? $organization->status,
+                'plan' => $organization->plan,
+                'trial_ends_at' => $organization->trial_ends_at?->toDateString(),
+                'created_at' => $organization->created_at?->format('d/m/Y'),
+                'admin_invite_code' => $organization->admin_invite_code,
+                'invite_code' => $organization->invite_code,
+            ],
+            'metrics' => [
+                'users' => User::where('organization_id', $organization->id)->count(),
+                'channels' => Channel::withoutGlobalScope('organization')
+                    ->where('organization_id', $organization->id)
+                    ->count(),
+                'tasks' => $tasks()->count(),
+                'published' => $tasks()->where('status', 'published')->count(),
+                'usage_this_month' => $quota->monthlyUsage($organization),
+            ],
+            'users' => $users,
+            'activity' => $activity,
         ]);
     }
 

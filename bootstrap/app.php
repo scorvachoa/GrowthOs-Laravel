@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CheckQuota;
 use App\Http\Middleware\EnsureAnyPermission;
+use App\Http\Middleware\EnsureCompanyContext;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'subscription' => EnsureSubscriptionActive::class,
+            'company.context' => EnsureCompanyContext::class,
             'quota' => CheckQuota::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,

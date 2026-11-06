@@ -266,17 +266,17 @@ class FacebookPageTest extends TestCase
                 ->has('feed.posts', 0));
     }
 
-    public function test_super_admin_without_active_company_sees_no_connection(): void
+    public function test_super_admin_without_active_company_is_sent_to_platform_dashboard(): void
     {
         $super = User::factory()->create(['organization_id' => null]);
         $super->assignRole('Super Admin');
 
         $this->actingAs($super)
             ->get('/facebook')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('Facebook/Index')
-                ->where('organization_id', null)
-                ->where('connection', null));
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->actingAs($super)
+            ->getJson('/facebook')
+            ->assertForbidden();
     }
 }

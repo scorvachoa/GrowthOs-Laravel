@@ -108,9 +108,15 @@ class SubscriptionAccessTest extends TestCase
         $user = User::factory()->create(['organization_id' => null]);
         $user->assignRole('Super Admin');
 
+        // Sin empresa activa el Super Admin vive en la consola de plataforma:
+        // no se le aplica el bloqueo por suscripción de la empresa suspendida.
+        $this->actingAs($user)
+            ->get('/admin')
+            ->assertOk();
+
         $this->actingAs($user)
             ->get('/dashboard')
-            ->assertOk();
+            ->assertRedirect(route('admin.dashboard'));
 
         $this->assertNotNull($org);
     }

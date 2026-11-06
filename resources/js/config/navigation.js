@@ -116,9 +116,9 @@ export default [
     },
 
     {
-        title: 'Consola',
+        title: 'Plataforma',
         icon: Gauge,
-        route: '/admin/organizations',
+        route: '/admin',
         roles: ['Super Admin'],
     },
 
