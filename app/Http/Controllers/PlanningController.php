@@ -7,6 +7,7 @@ use App\Models\Channel;
 use App\Models\DayObservation;
 use App\Models\ExtraTask;
 use App\Models\VideoTask;
+use App\Models\WorkGroup;
 use App\Models\WorkSession;
 use App\Services\PlanningCalendarService;
 use App\Support\FullTextSearch;
@@ -49,6 +50,38 @@ class PlanningController extends Controller
             $filters['owner'] = $owner;
         }
 
+        // Alcance: un Employee sólo puede ver su propio calendario; un
+        // Admin/Super Admin elige entre el propio, un grupo o toda la empresa.
+        $user = $request->user();
+        $canViewAll = $user->hasRole(['Super Admin', 'Admin']);
+        $scope = $request->string('scope')->toString();
+
+        if (! $canViewAll) {
+            $filters['scope'] = 'mine';
+
+            return $filters;
+        }
+
+        if ($scope === 'mine') {
+            $filters['scope'] = 'mine';
+
+            return $filters;
+        }
+
+        if ($scope === 'group') {
+            $groupId = $request->integer('group_id');
+            // El global scope de WorkGroup acota el grupo a la empresa activa:
+            // un id de otra empresa se descarta y cae a `global`.
+            if ($groupId > 0 && WorkGroup::query()->whereKey($groupId)->exists()) {
+                $filters['scope'] = 'group';
+                $filters['group_id'] = $groupId;
+
+                return $filters;
+            }
+        }
+
+        $filters['scope'] = 'global';
+
         return $filters;
     }
 
@@ -81,14 +114,24 @@ class PlanningController extends Controller
             $view = '';
         }
 
+        $filters = $this->requestFilters($request);
+        $user = $request->user();
+        $canViewAll = $user->hasRole(['Super Admin', 'Admin']);
+
         return Inertia::render('Planning/Index', [
-            'calendar' => $this->calendar->snapshot($year, $month, $weekStart, $this->userWorkBlocks(), $this->requestFilters($request)),
+            'calendar' => $this->calendar->snapshot($year, $month, $weekStart, $this->userWorkBlocks(), $filters),
             'initial_view' => $view,
             'channels' => Channel::query()
                 ->orderBy('name')
                 ->get(['id', 'name', 'color'])
                 ->values()
                 ->all(),
+            'work_groups' => $canViewAll
+                ? WorkGroup::query()->orderBy('name')->get(['id', 'name', 'color'])->values()->all()
+                : [],
+            'scope' => $filters['scope'],
+            'my_group_id' => $user->work_group_id,
+            'can_view_all_calendars' => $canViewAll,
         ]);
     }
 
@@ -189,7 +232,11 @@ class PlanningController extends Controller
         ]);
 
         return response()->json(
-            $this->calendar->tasksForDate($request->string('fecha'), Auth::user()->activeOrganizationId())
+            $this->calendar->tasksForDate(
+                $request->string('fecha'),
+                Auth::user()->activeOrganizationId(),
+                $this->requestFilters($request)
+            )
         );
     }
 

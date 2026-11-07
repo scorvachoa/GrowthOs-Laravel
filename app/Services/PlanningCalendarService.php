@@ -42,7 +42,7 @@ class PlanningCalendarService
         $monthTasks = $this->loadMonthTasks($monthStart, $monthEnd, $filters);
         $monthExtraTasks = $this->loadMonthExtraTasks($monthStart, $monthEnd, $filters);
         $observationsMap = $this->loadObservationsMap($monthStart, $monthEnd);
-        $absencesMap = $this->loadAbsencesMap($monthStart, $monthEnd);
+        $absencesMap = $this->loadAbsencesMap($monthStart, $monthEnd, $filters);
 
         [$tasksCount, $blocksMap, $tasksDetailMap] = $this->buildMonthMaps($monthTasks, $workBlocks);
         $hasExtraTasksMap = $this->buildExtraTasksMap($monthExtraTasks);
@@ -73,7 +73,7 @@ class PlanningCalendarService
     }
 
     /**
-     * Aplica filtros opcionales (canal, estado, propiedad) a una query de tareas.
+     * Aplica filtros opcionales (canal, estado, propiedad, alcance) a una query de tareas.
      * owner: 'mine' = creadas por mí, 'shared' = compartidas conmigo.
      */
     private function applyTaskFilters($query, array $filters, bool $hasChannelColumn = true): void
@@ -93,6 +93,36 @@ class PlanningCalendarService
             $query->whereHas('shares', fn ($q) => $q
                 ->where('shared_with_user_id', Auth::id())
                 ->whereNotNull('accepted_at'));
+        }
+
+        $this->applyScope($query, $filters);
+    }
+
+    /**
+     * Alcance del calendario:
+     * - mine: propias + compartidas aceptadas
+     * - group: tareas del grupo de trabajo indicado
+     * - global (o sin scope): todo lo visible (un Admin ve toda la empresa)
+     */
+    private function applyScope($query, array $filters): void
+    {
+        $scope = $filters['scope'] ?? null;
+
+        if ($scope === 'group') {
+            $query->where('work_group_id', (int) ($filters['group_id'] ?? 0));
+
+            return;
+        }
+
+        if ($scope === 'mine') {
+            $userId = Auth::id();
+
+            $query->where(function ($q) use ($userId) {
+                $q->where('created_by', $userId)
+                    ->orWhereHas('shares', fn ($sq) => $sq
+                        ->where('shared_with_user_id', $userId)
+                        ->whereNotNull('accepted_at'));
+            });
         }
     }
 
@@ -189,28 +219,31 @@ class PlanningCalendarService
             ->groupBy(fn (ExtraTask $task) => $task->task_date->format('Y-m-d'));
     }
 
-    private function loadAbsencesMap(Carbon $start, Carbon $end): array
+    private function loadAbsencesMap(Carbon $start, Carbon $end, array $filters = []): array
     {
         $user = Auth::user();
-        $isManager = $user->hasRole(['Super Admin', 'Admin']);
+        $scope = $filters['scope'] ?? ($user->hasRole(['Super Admin', 'Admin']) ? 'global' : 'mine');
 
-        $orgUsers = User::where('organization_id', $user->activeOrganizationId())
-            ->pluck('id');
+        $userIds = match ($scope) {
+            'mine' => collect([$user->id]),
+            'group' => User::where('organization_id', $user->activeOrganizationId())
+                ->where('work_group_id', (int) ($filters['group_id'] ?? 0))
+                ->pluck('id'),
+            default => User::where('organization_id', $user->activeOrganizationId())->pluck('id'),
+        };
 
         $vacations = Vacation::query()
-            ->whereIn('user_id', $orgUsers)
+            ->whereIn('user_id', $userIds)
             ->where('status', 'aprobado')
             ->where('start_date', '<', $end)
             ->where('end_date', '>=', $start)
-            ->when(! $isManager, fn ($q) => $q->where('user_id', $user->id))
             ->get(['user_id', 'start_date', 'end_date', 'type']);
 
         $timeOffs = TimeOff::query()
-            ->whereIn('user_id', $orgUsers)
+            ->whereIn('user_id', $userIds)
             ->where('status', 'aprobado')
             ->where('date', '>=', $start)
             ->where('date', '<', $end)
-            ->when(! $isManager, fn ($q) => $q->where('user_id', $user->id))
             ->get(['user_id', 'date', 'type']);
 
         $map = [];
@@ -425,7 +458,7 @@ class PlanningCalendarService
         return [$weekBlockMap, $weekTasksDetailMap, $weekExtraTasksDetailMap];
     }
 
-    public function tasksForDate(string $date, ?int $orgId = null): array
+    public function tasksForDate(string $date, ?int $orgId = null, array $filters = []): array
     {
         $tasks = VideoTask::query()
             ->visibleTo()
@@ -433,6 +466,7 @@ class PlanningCalendarService
             ->where('task_date', '>=', $date)
             ->where('task_date', '<', Carbon::parse($date)->addDay())
             ->where('is_pending', false)
+            ->tap(fn ($q) => $this->applyScope($q, $filters))
             ->orderBy('time_range')
             ->get()
             ->map(fn (VideoTask $task) => $this->serializeDetail($task))
@@ -441,7 +475,15 @@ class PlanningCalendarService
 
         $sessionEntries = WorkSession::whereDate('date', $date)
             ->with('videoTask.channel')
-            ->when($orgId, fn ($q) => $q->whereHas('videoTask', fn ($sq) => $sq->visibleTo()->where('organization_id', $orgId)))
+            ->whereHas('videoTask', function ($q) use ($orgId, $filters) {
+                $q->visibleTo();
+
+                if ($orgId) {
+                    $q->where('organization_id', $orgId);
+                }
+
+                $this->applyScope($q, $filters);
+            })
             ->get()
             ->filter(fn ($s) => $s->videoTask->task_date->format('Y-m-d') !== $date)
             ->map(fn ($s) => $this->serializeDetailFromSession($s))
@@ -469,6 +511,7 @@ class PlanningCalendarService
             'status' => $session->status,
             'locale' => $session->locale ?: ($task->locale ?: 'es'),
             'is_session' => true,
+            'work_group_id' => $task->work_group_id,
             'channel' => $task->channel
                 ? ['name' => $task->channel->name, 'color' => $task->channel->color]
                 : null,
@@ -497,6 +540,7 @@ class PlanningCalendarService
             'status' => $task->status,
             'channel_id' => $task->channel_id ?? null,
             'created_by' => $task->created_by ?? null,
+            'work_group_id' => $task->work_group_id ?? null,
             'channel' => $task->channel
                 ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color]
                 : null,
@@ -521,6 +565,7 @@ class PlanningCalendarService
             'status' => $task->status,
             'created_by' => $task->created_by,
             'channel_id' => $task->channel_id,
+            'work_group_id' => $task->work_group_id,
             'locale' => $task->locale ?: 'es',
             'channel' => $task->channel
                 ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color]

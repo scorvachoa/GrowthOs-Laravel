@@ -22,6 +22,7 @@ class ExtraTaskResource extends JsonResource
             'location' => $this->location,
             'is_extra' => true,
             'created_by' => $this->created_by,
+            'work_group_id' => $this->work_group_id,
         ];
 
         return $this->withShares($request, $data);

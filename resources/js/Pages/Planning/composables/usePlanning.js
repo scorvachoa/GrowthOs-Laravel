@@ -82,12 +82,23 @@ export function usePlanning(props) {
         return map
     })
 
-    // ---- Filtros (canal / estado / propiedad) ----
+    // ---- Filtros (canal / estado / propiedad / alcance) ----
     const urlParams = new URLSearchParams(window.location.search)
+
+    // Alcance del calendario: mine | group | global. Sólo Admin/Super Admin
+    // pueden pedir group/global; el backend fuerza `mine` al resto.
+    const canViewAllCalendars = computed(() => !!props.can_view_all_calendars)
+    const firstGroupId = props.my_group_id || props.work_groups?.[0]?.id || null
+    const resolveGroupId = (id) => (props.work_groups || []).some((g) => g.id === id) ? id : firstGroupId
+    const urlScope = ['mine', 'group', 'global'].includes(urlParams.get('scope')) ? urlParams.get('scope') : null
+    const initialScope = canViewAllCalendars.value ? (urlScope || props.scope || 'global') : 'mine'
+
     const filters = ref({
         channel_id: urlParams.get('channel_id') ? Number(urlParams.get('channel_id')) : null,
         status: urlParams.get('status') || null,
         owner: ['mine', 'shared'].includes(urlParams.get('owner')) ? urlParams.get('owner') : null,
+        scope: initialScope,
+        group_id: resolveGroupId(urlParams.get('group_id') ? Number(urlParams.get('group_id')) : null),
     })
 
     const hasActiveFilters = computed(() =>
@@ -99,6 +110,8 @@ export function usePlanning(props) {
         if (filters.value.channel_id) params.channel_id = filters.value.channel_id
         if (filters.value.status) params.status = filters.value.status
         if (filters.value.owner) params.owner = filters.value.owner
+        if (filters.value.scope) params.scope = filters.value.scope
+        if (filters.value.scope === 'group' && filters.value.group_id) params.group_id = filters.value.group_id
         return params
     }
 
@@ -110,8 +123,19 @@ export function usePlanning(props) {
         if (viewMode.value === 'pending') fetchPendingTasks()
     }
 
+    function setScope(scope, groupId = null) {
+        if (!canViewAllCalendars.value) return
+        filters.value.scope = scope
+        if (groupId) filters.value.group_id = groupId
+        if (scope === 'group' && !filters.value.group_id) filters.value.group_id = firstGroupId
+        updateUrl()
+        fetchSnapshot()
+        if (selectedDate.value) fetchDayTasks(selectedDate.value)
+        if (viewMode.value === 'pending') fetchPendingTasks()
+    }
+
     function clearFilters() {
-        filters.value = { channel_id: null, status: null, owner: null }
+        filters.value = { ...filters.value, channel_id: null, status: null, owner: null }
         updateUrl()
         fetchSnapshot()
         if (selectedDate.value) fetchDayTasks(selectedDate.value)
@@ -120,6 +144,13 @@ export function usePlanning(props) {
 
     function currentUserId() {
         return page.props.auth?.user?.id
+    }
+
+    function matchesScope(task) {
+        const scope = filters.value.scope
+        if (!scope || scope === 'global') return true
+        if (scope === 'group') return task.work_group_id === filters.value.group_id
+        return task.created_by === currentUserId() || !!task.shared_by_user_name
     }
 
     // DaySidebar (endpoints propios) y Pendientes: filtrado en cliente.
@@ -132,29 +163,26 @@ export function usePlanning(props) {
 
     const filteredDayTasks = computed(() => {
         const f = filters.value
-        if (!hasActiveFilters.value) return dayTasks.value
         return dayTasks.value.filter(task => {
             if (f.channel_id && task.channel_id !== f.channel_id) return false
             if (f.status && task.status !== f.status) return false
-            return matchesOwner(task)
+            return matchesOwner(task) && matchesScope(task)
         })
     })
 
     const filteredExtraTasks = computed(() => {
         const f = filters.value
-        if (!hasActiveFilters.value) return extraTasks.value
-        // ExtraTask no tiene canal ni los mismos estados que VideoTask: solo se filtra por propiedad.
+        // ExtraTask no tiene canal ni los mismos estados que VideoTask: sólo se filtra por propiedad y alcance.
         if (f.channel_id || f.status) return []
-        return extraTasks.value.filter(task => matchesOwner(task))
+        return extraTasks.value.filter(task => matchesOwner(task) && matchesScope(task))
     })
 
     const filteredPendingTasks = computed(() => {
         const f = filters.value
-        if (!hasActiveFilters.value) return pendingTasks.value
         return pendingTasks.value.filter(task => {
             if (f.channel_id && task.channel_id !== f.channel_id) return false
             if (f.status && task.status !== f.status) return false
-            return matchesOwner(task)
+            return matchesOwner(task) && matchesScope(task)
         })
     })
 
@@ -465,6 +493,8 @@ export function usePlanning(props) {
         if (active.channel_id) params.set('channel_id', active.channel_id)
         if (active.status) params.set('status', active.status)
         if (active.owner) params.set('owner', active.owner)
+        if (active.scope) params.set('scope', active.scope)
+        if (active.group_id) params.set('group_id', active.group_id)
         window.history.replaceState({}, '', `/planning?${params}`)
     }
 
@@ -955,7 +985,8 @@ export function usePlanning(props) {
         moveToPending, openRestoreModal, closeRestoreModal, restoreFromPending,
         searchQuery, searchResults, searchedDates, showSearchResults, highlightDate, searching,
         goToSearchResult, clearSearch, focusInitialDate,
-        filters, hasActiveFilters, setFilter, clearFilters,
+        filters, hasActiveFilters, setFilter, clearFilters, setScope,
+        canViewAllCalendars,
         filteredDayTasks, filteredExtraTasks, filteredPendingTasks,
     }
 }

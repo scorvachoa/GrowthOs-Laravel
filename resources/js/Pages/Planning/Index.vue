@@ -12,12 +12,16 @@ import DaySidebar from './Components/DaySidebar.vue'
 import ExtraTaskModal from './Components/ExtraTaskModal.vue'
 import RestorePendingModal from './Components/RestorePendingModal.vue'
 import { usePlanning } from './composables/usePlanning.js'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 const props = defineProps({
     calendar: Object,
     initial_view: String,
     channels: { type: Array, default: () => [] },
+    work_groups: { type: Array, default: () => [] },
+    scope: { type: String, default: 'global' },
+    my_group_id: { type: Number, default: null },
+    can_view_all_calendars: { type: Boolean, default: false },
 })
 
 const {
@@ -46,11 +50,23 @@ const {
     moveToPending, openRestoreModal, closeRestoreModal, restoreFromPending,
     searchQuery, searchResults, searchedDates, showSearchResults, highlightDate, searching,
     goToSearchResult, clearSearch, focusInitialDate,
-    filters, hasActiveFilters, setFilter, clearFilters,
+    filters, hasActiveFilters, setFilter, clearFilters, setScope,
+    canViewAllCalendars,
     filteredDayTasks, filteredExtraTasks, filteredPendingTasks,
 } = usePlanning(props)
 
 const searchContainer = ref(null)
+
+const scopeKey = computed(() => filters.value.scope === 'group' ? `group:${filters.value.group_id}` : filters.value.scope)
+
+function onScopeChange(event) {
+    const value = event.target.value
+    if (value.startsWith('group:')) {
+        setScope('group', Number(value.split(':')[1]))
+    } else {
+        setScope(value)
+    }
+}
 
 function handleClickOutside(e) {
     if (searchContainer.value && !searchContainer.value.contains(e.target)) {
@@ -177,6 +193,22 @@ onUnmounted(() => {
 
                 <!-- Filtros -->
                 <div class="flex flex-wrap items-center gap-2 mb-4 sm:mb-6">
+                    <template v-if="props.can_view_all_calendars">
+                        <Calendar class="w-4 h-4 text-gray-400 shrink-0" />
+                        <select :value="scopeKey" @change="onScopeChange"
+                            class="px-3 py-1.5 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                            <option value="mine">Mi calendario</option>
+                            <option v-for="group in props.work_groups" :key="group.id" :value="`group:${group.id}`">
+                                Grupo: {{ group.name }}
+                            </option>
+                            <option value="global">Toda la empresa</option>
+                        </select>
+                    </template>
+                    <span v-else class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                        <Calendar class="w-3.5 h-3.5" /> Mi calendario
+                    </span>
+
+                    <span class="w-px h-5 bg-gray-200 dark:bg-gray-700"></span>
                     <Filter class="w-4 h-4 text-gray-400 shrink-0" />
 
                     <select :value="filters.channel_id || ''" @change="setFilter('channel_id', $event.target.value ? Number($event.target.value) : null)"
@@ -340,6 +372,7 @@ onUnmounted(() => {
             :editing-extra="editingExtra"
             :selected-date="selectedDate"
             :can-delete="can('delete planning')"
+            :work-groups="props.work_groups"
             @close="closeExtraModal"
             @save="saveExtraTask"
             @delete="confirmDeleteExtra" />
