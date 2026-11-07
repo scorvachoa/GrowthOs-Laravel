@@ -40,6 +40,11 @@ class ExtraTaskController extends Controller
 
         $validated['created_by'] = auth()->id();
 
+        // Sólo un manager reasigna el grupo; el resto hereda el suyo.
+        if (! $request->user()->hasRole(['Super Admin', 'Admin'])) {
+            unset($validated['work_group_id']);
+        }
+
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];
         unset($validated['shared_user_ids'], $validated['shared_roles']);
@@ -62,6 +67,12 @@ class ExtraTaskController extends Controller
     {
         Gate::authorize('update', $extraTask);
         $validated = $request->validated();
+
+        if (! $request->user()->hasRole(['Super Admin', 'Admin'])) {
+            unset($validated['work_group_id']);
+        } elseif (array_key_exists('work_group_id', $validated) && $validated['work_group_id'] === null) {
+            $validated['work_group_id'] = ExtraTask::workGroupIdForCreator($extraTask->created_by);
+        }
 
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];

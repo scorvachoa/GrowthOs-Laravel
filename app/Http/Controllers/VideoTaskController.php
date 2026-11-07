@@ -7,6 +7,7 @@ use App\Http\Requests\StoreVideoTaskRequest;
 use App\Http\Resources\VideoTaskResource;
 use App\Models\Channel;
 use App\Models\VideoTask;
+use App\Models\WorkGroup;
 use App\Models\WorkSession;
 use App\Services\AI\AIContentService;
 use App\Services\AI\DeepLService;
@@ -186,6 +187,7 @@ class VideoTaskController extends Controller
             'status' => 'pending',
             'created_by' => Auth::id(),
             'channel_id' => $validated['channel_id'],
+            'work_group_id' => $videoTask->work_group_id,
             'locale' => $validated['locale'],
             'key_phrases' => null,
             'is_pending' => false,
@@ -381,6 +383,7 @@ class VideoTaskController extends Controller
             'statuses' => VideoTaskStatus::options(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'name', 'color', 'locales']),
             'available_tasks' => $this->dependencyOptions(),
+            'available_work_groups' => $this->workGroupOptions(),
         ]);
     }
 
@@ -388,6 +391,12 @@ class VideoTaskController extends Controller
     {
         $validated = $request->validated();
         $validated['created_by'] = auth()->id();
+
+        // Reasignar el grupo de una tarea es una decisión de administración:
+        // un Employee crea siempre en su propio grupo (o sin grupo).
+        if (! $request->user()->hasRole(['Super Admin', 'Admin'])) {
+            unset($validated['work_group_id']);
+        }
 
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];
@@ -545,6 +554,7 @@ class VideoTaskController extends Controller
             'statuses' => VideoTaskStatus::options(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'name', 'color', 'locales']),
             'available_tasks' => $this->dependencyOptions($videoTask->id),
+            'available_work_groups' => $this->workGroupOptions(),
         ]);
     }
 
@@ -552,6 +562,13 @@ class VideoTaskController extends Controller
     {
         Gate::authorize('update', $videoTask);
         $validated = $request->validated();
+
+        if (! $request->user()->hasRole(['Super Admin', 'Admin'])) {
+            unset($validated['work_group_id']);
+        } elseif (array_key_exists('work_group_id', $validated) && $validated['work_group_id'] === null) {
+            // "Sin grupo" en edición significa heredar el del creador, igual que al crear.
+            $validated['work_group_id'] = VideoTask::workGroupIdForCreator($videoTask->created_by);
+        }
 
         $sharedUserIds = $validated['shared_user_ids'] ?? null;
         $sharedRoles = $validated['shared_roles'] ?? [];
@@ -815,6 +832,7 @@ class VideoTaskController extends Controller
                     'time_range' => $task->time_range,
                     'channel_id' => $task->channel_id,
                     'created_by' => $task->created_by,
+                    'work_group_id' => $task->work_group_id,
                     'channel' => $task->channel ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color] : null,
                     'shared_by_user_name' => $myShare?->sharedByUser?->name,
                     'created_at' => $task->created_at->format('Y-m-d'),
@@ -1023,6 +1041,25 @@ class VideoTaskController extends Controller
                 'status' => $task->status,
                 'status_label' => VideoTaskStatus::labelFor($task->status),
             ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Grupos de trabajo disponibles para reasignar la tarea. Sólo los managers
+     * ven el selector: el resto hereda el grupo de su propio usuario.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function workGroupOptions(): array
+    {
+        if (! Auth::user()->hasRole(['Super Admin', 'Admin'])) {
+            return [];
+        }
+
+        return WorkGroup::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'color'])
             ->values()
             ->all();
     }

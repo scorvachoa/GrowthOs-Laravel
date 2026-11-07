@@ -20,6 +20,7 @@ class StoreExtraTaskRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:65535'],
             'status' => ['required', 'string', 'max:24'],
             'location' => ['required', Rule::in(['oficina', 'fuera'])],
+            'work_group_id' => ['nullable', Rule::exists('work_groups', 'id')->where(fn ($q) => $q->where('organization_id', $this->user()->activeOrganizationId()))],
             'shared_user_ids' => ['nullable', 'array'],
             'shared_user_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($q) => $q->where('organization_id', $this->user()->activeOrganizationId()))],
             'shared_roles' => ['nullable', 'array'],

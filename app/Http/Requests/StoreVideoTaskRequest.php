@@ -39,6 +39,9 @@ class StoreVideoTaskRequest extends FormRequest
             'channel_id' => ['nullable', Rule::exists('channels', 'id')->where(function ($q) {
                 $q->where('organization_id', $this->user()->activeOrganizationId());
             })],
+            'work_group_id' => ['nullable', Rule::exists('work_groups', 'id')->where(function ($q) {
+                $q->where('organization_id', $this->user()->activeOrganizationId());
+            })],
             'status' => ['required', Rule::in(VideoTaskStatus::values())],
             'shared_user_ids' => ['nullable', 'array'],
             'shared_user_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($q) => $q->where('organization_id', $this->user()->activeOrganizationId()))],

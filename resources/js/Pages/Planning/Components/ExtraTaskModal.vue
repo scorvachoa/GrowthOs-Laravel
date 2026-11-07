@@ -14,6 +14,7 @@ const props = defineProps({
     editingExtra: Object,
     selectedDate: String,
     canDelete: Boolean,
+    workGroups: { type: Array, default: () => [] },
 })
 
 function handleEscape(e) {
@@ -34,6 +35,7 @@ const form = ref({
     description: '',
     status: 'pending',
     location: 'oficina',
+    work_group_id: null,
     shared_user_ids: [],
 })
 
@@ -86,6 +88,7 @@ watch(() => props.show, (val) => {
             description: props.editingExtra.description || '',
             status: props.editingExtra.status,
             location: props.editingExtra.location,
+            work_group_id: props.editingExtra.work_group_id || null,
             shared_user_ids: props.editingExtra.shared_user_ids || [],
             shared_roles: props.editingExtra.shared_roles || [],
         }
@@ -107,6 +110,7 @@ watch(() => props.show, (val) => {
             description: '',
             status: 'pending',
             location: 'oficina',
+            work_group_id: null,
             shared_user_ids: [],
         }
         selectedUsers.value = []
@@ -191,6 +195,14 @@ function submit() {
                                 <option value="fuera">Fuera de la oficina</option>
                             </select>
                         </div>
+                    </div>
+                    <div v-if="workGroups.length">
+                        <label class="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Grupo de trabajo</label>
+                        <select v-model="form.work_group_id"
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                            <option :value="null">Sin grupo (usa el del creador)</option>
+                            <option v-for="group in workGroups" :key="group.id" :value="group.id">{{ group.name }}</option>
+                        </select>
                     </div>
                     <div v-if="isCreator && orgUsers.length" class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                         <div class="flex items-center gap-2 mb-3">

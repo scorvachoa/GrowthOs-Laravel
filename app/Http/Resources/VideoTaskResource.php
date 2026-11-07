@@ -27,6 +27,7 @@ class VideoTaskResource extends JsonResource
             'youtube_url' => $this->youtube_url,
             'locale' => $this->locale ?: 'es',
             'created_by' => $this->created_by,
+            'work_group_id' => $this->work_group_id,
         ];
 
         if ($this->relationLoaded('sessions')) {

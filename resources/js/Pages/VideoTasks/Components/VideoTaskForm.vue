@@ -23,6 +23,7 @@ const props = defineProps({
     statuses: Array,
     channels: Array,
     availableTasks: { type: Array, default: () => [] },
+    availableWorkGroups: { type: Array, default: () => [] },
     submitLabel: { type: String, default: 'Guardar' },
     exceptTaskId: { type: Number, default: null },
     taskId: { type: Number, default: null },
@@ -612,6 +613,17 @@ function onSubmit() {
                         </select>
                         <div v-if="form.errors.channel_id" class="mt-1 text-sm text-red-500">{{ form.errors.channel_id }}</div>
                     </div>
+                </div>
+
+                <div v-if="availableWorkGroups.length">
+                    <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Grupo de trabajo</label>
+                    <select v-model="form.work_group_id"
+                        class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                        <option :value="null">Sin grupo (usa el del creador)</option>
+                        <option v-for="group in availableWorkGroups" :key="group.id" :value="group.id">{{ group.name }}</option>
+                    </select>
+                    <div v-if="form.errors.work_group_id" class="mt-1 text-sm text-red-500">{{ form.errors.work_group_id }}</div>
+                    <p v-else class="mt-1 text-xs text-gray-400 dark:text-gray-500">Define en qué calendario de grupo aparece la tarea</p>
                 </div>
 
                 <div>

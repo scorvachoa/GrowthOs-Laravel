@@ -10,6 +10,7 @@ const props = defineProps({
     statuses: Array,
     channels: Array,
     available_tasks: { type: Array, default: () => [] },
+    available_work_groups: { type: Array, default: () => [] },
 })
 
 const form = useForm({
@@ -23,6 +24,7 @@ const form = useForm({
     youtube_url: '',
     status: 'pending',
     channel_id: null,
+    work_group_id: null,
     locale: 'es',
     shared_user_ids: [],
     depends_on_ids: [],
@@ -42,7 +44,8 @@ const submit = () => {
                 <Link href="/planning" class="text-indigo-600 hover:text-indigo-700">Volver al calendario</Link>
             </PageHeader>
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
-                <VideoTaskForm :statuses="statuses" :channels="channels" :available-tasks="available_tasks" submit-label="Crear Tarea" @submit="submit" />
+                <VideoTaskForm :statuses="statuses" :channels="channels" :available-tasks="available_tasks"
+                    :available-work-groups="available_work_groups" submit-label="Crear Tarea" @submit="submit" />
             </div>
         </div>
     </AppLayout>
