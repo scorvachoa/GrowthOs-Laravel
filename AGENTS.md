@@ -25,14 +25,16 @@ External platform integrations live in per-provider subfolders (`AI/`, `YouTube/
 - **VacationPolicy / TimeOffPolicy** — `viewAll` decide el alcance del listado (quien puede aprobar/rechazar ve toda la empresa); `view/update/delete` = dueño o manager; `approve/reject` exigen permiso, misma empresa y **otro usuario** (nadie aprueba su propia ausencia → 403).
 - **IdeaPolicy** — `viewAll` (managers) para listados y acciones en lote; `view/update/delete` = dueño o manager.
 - **ChannelPolicy** — los canales se administran con `view|create|edit|delete empresa` + empresa (`CompanyController` autoriza store/update/destroy y `generateInviteCode` vía `OrganizationPolicy::update`).
+- **WorkGroupPolicy** — `view` con `view empresa` + empresa; `create/update/delete` con `edit empresa` + empresa; un Super Admin sin empresa activa conserva acceso global. Los grupos se administran dentro de `/company` (no hay permisos nuevos).
 - **GeneratedVideoPolicy** — privacidad por usuario (scope `OwnedByUser`): `view/delete/download` sólo del dueño, salvo Super Admin (global); el controlador usa `baseQuery()` antes del `Gate` para devolver 404 (no 403) si el registro no entra en el scope.
 - **ReportHistoryPolicy** — `viewAny` + `viewAll` (reportes de toda la empresa) y `download`/`delete` con permiso + empresa + propiedad/manager.
 - **UserPolicy / OrganizationPolicy** — un Super Admin sólo puede ser editado/borrado por otro Super Admin; org-scoped.
 - **Sharing:** no existe `TaskSharePolicy` — la autorización vive en `TaskShareController` (sólo el creador comparte/deshace; aceptar/rechazar sólo el destinatario) y en las reglas de shares de `VideoTaskPolicy`/`ExtraTaskPolicy`.
 
 ### Global Scopes (Traits)
-- `BelongsToOrganization` — auto-filters all queries by `organization_id` from `Auth::user()->activeOrganizationId()`. Fail-closed: no Auth → no filter (console/seed), authenticated Super Admin without org → sees all orgs, authenticated non–Super Admin without org → `whereRaw('1 = 0')` (matches nothing). Applied to: `VideoTask`, `Channel`, `Idea`, `ExtraTask`, `GeneratedVideo`, `ReportHistory`, `DayObservation`, `UsageEvent`, `SocialConnection`, `WorkSession`, `Vacation`, `TimeOff`. También define `tapActivity()` — si el modelo usa LogsActivity estampa `organization_id` en el `activity_log` (idem `User::tapActivity`)
+- `BelongsToOrganization` — auto-filters all queries by `organization_id` from `Auth::user()->activeOrganizationId()`. Fail-closed: no Auth → no filter (console/seed), authenticated Super Admin without org → sees all orgs, authenticated non–Super Admin without org → `whereRaw('1 = 0')` (matches nothing). Applied to: `VideoTask`, `Channel`, `Idea`, `ExtraTask`, `GeneratedVideo`, `ReportHistory`, `DayObservation`, `UsageEvent`, `SocialConnection`, `WorkSession`, `Vacation`, `TimeOff`, `WorkGroup`. También define `tapActivity()` — si el modelo usa LogsActivity estampa `organization_id` en el `activity_log` (idem `User::tapActivity`)
 - `OwnedByUser` — auto-filters by `user_id`. Applied to: `GeneratedVideo`
+- `InheritsCreatorWorkGroup` — hook `creating`: si `work_group_id` es `null` lo rellena con el `work_group_id` del creador (`created_by`). Applied to: `VideoTask`, `ExtraTask`. Un `null` explícito **no** significa "sin grupo", sino "hereda el del creador"
 - `SharedWithUser` — **scope local, no global**: `scopeVisibleTo()` deja pasar todo a Super Admin/Admin; al resto le da `created_by = yo` **o** tareas con un `TaskShare` aceptado (`accepted_at` no nulo). Añade `shares()` (morphMany → `TaskShare`) y los helpers `isSharedWithUser()`, `isPendingForUser()`, `shareRoleForUser()`. Applied to: `VideoTask`, `ExtraTask`. **Hay que llamar `->visibleTo()` explícitamente** en las consultas de negocio — lo hacen `DashboardService` (8 usos), `PlanningCalendarService` (9), `PlanningController`, `VideoTaskController` y `ExtraTaskController`; sin él un Employee vería tareas ajenas de su org
 
 ### Enums (PHP 8)
@@ -102,11 +104,11 @@ app/
 │   ├── Middleware/      # HandleInertiaRequests, SecurityHeaders, CheckQuota, EnsureSubscriptionActive, EnsureAnyPermission
 │   └── Requests/       # Form request validation
 ├── Notifications/      # TaskSharedNotification (database+mail), AbsenceReviewedNotification (database+mail)
-├── Models/             # Eloquent models (18 total)
+├── Models/             # Eloquent models (19 total)
 ├── Policies/           # 11 policies + Concerns/ChecksTenant (tenancy compartida)
 ├── Services/           # Business logic (platform subfolders: AI/, YouTube/, Facebook/)
 ├── Support/            # WorkBlocks (block time logic)
-└── Traits/             # BelongsToOrganization, OwnedByUser, SharedWithUser
+└── Traits/             # BelongsToOrganization, OwnedByUser, SharedWithUser, InheritsCreatorWorkGroup
 
 resources/js/
 ├── Components/
@@ -131,10 +133,11 @@ resources/js/
 
 | Model | Table | Traits | Key Relations | Fillable Highlights |
 |-------|-------|--------|---------------|---------------------|
-| User | users | HasRoles, LogsActivity, HasFactory, Notifiable | organization() | name, email, password, organization_id, settings |
-| VideoTask | video_tasks | SoftDeletes, LogsActivity, HasFactory, BelongsToOrganization, SharedWithUser | channel(), sessions(), shares(), dependencies(), dependents() | task_date, time_range, title, script, copy, youtube_url, status, channel_id, locale, key_phrases, translation_group_id, translated_from_task_id, created_by, is_pending |
+| User | users | HasRoles, LogsActivity, HasFactory, Notifiable | organization(), workGroup() | name, email, password, organization_id, work_group_id, settings |
+| VideoTask | video_tasks | SoftDeletes, LogsActivity, HasFactory, BelongsToOrganization, SharedWithUser, InheritsCreatorWorkGroup | channel(), sessions(), shares(), dependencies(), dependents(), workGroup() | task_date, time_range, title, script, copy, youtube_url, status, channel_id, locale, key_phrases, translation_group_id, translated_from_task_id, created_by, work_group_id, is_pending |
 | TaskDependency | task_dependencies | — (pivote `video_tasks` ↔ `video_tasks`, **sin** `organization_id`) | task(), dependsOn(), creator() | task_id, depends_on_task_id, created_by |
-| ExtraTask | extra_tasks | SoftDeletes, BelongsToOrganization, SharedWithUser | shares() | task_date, time_range, title, status, location, created_by |
+| ExtraTask | extra_tasks | SoftDeletes, BelongsToOrganization, HasFactory, SharedWithUser, InheritsCreatorWorkGroup | shares(), workGroup() | task_date, time_range, title, status, location, work_group_id, created_by |
+| WorkGroup | work_groups | BelongsToOrganization | users(), videoTasks(), extraTasks() | name, color, description — área de trabajo por empresa; único `organization_id+name` |
 | Organization | organizations | — | users(), channels() | name, logo_path, primary_color, invite codes, **status** (active/trial/suspended/expired, default active), **plan**, **trial_ends_at**; helpers `effectiveStatus()` (trial vencido → expired en-request, sin cron), `isAccessBlocked()`, `statusLabels()` |
 | Channel | channels | BelongsToOrganization | — | name, color, youtube_channel_id, channel_url, locales (JSON array) |
 | Idea | ideas | BelongsToOrganization | — | channel_id, content, is_used, tags, priority |
@@ -159,7 +162,7 @@ resources/js/
 | `DashboardService` | `stats(scope, authUser)` | Array with counts, period stats, recent activity, status labels |
 | `PlatformDashboardService` | `stats()` | Agregados globales del modo plataforma: totales de empresas/usuarios/tareas, uso IA del mes, desglose por estado, empresas recientes y actividad reciente (queries con `withoutGlobalScope('organization')`) |
 | `SubscriptionService` | `created(org)`, `suspended(org, fromStatus, note?)`, `reactivated(org, fromStatus, note?)`, `planUpdated(org, previous, note?)`, `trialExpired(org)`, `syncExpiredTrials()` | Única puerta de escritura de `organization_subscription_events`. Cada evento guarda `from_*` (estado previo) y `to_*` (estado actual). `planUpdated` marca `trial_started` si la empresa queda sin plan y con trial vigente; `syncExpiredTrials` persiste `expired` los trials vencidos y es idempotente (lo llama el comando diario y el panel de suscripciones) |
-| `PlanningCalendarService` | `snapshot(year, month, weekStart, workBlocks)` | Full calendar data with tasks, absences, holidays per day |
+| `PlanningCalendarService` | `snapshot(year, month, weekStart, workBlocks, filters)`, `tasksForDate(date, orgId, filters)` | Full calendar data with tasks, absences, holidays per day. `filters['scope']` ∈ `mine\|group\|global` acota tareas (`applyScope`) y ausencias (`loadAbsencesMap`); `group` exige `group_id` de la empresa activa |
 | `UserService` | `create(data)`, `update(user, data)` | User with role assignment, org-scoped; roles resolved via `RoleProvisioningService` (`ValidationException` on Super Admin/inexistent role, self-heals missing Admin/Employee) |
 | `RoleProvisioningService` | `ensureDefaultsFor(orgId)`, `ensureRoleFor(orgId, name)`, `resolveFor(orgId, name)` | Single source of the 53-permission catalog and default roles (Super Admin global / Admin 49 perms / Employee 0). Used by seeder, registration, `CompanyController::store`, `UserService` and the `2026_10_07_000001` backfill migration (unique index `organization_id+name+guard_name` on `roles`) |
 | `IdeaService` | `list(channelId, search, sort)` | Collection of ideas ordered by used status + sort |
@@ -185,7 +188,7 @@ resources/js/
 
 All authenticated routes are under `Route::middleware('auth')` in `routes/web.php`. Protected with `->middleware('can:*')`. Key patterns:
 - Resourceful routes for users, roles, ideas, company
-- `/planning/*` group under `can:view planning` — includes snapshot, tasks-by-date, occupied-blocks
+- `/planning/*` group under `can:view planning` — includes snapshot, tasks-by-date, occupied-blocks. El índice acepta `scope=mine|group|global` + `group_id`: `PlanningController::requestFilters()` fuerza `mine` a quien no es manager, valida que `group_id` sea de la empresa activa (si no, cae a `global`) y comparte `work_groups`, `scope`, `my_group_id` y `can_view_all_calendars`. Default: Admin `global`, Employee `mine`; `pending_count` y las notas de día quedan fuera del alcance
 - `/planning/observation` (`GET ?fecha=`, `POST`) — nota **privada por usuario y día**: tanto la lectura (`PlanningController::getObservation`) como `observations_map` del snapshot filtran `created_by = Auth::id()` sin excepción de rol (ni un Admin lee la nota de otro). Índice único `(organization_id, task_date, created_by)`
 - `/tasks/{id}/*` individually permissioned (create, edit, delete); legacy `/video-tasks*` and `/extra-tasks*` only kept as GET redirects. Las rutas anidadas de sesiones (`PATCH|DELETE /tasks/{videoTask}/sessions/{session}`) además exigen que la sesión pertenezca a la tarea de la URL (`abort_unless(..., 404)`), no sólo autorización sobre la tarea
 - `/ai/*` throttled at 10 requests/minute for generation endpoints; all generation endpoints (`ai/*`, `tasks/generate-*`, `tasks/translate*`, `ideas/generate`) también llevan `quota:{event}` (ver "Suscripción y cuotas")
@@ -196,6 +199,7 @@ All authenticated routes are under `Route::middleware('auth')` in `routes/web.ph
 - `/admin/audit` — auditoría global (`Admin\AuditController`, `Admin/Audit.vue`): lee `activity_log` **sin scoping de empresa** y pagina 30 por página; filtros por texto (descripción + nombre/email del causante), empresa, evento (`created|updated|deleted|restored`), canal de log (`default`, `admin`), y rango `from`/`to` (fechas inválidas se ignoran). Cada fila expande los cambios (`attributes`/`old` de Spatie o claves directas de los logs de consola). Incluye resumen total/hoy/7 días y acceso directo desde la ficha de empresa
 - Translation: `GET /tasks/translate-candidates` (registered **before** `GET /tasks/{video_task}`, `can:view planning`), `POST /tasks/translate` (fill fields, `can:generate ai` + throttle), `POST /tasks/{id}/translate` and `POST /tasks/{id}/translate-content` (`can:create planning` + `can:generate ai` + throttle)
 - `/company/*` CRUD + channel/invite sub-routes. `update` exige autorización sobre la **empresa destino**, no sólo el permiso `edit empresa`: `UpdateOrganizationRequest::authorize()` → `can('update', $company)` **y** `CompanyController::update` → `$this->authorize('update', $company)` (sin esto, un Admin de la empresa A podía renombrar la empresa B)
+- `/company/groups` (+ `PUT|DELETE /company/groups/{id}`, `POST /company/groups/assign`) — CRUD de grupos de trabajo y asignación de miembros (`WorkGroupController` + `WorkGroupPolicy`, permisos `view empresa`/`edit empresa` + org; un SA puede administrar los grupos de la empresa que abre). Al borrar un grupo se limpian en transacción `users.work_group_id`, `video_tasks.work_group_id` y `extra_tasks.work_group_id` (no hay FK física por SQLite). La asignación valida `user_id` y `work_group_id` contra la empresa activa
 - `/facebook` — Facebook hub page (page info, insights chart with `?days=7|28|90` range (invalid → 28) + previous-period comparison (delta % + dashed lines), publication health card, top posts, recent feed with engagement totals, connect/disconnect), `can:view facebook`; clicking a post (feed card or top-posts row) opens `Components/Modals/PostPreviewModal.vue` — a native Facebook-style mockup (avatar/page name/time + globe, linkified text with blue hashtags, image **or playable video** — feed requests `attachments{media{source},media_type}` and the modal embeds `video_url` with controls, poster = `full_picture`, play overlay when the source is missing —, like/comment counts, Me gusta/Comentar/Compartir row); the old image lightbox was removed. Sidebar item uses `view facebook`. Insights use only metrics alive after Meta's June 2026 Page Insights deprecation (`page_views_total`, `page_post_engagements`, `page_video_views` — legacy ones like `page_impressions`/`page_engaged_users`/`page_fan_adds` now return "(#100) The value must be a valid insights metric"); on failure the UI shows the raw Graph error
 - `/company/facebook/connect|disconnect` — manual token paste (no OAuth redirect flow), `can:edit empresa`; accepts a **User Access Token** (exchanged server-side to a 60-day token when App ID/Secret are configured — flash reports the expiry date) or a legacy Page Access Token (~1h, flash warns); validated via `me/accounts`/`me?fields=id,name,picture{url},followers_count,fan_count`
 - `/facebook/comments` — comment inbox of latest posts (todos/sin responder filters, reply form, hide toggle + delete behind `ConfirmDelete`), `can:view facebook comments`; `POST /facebook/comments/reply|/facebook/comments/hide|/facebook/comments/delete` (`can:edit empresa`, throttle 10/min each, `comment_id` regex-validated `[A-Za-z0-9._-]{1,64}`, flash success/error with raw Graph message)
@@ -271,6 +275,8 @@ Global 403 modal (backdrop, icon, "Entendido" button, navigates back). Triggered
 - **Responsive modals:** `mx-4 max-h-[90vh] overflow-y-auto`
 - **Drag & drop (calendario semanal):** HTML5 nativo, sin librerías. `CalendarWeek.vue` marca cada placement con `draggable="canEdit"`, escucha `dragstart/end` y `dragenter/over/leave/drop` en las celdas (resaltadas con `ring-inset ring-indigo-500`), ignora días no laborables y emite `moveTask({ task, date, time_range })`; `usePlanning.js` lo traduce a tres endpoints distintos (video / extra / sesión). Los placements llevan `task_date` y, si son sesiones, `is_session` + `session_id`
 - **Dependencias:** `VideoTaskForm.vue` pinta una card "Depende de" (búsqueda + checkboxes + chips con fecha y estado) alimentada por la prop `available_tasks`; `Show.vue` añade el banner "Tarea bloqueada", la card Dependencias/Bloquea a y deshabilita el botón "Publicado" cuando `is_blocked`, mostrando el 422 de `status` dentro de `CompleteVideoUrlModal` (prop `server_error`)
+- **Grupo de trabajo en tareas:** `VideoTaskForm.vue` y `ExtraTaskModal.vue` muestran un select "Grupo de trabajo" sólo cuando la prop de grupos trae opciones (`available_work_groups` / `work_groups`); la primera opción es `null` = "Sin grupo (usa el del creador)". `VideoTaskController::workGroupOptions()` devuelve `[]` a quien no es Super Admin/Admin y los controladores hacen `unset($validated['work_group_id'])` para no-managers (un Employee nunca reasigna)
+- **Alcance del calendario:** `Planning/Index.vue` pinta el selector "Mi calendario / Grupo: X / Toda la empresa" sólo si `can_view_all_calendars`; `usePlanning.js` traduce a `scope` + `group_id` (con `matchesScope()` para los filtros de cliente) y el backend fuerza `mine` a los no-managers
 
 ---
 
@@ -290,6 +296,12 @@ Pivote `video_tasks` ↔ `video_tasks` **sin `organization_id`** ni global scope
 
 ### Notificaciones
 `TaskSharedNotification` y `AbsenceReviewedNotification` usan `via: ['database', 'mail']` y **no** implementan `ShouldQueue`: se envían en la misma request (no requiere worker). Los envíos desde `VacationController`/`TimeOffController` van en `try/catch` para que un fallo de correo no rompa la aprobación. El frontend consume un payload genérico (`type`, `actor_name`, `title`, `message`, `action_url`), así que cualquier notificación nueva debe respetar esas claves.
+
+### Grupos de trabajo (`work_groups`)
+Un usuario pertenece como máximo a **un** grupo (`users.work_group_id`, nullable); las tareas llevan su propio `work_group_id` y el trait `InheritsCreatorWorkGroup` lo rellena con el del creador cuando llega `null`. No hay FK física hacia `work_groups` en `users`/`video_tasks`/`extra_tasks` (SQLite de tests): al borrar un grupo, `WorkGroupController::destroy` limpia las tres referencias en transacción. `work_group_id` es un campo **explícito** en `StoreVideoTaskRequest`/`StoreExtraTaskRequest` validado contra la empresa activa; los controladores lo descartan para quien no es Super Admin/Admin, así que un Employee no puede reasignar tareas a otro grupo. Si agregás otro punto de escritura de tareas, respetá esa guarda (o el selector del formulario) — si no, se puede saltar el alcance `group` del calendario.
+
+### Alcances del calendario (`scope`)
+`PlanningController::requestFilters()` resuelve `scope` ∈ `mine|group|global` y `group_id`. Sólo managers (Super Admin/Admin) pueden pedir `group`/`global`; cualquier otro usuario queda forzado a `mine` en el backend (no confíes sólo en el selector del frontend). `group` exige un `group_id` que exista en la empresa activa (si no, cae a `global`). `mine` = `created_by = yo OR share aceptado` (no usa `visibleTo()` directamente porque el alcance es una capa encima). El mismo scope filtra `absences_map`; `pending_count` y `observations_map` quedan fuera a propósito.
 
 ### Topbar Memory Leak
 Topbar listens for `scroll` event on `window`. Must call `removeEventListener('scroll', handler)` in `onUnmounted`.

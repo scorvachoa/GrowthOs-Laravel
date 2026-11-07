@@ -109,6 +109,8 @@ npm run dev
 | Instagram mensajes | `/instagram/messages` | `view instagram messages` |
 | Redes sociales (publicar/responder/editar) | — | `edit empresa` |
 | Empresa (editar) | `/company` | `edit empresa` |
+| Grupos de trabajo (ver) | `/company` | `view empresa` |
+| Grupos de trabajo (CRUD/asignar) | `/company/groups` | `edit empresa` |
 | Canales (CRUD) | — | `create channels`, `edit channels`, `delete channels` |
 | AI Generator | `/ai` | `view ai` |
 | AI Generar contenido | `/ai` | `generate ai` |
@@ -174,6 +176,13 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - CRUD de roles
 - Sincronización de permisos por rol
 - Protección de rutas con middleware `can:*`
+
+### Grupos de trabajo y alcances del calendario
+- Cada empresa puede tener **uno o muchos grupos de trabajo** (áreas) en `work_groups`; cada usuario pertenece como máximo a uno (`users.work_group_id`, nullable).
+- Los grupos se administran dentro de **Empresa** (`/company`): crear/editar/eliminar con color y descripción, y asignar miembros desde la tabla de usuarios. Reutiliza los permisos `view empresa` / `edit empresa` (no hay permisos nuevos).
+- Las tareas de video y las tareas extra guardan su propio `work_group_id`. Si se envía `null`, el trait `InheritsCreatorWorkGroup` hereda el grupo del creador; un manager (Super Admin/Admin) puede reasignarlo desde el formulario de tarea.
+- **Alcances del calendario** (`scope=mine|group|global`): `mine` = tareas propias + compartidas aceptadas, `group` = tareas del grupo seleccionado, `global` = toda la empresa. Sólo managers pueden pedir `group`/`global` (un Employee se fuerza a `mine` en el backend); el default es `global` para Admin y `mine` para Employee.
+- El alcance también filtra las ausencias (`absences_map`) y el selector muestra "Mi calendario / Grupo: X / Toda la empresa". Las notas de día (`DayObservation`) y el contador de pendientes quedan fuera del alcance.
 
 ### Traducción multi-idioma (DeepL)
 - **Una tarea = un idioma**: cada canal puede tener **uno o varios idiomas** (chips en Empresa, `channels.locales` JSON) y cada tarea guarda su propio idioma en `video_tasks.locale`, elegido entre los idiomas de su canal (selector "Idioma" en el editor).
@@ -666,6 +675,9 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Arrastrar y soltar en calendario semanal (tareas de video, tareas extra y sesiones de trabajo)
 - [x] Dependencias y bloqueos entre tareas (ciclos, tenant, bloqueo de publicación y de borrado)
 - [x] Búsqueda global (Cmd+K / Ctrl+K): command palette de páginas, tareas, extras, ideas, usuarios y canales
+- [x] Grupos de trabajo por empresa (áreas) con asignación de miembros y grupo por tarea (`work_groups`, `users.work_group_id`, `video_tasks.work_group_id`, `extra_tasks.work_group_id`)
+- [x] Alcances del calendario `mine | group | global`: propio, por grupo de trabajo o toda la empresa (sólo managers acceden a grupo/global)
+- [x] Selector de grupo en el formulario de tareas (sólo managers) y en el modal de tareas extra
 
 ### Pendiente
 - [ ] 2FA (autenticación de dos factores)
