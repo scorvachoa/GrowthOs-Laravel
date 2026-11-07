@@ -6,13 +6,17 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import { useForm, Link } from '@inertiajs/vue3'
 import { UserPlus, ArrowLeft } from 'lucide-vue-next'
 
-const props = defineProps({ roles: Array })
+const props = defineProps({
+    roles: Array,
+    work_groups: { type: Array, default: () => [] },
+})
 
 const form = useForm({
     name: '',
     email: '',
     password: '',
     role: '',
+    work_group_id: '',
 })
 
 const submit = () => form.post('/users')
@@ -39,6 +43,15 @@ const submit = () => form.post('/users')
                             <option value="">Seleccionar rol</option>
                             <option v-for="role in roles" :key="role" :value="role">{{ role }}</option>
                         </select>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Grupo de trabajo</label>
+                        <select v-model="form.work_group_id"
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Sin grupo</option>
+                            <option v-for="group in work_groups" :key="group.id" :value="group.id">{{ group.name }}</option>
+                        </select>
+                        <p v-if="form.errors.work_group_id" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ form.errors.work_group_id }}</p>
                     </div>
                     <div class="flex justify-end pt-2">
                         <PrimaryButton :disabled="form.processing">

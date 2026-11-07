@@ -9,6 +9,7 @@ use App\Models\Channel;
 use App\Models\Organization;
 use App\Models\PlatformSettings;
 use App\Models\User;
+use App\Models\WorkGroup;
 use App\Services\Facebook\AuthService;
 use App\Services\RoleProvisioningService;
 use App\Services\SubscriptionService;
@@ -42,6 +43,8 @@ class CompanyController extends Controller
                 'isSuperAdmin' => true,
                 'organization' => null,
                 'channels' => [],
+                'work_groups' => [],
+                'group_users' => [],
                 'facebook' => null,
             ]);
         }
@@ -61,6 +64,8 @@ class CompanyController extends Controller
                 'invite_code' => $org->invite_code,
             ] : null,
             'channels' => $channels,
+            'work_groups' => $this->groupsPayload($org?->id),
+            'group_users' => $this->groupUsersPayload($org?->id),
             'facebook' => $org ? $facebook->pageInfo($org->id) : null,
         ]);
     }
@@ -123,6 +128,8 @@ class CompanyController extends Controller
                 'invite_code' => $company->invite_code,
             ],
             'channels' => $channels,
+            'work_groups' => $this->groupsPayload($company->id),
+            'group_users' => $this->groupUsersPayload($company->id),
             'facebook' => $facebook->pageInfo($company->id),
         ]);
     }
@@ -278,5 +285,59 @@ class CompanyController extends Controller
             'youtube_channel_id' => $channel->youtube_channel_id,
             'channel_url' => $channel->channel_url,
         ];
+    }
+
+    /**
+     * Grupos de trabajo (áreas) de la empresa junto a sus miembros.
+     * Sin scoping por la empresa activa: la ficha de una empresa del Super
+     * Admin debe listar los grupos de esa empresa, no los de la activa.
+     */
+    private function groupsPayload(?int $orgId): array
+    {
+        if (! $orgId) {
+            return [];
+        }
+
+        return WorkGroup::withoutGlobalScope('organization')
+            ->where('organization_id', $orgId)
+            ->with(['users' => fn ($q) => $q->orderBy('name')])
+            ->withCount([
+                'videoTasks' => fn ($q) => $q->withoutGlobalScope('organization'),
+                'extraTasks' => fn ($q) => $q->withoutGlobalScope('organization'),
+            ])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (WorkGroup $group) => [
+                'id' => $group->id,
+                'name' => $group->name,
+                'color' => $group->color,
+                'description' => $group->description,
+                'tasks_count' => $group->video_tasks_count + $group->extra_tasks_count,
+                'members' => $group->users
+                    ->map(fn (User $user) => ['id' => $user->id, 'name' => $user->name])
+                    ->values()
+                    ->all(),
+            ])
+            ->all();
+    }
+
+    private function groupUsersPayload(?int $orgId): array
+    {
+        if (! $orgId) {
+            return [];
+        }
+
+        return User::query()
+            ->where('organization_id', $orgId)
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'Super Admin'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'work_group_id'])
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'work_group_id' => $user->work_group_id,
+            ])
+            ->all();
     }
 }

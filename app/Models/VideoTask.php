@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\BelongsToOrganization;
+use App\Traits\InheritsCreatorWorkGroup;
 use App\Traits\SharedWithUser;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class VideoTask extends Model
 {
-    use BelongsToOrganization, HasFactory, LogsActivity, SharedWithUser, SoftDeletes;
+    use BelongsToOrganization, HasFactory, InheritsCreatorWorkGroup, LogsActivity, SharedWithUser, SoftDeletes;
 
     protected $fillable = [
         'task_date',
@@ -26,6 +27,7 @@ class VideoTask extends Model
         'status',
         'created_by',
         'channel_id',
+        'work_group_id',
         'locale',
         'translation_group_id',
         'translated_from_task_id',
@@ -53,6 +55,11 @@ class VideoTask extends Model
     public function channel()
     {
         return $this->belongsTo(Channel::class);
+    }
+
+    public function workGroup()
+    {
+        return $this->belongsTo(WorkGroup::class);
     }
 
     /**

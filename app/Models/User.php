@@ -24,6 +24,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'organization_id',
+        'work_group_id',
         'name',
         'email',
         'password',
@@ -32,6 +33,11 @@ class User extends Authenticatable
     public function organization()
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    public function workGroup()
+    {
+        return $this->belongsTo(WorkGroup::class);
     }
 
     public function vacations()

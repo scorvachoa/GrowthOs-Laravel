@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Models\WorkGroup;
 use App\Services\UserService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -94,6 +95,11 @@ class UserController extends Controller
 
         return Inertia::render('Users/Create', [
             'roles' => $roles,
+            'work_groups' => WorkGroup::query()
+                ->where('organization_id', $user->activeOrganizationId())
+                ->orderBy('name')
+                ->get(['id', 'name', 'color'])
+                ->all(),
         ]);
     }
 
@@ -131,8 +137,14 @@ class UserController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->getRoleNames()->first(),
+                'work_group_id' => $user->work_group_id,
             ],
             'roles' => $roles,
+            'work_groups' => WorkGroup::query()
+                ->where('organization_id', $authUser->activeOrganizationId())
+                ->orderBy('name')
+                ->get(['id', 'name', 'color'])
+                ->all(),
         ]);
     }
 

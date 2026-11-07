@@ -8,7 +8,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook } from 'lucide-vue-next'
+import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 
@@ -17,6 +17,8 @@ const props = defineProps({
     isSuperAdmin: Boolean,
     organization: Object,
     channels: Array,
+    work_groups: { type: Array, default: () => [] },
+    group_users: { type: Array, default: () => [] },
     facebook: Object,
 })
 
@@ -72,7 +74,7 @@ const { copiedKey, copy } = useCopyFeedback()
 const deleteMessage = computed(() => {
     const t = deleteTarget.value
     if (!t) return ''
-    const label = t.type === 'channel' ? 'el canal' : 'la empresa'
+    const label = t.type === 'channel' ? 'el canal' : t.type === 'group' ? 'el grupo' : 'la empresa'
     return `¿Eliminar ${label} "${t.data?.name}"?`
 })
 
@@ -144,6 +146,63 @@ function deleteChannel(channel) {
     deleteTarget.value = { type: 'channel', data: channel }
 }
 
+// --- Grupos de trabajo (áreas) ---
+const newGroup = ref({ name: '', color: '#0ea5e9', description: '' })
+const editingGroupId = ref(null)
+const groupEditForm = ref({})
+
+function addGroup() {
+    router.post('/company/groups', {
+        ...newGroup.value,
+        organization_id: props.organization?.id,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            newGroup.value = { name: '', color: '#0ea5e9', description: '' }
+        },
+    })
+}
+
+function startGroupEdit(group) {
+    editingGroupId.value = group.id
+    groupEditForm.value = {
+        id: group.id,
+        name: group.name,
+        color: group.color,
+        description: group.description || '',
+    }
+}
+
+function cancelGroupEdit() {
+    editingGroupId.value = null
+    groupEditForm.value = {}
+}
+
+function saveGroupEdit() {
+    router.put(`/company/groups/${editingGroupId.value}`, {
+        ...groupEditForm.value,
+        organization_id: props.organization?.id,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingGroupId.value = null
+            groupEditForm.value = {}
+        },
+    })
+}
+
+function deleteGroup(group) {
+    deleteTarget.value = { type: 'group', data: group }
+}
+
+function assignUser(user, groupId) {
+    router.post('/company/groups/assign', {
+        user_id: user.id,
+        work_group_id: groupId || null,
+        organization_id: props.organization?.id,
+    }, { preserveScroll: true })
+}
+
 function generateInvite() {
     router.post('/company/generate-invite', { organization_id: props.organization?.id }, {
         preserveScroll: true,
@@ -169,6 +228,12 @@ function executeDelete() {
     if (!t) return
     if (t.type === 'channel') {
         router.post(`/company/channels/${t.data.id}/delete`, {
+            preserveScroll: true,
+            onSuccess: () => { deleteTarget.value = null },
+        })
+    } else if (t.type === 'group') {
+        router.delete(`/company/groups/${t.data.id}`, {
+            data: { organization_id: props.organization?.id },
             preserveScroll: true,
             onSuccess: () => { deleteTarget.value = null },
         })
@@ -449,6 +514,146 @@ function disconnectFacebook() {
                     </div>
                 </div>
 
+                <!-- Work groups -->
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="p-3 rounded-xl bg-cyan-100 dark:bg-cyan-900">
+                            <Layers class="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-900 dark:text-white">Grupos de trabajo</h2>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Áreas de la empresa. Cada usuario pertenece a una y el calendario se puede ver por grupo.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Groups -->
+                        <div class="space-y-4">
+                            <div v-if="work_groups.length === 0" class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 text-sm text-gray-400 text-center">
+                                Todavía no hay grupos. Crea el primero.
+                            </div>
+
+                            <div v-for="group in work_groups" :key="group.id"
+                                class="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                                <div v-if="editingGroupId !== group.id" class="flex items-start gap-3">
+                                    <span class="w-3 h-3 rounded-full mt-1.5 flex-shrink-0 border border-black/10 dark:border-white/20"
+                                        :style="{ backgroundColor: group.color }"></span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-semibold text-gray-900 dark:text-white truncate">{{ group.name }}</span>
+                                            <span class="text-[11px] text-gray-500">{{ group.members.length }} miembro(s) · {{ group.tasks_count }} tarea(s)</span>
+                                        </div>
+                                        <p v-if="group.description" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ group.description }}</p>
+                                        <div v-if="group.members.length" class="flex flex-wrap gap-1 mt-2">
+                                            <span v-for="member in group.members" :key="member.id"
+                                                class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-900 text-[11px] text-gray-600 dark:text-gray-300">
+                                                {{ member.name }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button v-if="can('edit empresa')" @click="startGroupEdit(group)"
+                                            class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 transition"
+                                            title="Editar grupo">
+                                            <Pencil class="w-3.5 h-3.5" />
+                                        </button>
+                                        <button v-if="can('delete empresa')" @click="deleteGroup(group)"
+                                            class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition"
+                                            title="Eliminar grupo">
+                                            <Trash2 class="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div v-else class="space-y-3">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-4 h-4 rounded-full flex-shrink-0" :style="{ backgroundColor: groupEditForm.color }"></span>
+                                        <span class="text-sm font-semibold text-gray-900 dark:text-white">Editando: {{ groupEditForm.name }}</span>
+                                    </div>
+                                    <div class="flex flex-col sm:flex-row gap-3">
+                                        <input v-model="groupEditForm.name" type="text" required placeholder="Nombre del área"
+                                            class="flex-1 text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                        <div class="flex items-center gap-2">
+                                            <div class="relative w-9 h-9 flex-shrink-0">
+                                                <div class="w-9 h-9 rounded-full bg-white border-2 border-gray-300 dark:border-gray-700 flex items-center justify-center">
+                                                    <div class="w-6 h-6 rounded-full" :style="{ backgroundColor: groupEditForm.color }"></div>
+                                                </div>
+                                                <input type="color" v-model="groupEditForm.color"
+                                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                            </div>
+                                            <input v-model="groupEditForm.color" type="text"
+                                                class="w-24 text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                        </div>
+                                    </div>
+                                    <input v-model="groupEditForm.description" type="text" placeholder="Descripción (opcional)"
+                                        class="w-full text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                    <div class="flex justify-end gap-2">
+                                        <button @click="cancelGroupEdit"
+                                            class="px-3 py-1.5 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-xs font-medium transition flex items-center gap-1">
+                                            <X class="w-3 h-3" /> Cancelar
+                                        </button>
+                                        <button @click="saveGroupEdit"
+                                            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition flex items-center gap-1">
+                                            <Check class="w-3 h-3" /> Guardar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <form v-if="can('create empresa')" @submit.prevent="addGroup"
+                                class="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 p-4 space-y-3">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Nuevo grupo</p>
+                                <div class="flex flex-col sm:flex-row gap-3">
+                                    <input v-model="newGroup.name" type="text" required placeholder="Nombre del área (ej. Diseño)"
+                                        class="flex-1 text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                    <div class="flex items-center gap-2">
+                                        <div class="relative w-9 h-9 flex-shrink-0">
+                                            <div class="w-9 h-9 rounded-full bg-white border-2 border-gray-300 dark:border-gray-700 flex items-center justify-center">
+                                                <div class="w-6 h-6 rounded-full" :style="{ backgroundColor: newGroup.color }"></div>
+                                            </div>
+                                            <input type="color" v-model="newGroup.color"
+                                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                        </div>
+                                        <input v-model="newGroup.color" type="text"
+                                            class="w-24 text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                                <input v-model="newGroup.description" type="text" placeholder="Descripción (opcional)"
+                                    class="w-full text-sm rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                <div class="flex justify-end">
+                                    <button type="submit"
+                                        class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-medium transition flex items-center gap-1.5">
+                                        <Plus class="w-4 h-4" /> Crear grupo
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Members -->
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Miembros</h3>
+                            <div v-if="group_users.length === 0" class="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 text-sm text-gray-400 text-center">
+                                No hay usuarios en esta empresa.
+                            </div>
+                            <div v-else class="space-y-2">
+                                <div v-for="user in group_users" :key="user.id"
+                                    class="flex items-center gap-3 p-2 rounded-lg bg-gray-50 dark:bg-gray-900">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ user.name }}</p>
+                                        <p class="text-[11px] text-gray-500 truncate">{{ user.email }}</p>
+                                    </div>
+                                    <select :value="user.work_group_id || ''" :disabled="!can('edit empresa')"
+                                        @change="assignUser(user, $event.target.value)"
+                                        class="text-xs rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="">Sin grupo</option>
+                                        <option v-for="group in work_groups" :key="group.id" :value="group.id">{{ group.name }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Social connections -->
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
                     <div class="flex items-center gap-3 mb-4">
@@ -650,7 +855,7 @@ function disconnectFacebook() {
 
         <ConfirmDeleteModal
             :show="showDeleteModal"
-            :title="deleteTarget?.type === 'channel' ? 'Eliminar canal' : 'Eliminar empresa'"
+            :title="deleteTarget?.type === 'channel' ? 'Eliminar canal' : deleteTarget?.type === 'group' ? 'Eliminar grupo de trabajo' : 'Eliminar empresa'"
             :message="deleteMessage"
             @close="deleteTarget = null"
             @confirm="executeDelete"

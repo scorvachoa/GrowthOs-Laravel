@@ -29,6 +29,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserSettingsController;
 use App\Http\Controllers\VacationController;
 use App\Http\Controllers\VideoTaskController;
+use App\Http\Controllers\WorkGroupController;
 use App\Http\Controllers\YoutubeController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -163,6 +164,13 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::post('/company/channels', [CompanyController::class, 'storeChannel'])->middleware('can:create empresa');
     Route::post('/company/channels/{channel}', [CompanyController::class, 'updateChannel'])->middleware('can:edit empresa');
     Route::post('/company/channels/{channel}/delete', [CompanyController::class, 'destroyChannel'])->middleware('can:delete empresa');
+
+    // Work groups (áreas de la empresa)
+    Route::post('/company/groups', [WorkGroupController::class, 'store'])->middleware('can:create empresa')->name('company.groups.store');
+    Route::post('/company/groups/assign', [WorkGroupController::class, 'assign'])->middleware('can:edit empresa')->name('company.groups.assign');
+    Route::put('/company/groups/{workGroup}', [WorkGroupController::class, 'update'])->middleware('can:edit empresa')->name('company.groups.update');
+    Route::delete('/company/groups/{workGroup}', [WorkGroupController::class, 'destroy'])->middleware('can:delete empresa')->name('company.groups.destroy');
+
     Route::post('/company/generate-invite', [CompanyController::class, 'generateInviteCode'])->middleware('can:edit empresa');
 
     // Facebook (social connections)

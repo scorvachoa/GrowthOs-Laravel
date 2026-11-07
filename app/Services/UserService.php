@@ -48,6 +48,7 @@ class UserService
 
         $user = User::create([
             'organization_id' => Auth::user()->activeOrganizationId(),
+            'work_group_id' => $data['work_group_id'] ?? null,
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
@@ -70,6 +71,12 @@ class UserService
             'name' => $data['name'],
             'email' => $data['email'],
         ]);
+
+        // Sólo se toca el grupo si el formulario lo envía: otros llamadores
+        // (tests, flujos internos) no deben borrar la asignación existente.
+        if (array_key_exists('work_group_id', $data)) {
+            $user->update(['work_group_id' => $data['work_group_id'] ?: null]);
+        }
 
         if (! empty($data['password'])) {
             $user->update([

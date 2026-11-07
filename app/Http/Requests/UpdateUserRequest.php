@@ -33,6 +33,11 @@ class UpdateUserRequest extends FormRequest
             ],
             'password' => ['nullable', 'min:8'],
             'role' => ['nullable', 'string'],
+            'work_group_id' => [
+                'nullable',
+                Rule::exists('work_groups', 'id')
+                    ->where(fn ($q) => $q->where('organization_id', $this->user()->activeOrganizationId())),
+            ],
         ];
     }
 }
