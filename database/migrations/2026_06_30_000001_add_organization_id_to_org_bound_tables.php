@@ -1,7 +1,5 @@
 <?php
 
-use App\Models\TimeOff;
-use App\Models\Vacation;
 use App\Models\WorkSession;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -35,11 +33,11 @@ return new class extends Migration
             ->whereNull('organization_id')
             ->update(['organization_id' => DB::raw('(SELECT organization_id FROM video_tasks WHERE video_tasks.id = work_sessions.video_task_id)')]);
 
-        TimeOff::query()
+        DB::table('time_off')
             ->whereNull('organization_id')
             ->update(['organization_id' => DB::raw('(SELECT organization_id FROM users WHERE users.id = time_off.user_id)')]);
 
-        Vacation::query()
+        DB::table('vacations')
             ->whereNull('organization_id')
             ->update(['organization_id' => DB::raw('(SELECT organization_id FROM users WHERE users.id = vacations.user_id)')]);
     }

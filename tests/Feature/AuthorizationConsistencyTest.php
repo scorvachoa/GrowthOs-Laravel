@@ -74,66 +74,6 @@ class AuthorizationConsistencyTest extends TestCase
         ]);
     }
 
-    public function test_requesting_vacations_requires_create_vacations_not_view(): void
-    {
-        $viewer = $this->employee('view vacations');
-
-        $this->actingAs($viewer)
-            ->post('/vacations', [
-                'type' => 'parcial',
-                'start_date' => now()->addDay()->toDateString(),
-                'reason' => 'No debería crearse',
-            ])
-            ->assertForbidden();
-
-        $this->assertDatabaseMissing('vacations', ['user_id' => $viewer->id]);
-
-        $requester = $this->employee('view vacations', 'create vacations');
-
-        $this->actingAs($requester)
-            ->post('/vacations', [
-                'type' => 'parcial',
-                'start_date' => now()->addDay()->toDateString(),
-                'reason' => 'Vacaciones de prueba',
-            ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('vacations', [
-            'user_id' => $requester->id,
-            'status' => 'pendiente',
-        ]);
-    }
-
-    public function test_requesting_time_off_requires_create_time_off_not_view(): void
-    {
-        $viewer = $this->employee('view time off');
-
-        $this->actingAs($viewer)
-            ->post('/time-off', [
-                'date' => now()->addDay()->toDateString(),
-                'type' => 'medico',
-                'reason' => 'No debería crearse',
-            ])
-            ->assertForbidden();
-
-        $this->assertDatabaseMissing('time_off', ['user_id' => $viewer->id]);
-
-        $requester = $this->employee('view time off', 'create time off');
-
-        $this->actingAs($requester)
-            ->post('/time-off', [
-                'date' => now()->addDay()->toDateString(),
-                'type' => 'medico',
-                'reason' => 'Cita médica',
-            ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('time_off', [
-            'user_id' => $requester->id,
-            'status' => 'pendiente',
-        ]);
-    }
-
     public function test_pdf_export_requires_reports_or_planning_export_permission(): void
     {
         $withoutPermission = $this->employee('view planning');

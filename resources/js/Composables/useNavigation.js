@@ -11,7 +11,7 @@ import adminNavigation from '@/config/adminNavigation'
  * sirve el menú de plataforma; en el resto, el menú tenant.
  *
  * Un grupo con hijos sólo es visible si el padre pasa su regla y al menos uno
- * de sus hijos es visible (p. ej. "Ausencias", que no tiene permiso propio).
+ * de sus hijos es visible (p. ej. un grupo sin permiso propio).
  */
 export function useNavigation() {
     const page = usePage()

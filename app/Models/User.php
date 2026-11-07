@@ -40,16 +40,6 @@ class User extends Authenticatable
         return $this->belongsTo(WorkGroup::class);
     }
 
-    public function vacations()
-    {
-        return $this->hasMany(Vacation::class);
-    }
-
-    public function timeOffs()
-    {
-        return $this->hasMany(TimeOff::class);
-    }
-
     public function activeOrganizationId(): ?int
     {
         if ($this->hasRole('Super Admin')) {

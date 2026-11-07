@@ -12,7 +12,6 @@ import {
     Sparkles,
     Building2,
     BookOpen,
-    Umbrella,
     Gauge,
 } from 'lucide-vue-next'
 
@@ -96,16 +95,6 @@ export default [
         icon: Shield,
         route: '/roles',
         permission: 'view roles',
-    },
-
-    {
-        title: 'Ausencias',
-        icon: Umbrella,
-        route: '/vacations',
-        children: [
-            { title: 'Vacaciones', route: '/vacations', permission: 'view vacations' },
-            { title: 'Permisos', route: '/time-off', permission: 'view time off' },
-        ],
     },
 
     {

@@ -74,21 +74,6 @@ class RoleProvisioningService
             'configure work hours',
             'configure youtube',
             'configure dashboard',
-
-            'view vacations',
-            'create vacations',
-            'edit vacations',
-            'delete vacations',
-
-            'view time off',
-            'create time off',
-            'edit time off',
-            'delete time off',
-            'approve time off',
-            'reject time off',
-
-            'approve vacations',
-            'reject vacations',
         ];
     }
 

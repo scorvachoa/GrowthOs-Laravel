@@ -5,7 +5,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import {
     LayoutDashboard, Users, Shield, CalendarDays,
     Lightbulb, FileClock, Youtube, Settings, Building2, Sparkles,
-    BookOpen, ArrowRight, Umbrella, CalendarClock, Video
+    BookOpen, ArrowRight, Video
 } from 'lucide-vue-next'
 
 const activeSection = ref('')
@@ -120,27 +120,6 @@ const sections = [
         ],
     },
     {
-        id: 'vacations',
-        icon: Umbrella,
-        title: 'Vacaciones',
-        content: [
-            'Gestión de solicitudes de vacaciones. Los usuarios pueden solicitar vacaciones y los administradores pueden aprobar o rechazar.',
-            'Las vacaciones aprobadas se muestran en el calendario de planificación como ausencias.',
-            'Usa el icono de ojo para ver los detalles completos de una solicitud en un modal.',
-        ],
-    },
-    {
-        id: 'timeoff',
-        icon: CalendarClock,
-        title: 'Permisos',
-        content: [
-            'Solicitud de permisos personales, médicos, trámites u otros. Incluye hora de inicio y fin opcional.',
-            'Puedes marcar "Todo el dia" para que tome automaticamente el horario laboral configurado (inicio y fin de jornada).',
-            'Los administradores pueden aprobar o rechazar solicitudes desde la misma pantalla.',
-            'Usa el icono de ojo para ver los detalles completos de una solicitud en un modal.',
-        ],
-    },
-    {
         id: 'company',
         icon: Building2,
         title: 'Empresa',
@@ -164,7 +143,7 @@ const sections = [
 ]
 
 const generalTips = [
-    'Usa el panel lateral izquierdo para navegar entre las secciones. El orden sigue el flujo de trabajo: Panel, Planificación, YouTube, Facebook, Instagram, Ausencias (Vacaciones y Permisos), Ideas, Generador IA, Historial, Usuarios, Roles, Empresa, Configuración, Manual. YouTube, Facebook, Instagram y Ausencias despliegan un submenú al hacer clic.',
+    'Usa el panel lateral izquierdo para navegar entre las secciones. El orden sigue el flujo de trabajo: Panel, Planificación, YouTube, Facebook, Instagram, Ideas, Generador IA, Historial, Usuarios, Roles, Empresa, Configuración, Manual. YouTube, Facebook e Instagram despliegan un submenú al hacer clic.',
     'El topbar superior muestra tu empresa activa y tu perfil. Los Super Admins pueden cambiar de empresa desde el nombre de la empresa.',
     'Los permisos determinan qué secciones y acciones están disponibles. Contacta a un Super Admin si necesitas acceso a algo.',
     'Todas las acciones importantes muestran notificaciones de éxito/error en la parte superior de la pantalla.',

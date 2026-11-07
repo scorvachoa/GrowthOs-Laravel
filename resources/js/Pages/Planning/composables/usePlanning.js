@@ -222,7 +222,6 @@ export function usePlanning(props) {
                 tasks: [],
                 count: 0,
                 hasExtraTasks: false,
-                absences: [],
             })
         }
 
@@ -238,7 +237,6 @@ export function usePlanning(props) {
             const hasExtraTasks = !!snapshot.value.has_extra_tasks_map?.[dateStr]
             const extraTasksRaw = snapshot.value.has_extra_tasks_map?.[dateStr]
             const extraTasksCount = typeof extraTasksRaw === 'number' ? extraTasksRaw : (extraTasksRaw ? 1 : 0)
-            const absences = snapshot.value.absences_map?.[dateStr] || []
             days.push({
                 day: d,
                 date: dateStr,
@@ -252,7 +250,6 @@ export function usePlanning(props) {
                 count,
                 hasExtraTasks,
                 extraTasksCount,
-                absences,
             })
         }
 
@@ -275,7 +272,6 @@ export function usePlanning(props) {
                 count: 0,
                 hasExtraTasks: false,
                 extraTasksCount: 0,
-                absences: [],
             })
         }
 
@@ -295,7 +291,6 @@ export function usePlanning(props) {
             const blocks = snapshot.value.week_blocks_map?.[dateStr] || {}
             const tasks = snapshot.value.week_tasks_detail_map?.[dateStr] || []
             const extras = snapshot.value.week_extra_tasks_detail_map?.[dateStr] || []
-            const absences = snapshot.value.absences_map?.[dateStr] || []
             days.push({
                 day: d.getDate(),
                 date: dateStr,
@@ -307,7 +302,6 @@ export function usePlanning(props) {
                 blocks,
                 tasks,
                 extraTasks: extras,
-                absences,
             })
         }
         return days

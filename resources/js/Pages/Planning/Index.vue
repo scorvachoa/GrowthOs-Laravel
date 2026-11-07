@@ -344,7 +344,6 @@ onUnmounted(() => {
                     :status-labels="statusLabels"
                     :holiday="snapshot.holidays_map?.[selectedDate]"
                     :observation="dayObservation"
-                    :absences="snapshot.absences_map?.[selectedDate] || []"
                     :work-blocks="snapshot.work_blocks || []"
                     :can-create="can('create planning')"
                     :can-edit="can('edit planning')"

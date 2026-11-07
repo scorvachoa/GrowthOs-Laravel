@@ -1,6 +1,6 @@
 # GrowthOS
 
-GrowthOS es una plataforma SaaS interna para gestión de contenido audiovisual, construida con **Laravel 12**, **Vue 3** e **Inertia.js**. Incluye autenticación, RBAC con 53 permisos, planificación semanal de tareas de video con sesiones de trabajo multi-día, módulo de ideas (con paginación, filtros, selección múltiple y edición en masa), historial de cambios por tarea, modelo **una tarea por idioma** (cada canal admite uno o varios idiomas y cada tarea elige el suyo) con traducción de tareas a través de tareas vinculadas usando DeepL, reportes PDF con logo/color corporativo, dashboard con KPIs reales y resumen semanal generado con IA que analiza la semana considerando las sesiones de trabajo, módulo de vacaciones y permisos, generación de contenido con IA (Gemini + ElevenLabs), interfaz 100 % en español latino, e integración con YouTube API.
+GrowthOS es una plataforma SaaS interna para gestión de contenido audiovisual, construida con **Laravel 12**, **Vue 3** e **Inertia.js**. Incluye autenticación, RBAC con 41 permisos, planificación semanal de tareas de video con sesiones de trabajo multi-día, módulo de ideas (con paginación, filtros, selección múltiple y edición en masa), historial de cambios por tarea, modelo **una tarea por idioma** (cada canal admite uno o varios idiomas y cada tarea elige el suyo) con traducción de tareas a través de tareas vinculadas usando DeepL, reportes PDF con logo/color corporativo, dashboard con KPIs reales y resumen semanal generado con IA que analiza la semana considerando las sesiones de trabajo, generación de contenido con IA (Gemini + ElevenLabs), interfaz 100 % en español latino, e integración con YouTube API.
 
 > **Repositorio:** [https://github.com/scorvachoa/GrowthOs-Laravel](https://github.com/scorvachoa/GrowthOs-Laravel)
 
@@ -117,16 +117,6 @@ npm run dev
 | AI Historial (ver) | `/ai/history` | `view ai history` |
 | AI Historial (descargar) | — | `download ai` |
 | Perfil | `/profile` | Usuario autenticado |
-| Vacaciones (ver) | `/vacations` | `view vacations` |
-| Vacaciones (solicitar) | — | `create vacations` |
-| Vacaciones (editar) | — | `edit vacations` |
-| Vacaciones (aprobar/rechazar) | — | `approve vacations`, `reject vacations` |
-| Vacaciones (eliminar) | — | `delete vacations` |
-| Permisos (ver) | `/time-off` | `view time off` |
-| Permisos (solicitar) | — | `create time off` |
-| Permisos (editar) | — | `edit time off` |
-| Permisos (aprobar/rechazar) | — | `approve time off`, `reject time off` |
-| Permisos (eliminar) | — | `delete time off` |
 | Manual | `/manual` | Todos los autenticados |
 
 ### Autenticación (Laravel Breeze + Inertia)
@@ -144,7 +134,7 @@ Roles por defecto tras `db:seed`:
 | **Admin** | Por empresa | Todos excepto gestión de roles |
 | **Employee** | Por empresa | Ninguno por defecto (asignable) |
 
-Permisos del sistema (53 en total, agrupados por módulo):
+Permisos del sistema (41 en total, agrupados por módulo):
 
 ```
 Dashboard:       view dashboard
@@ -159,8 +149,6 @@ Instagram:       view instagram, view instagram comments, view instagram message
 IA:              generate ai, view ai history, download ai
 Empresa:         view empresa, create empresa, edit empresa, delete empresa
 Configuración:   view configuracion, configure work hours, configure youtube, configure dashboard
-Vacaciones:      view vacations, create vacations, edit vacations, approve vacations, reject vacations, delete vacations
-Permisos:        view time off, create time off, edit time off, approve time off, reject time off, delete time off
 ```
 
 ### CRUD de usuarios
@@ -182,7 +170,7 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - Los grupos se administran dentro de **Empresa** (`/company`): crear/editar/eliminar con color y descripción, y asignar miembros desde la tabla de usuarios. Reutiliza los permisos `view empresa` / `edit empresa` (no hay permisos nuevos).
 - Las tareas de video y las tareas extra guardan su propio `work_group_id`. Si se envía `null`, el trait `InheritsCreatorWorkGroup` hereda el grupo del creador; un manager (Super Admin/Admin) puede reasignarlo desde el formulario de tarea.
 - **Alcances del calendario** (`scope=mine|group|global`): `mine` = tareas propias + compartidas aceptadas, `group` = tareas del grupo seleccionado, `global` = toda la empresa. Sólo managers pueden pedir `group`/`global` (un Employee se fuerza a `mine` en el backend); el default es `global` para Admin y `mine` para Employee.
-- El alcance también filtra las ausencias (`absences_map`) y el selector muestra "Mi calendario / Grupo: X / Toda la empresa". Las notas de día (`DayObservation`) y el contador de pendientes quedan fuera del alcance.
+- El alcance se aplica a las tareas y el selector muestra "Mi calendario / Grupo: X / Toda la empresa". Las notas de día (`DayObservation`) y el contador de pendientes quedan fuera del alcance.
 
 ### Traducción multi-idioma (DeepL)
 - **Una tarea = un idioma**: cada canal puede tener **uno o varios idiomas** (chips en Empresa, `channels.locales` JSON) y cada tarea guarda su propio idioma en `video_tasks.locale`, elegido entre los idiomas de su canal (selector "Idioma" en el editor).
@@ -235,10 +223,9 @@ Permisos:        view time off, create time off, edit time off, approve time off
 - DaySidebar: secciones colapsables (Tareas de video, Tareas extra, Observaciones) con iconos ChevronDown/ChevronRight
 - DaySidebar: selectores de estado más anchos (`min-w-[130px]`)
 - **Ideas**: paginación (50 por página), filtro Todas/Pendientes/Usadas, selección múltiple con checkboxes, barra de acciones masivas (Marcar como usadas, pendientes, eliminar, editar contenido), paginación mantiene filtros (channel_id, búsqueda, sort, status)
-- **Vacaciones y Permisos**: listado con mismo formato que Usuarios (tabla con búsqueda, paginación, hover), formulario modal, aprobación/rechazo, modal de detalle con botón ojo
 - **Dashboard adaptativo**: grid de columnas se ajusta dinámicamente si el usuario no tiene permiso `view users`
 - **Dashboard sesiones del día**: muestra las sesiones de trabajo activas de hoy con indicador ámbar "Sesión"
-- **Sidebar reordenado**: por flujo de trabajo (Dashboard → Planificación → Tareas → YouTube → Ideas → AI → Historial → Usuarios → Roles → Vacaciones → Permisos → Empresa → Configuración → Manual)
+- **Sidebar reordenado**: por flujo de trabajo (Dashboard → Planificación → Tareas → YouTube → Ideas → AI → Historial → Usuarios → Roles → Empresa → Configuración → Manual)
 - **Planning mes**: tareas extra visibles como barras ámbar individuales lado a lado
 - **YouTube**: gráficos con Chart.js (vue-chartjs) en vez de SVG custom
 - **403 personalizado**: página SPA con botones "Volver" e "Ir al Dashboard"
@@ -362,13 +349,13 @@ app/
 ├── Http/
 │   ├── Controllers/         # Dashboard, Planning, VideoTask, ExtraTask, Search, TaskReport, ReportHistory,
 │   │                        # Settings, Users, Roles, Profile, Youtube, Idea, AI,
-│   │                        # Vacation, TimeOff, Manual, Company, Notification
+│   │                        # Manual, Company, Notification
 │   ├── Middleware/          # HandleInertiaRequests (auth + flash compartidos)
 │   └── Requests/           # Validación (Store/Update User, Profile, etc.)
 ├── Models/                  # User, VideoTask, WorkSession, ExtraTask, ReportHistory,
-│   │                        # Organization, Channel, Idea, GeneratedVideo, Vacation, TimeOff, DayObservation
+│   │                        # Organization, Channel, Idea, GeneratedVideo, DayObservation
 ├── Policies/                # User, Organization, Channel, VideoTask, WorkSession, Idea, ExtraTask,
-│   │                        # GeneratedVideo, ReportHistory, Vacation, TimeOff (11 policies)
+│   │                        # GeneratedVideo, ReportHistory (9 policies)
 ├── Services/
 │   ├── AI/                  # GeminiService, ElevenLabsService, DeepLService, AIContentService, Prompts,
 │   │                        # ScriptCleaner, CopyParser, PhraseCleaner, TitlesThumbnailsParser
@@ -399,7 +386,7 @@ resources/js/
 │   ├── Modals/              # Modal, ConfirmDelete, AlertModal, ShareModal
 │   ├── Navigation/          # Sidebar, Topbar, SidebarItem, CommandPalette (Ctrl+K)
 │   └── UI/                  # PrimaryButton, FlashMessage, Pagination, StatCard
-├── Composables/             # useTheme, usePermissions, useNavigation, useDebounce, useCopyFeedback, useAbsenceActions
+├── Composables/             # useTheme, usePermissions, useNavigation, useDebounce, useCopyFeedback, useFormat, useModalA11y, useTimeAgo, useMessagesInbox, useCommentThreads, useSocialHub
 ├── config/
 │   └── navigation.js        # Menú lateral filtrado por permiso
 ├── Layouts/
@@ -416,9 +403,7 @@ resources/js/
     ├── Reports/             # History.vue (historial de reportes PDF)
     ├── Roles/               # Index + Create + Edit + RoleForm
     ├── Settings/            # Index (horario laboral, YouTube, dashboard, empresa + canales inline)
-    ├── TimeOff/             # Index (listado con búsqueda, formulario modal, aprobar/rechazar)
     ├── Users/               # Index + Create + Edit
-    ├── Vacations/           # Index (listado con búsqueda, formulario modal, aprobar/rechazar)
     ├── VideoTasks/          # Create, Edit, Show (historial + sesiones + compartir + traducciones vinculadas + modal Traducir),
     │                        # Components/VideoTaskForm (selector de idioma + traducir desde una tarea existente)
     └── Youtube/             # Index (tabs canal, gráficos Chart.js, cards/lista videos)
@@ -440,7 +425,7 @@ INICIAR.txt                   # Instrucciones de uso del script de inicio
 - **Activity Log** — `spatie/laravel-activitylog` registra automáticamente cambios en `User`, `VideoTask` (incluyendo `script`, `copy`, `key_phrases`) y `WorkSession` (quién, qué, cuándo)
 - **PDF generation** — `barryvdh/laravel-dompdf` con plantilla Blade agrupada por días, logo empresa (base64), color corporativo, links en cursiva y footer con nombre del sistema. Incluye tareas extra con descripción detallada.
 - **AI Generator** — Módulo de generación de contenido con **Google Gemini 2.5 Flash** (rotación de hasta 5 API keys con retry automático y manejo de rate-limit) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `Prompts` (configurables por `.env`). Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
-- **Permisos granulares** — cada acción CRUD tiene su propio permiso (53 permisos en 14 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
+- **Permisos granulares** — cada acción CRUD tiene su propio permiso (41 permisos en 12 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
 - **Traducciones (DeepL)** — `DeepLService` con `DEEPL_API_KEY`; una tarea por idioma, tareas hermanas vinculadas vía `translation_group_id`/`translated_from_task_id`, historial de traducciones en el detalle y candidatas a traducir con búsqueda.
 - **Resumen semanal session-aware** — `DashboardService::weeklySummaryContext()` calcula el estado efectivo de cada tarea contando sus sesiones completadas (`withCount`) y cachea el resultado con clave versionada `weekly_summary:v2:{empresa}:{semana}`.
 - **CSRF handling** — token refrescado cliente-side en cada navegación Inertia, recarga automática en error 419

@@ -6,7 +6,6 @@ use App\Models\ExtraTask;
 use App\Models\Organization;
 use App\Models\TaskShare;
 use App\Models\User;
-use App\Models\Vacation;
 use App\Models\VideoTask;
 use App\Models\WorkGroup;
 use Carbon\Carbon;
@@ -281,41 +280,6 @@ class PlanningScopeTest extends TestCase
         ]));
 
         $this->assertCount(1, $tasks);
-    }
-
-    public function test_absences_follow_the_selected_scope(): void
-    {
-        $design = WorkGroup::factory()->create(['organization_id' => $this->org->id]);
-        $editing = WorkGroup::factory()->create(['organization_id' => $this->org->id]);
-
-        $designer = User::factory()->create([
-            'organization_id' => $this->org->id,
-            'work_group_id' => $design->id,
-        ]);
-        $editor = User::factory()->create([
-            'organization_id' => $this->org->id,
-            'work_group_id' => $editing->id,
-        ]);
-
-        foreach ([$designer, $editor] as $user) {
-            Vacation::factory()->approved()->create([
-                'organization_id' => $this->org->id,
-                'user_id' => $user->id,
-                'start_date' => Carbon::today()->format('Y-m-d'),
-                'end_date' => Carbon::today()->addDay()->format('Y-m-d'),
-            ]);
-        }
-
-        $today = Carbon::today()->format('Y-m-d');
-
-        $groupResponse = $this->snapshot($this->admin, ['scope' => 'group', 'group_id' => $design->id]);
-        $this->assertCount(1, $groupResponse->json('absences_map')[$today] ?? []);
-
-        $globalResponse = $this->snapshot($this->admin, ['scope' => 'global']);
-        $this->assertCount(2, $globalResponse->json('absences_map')[$today] ?? []);
-
-        $mineResponse = $this->snapshot($this->admin, ['scope' => 'mine']);
-        $this->assertSame([], $mineResponse->json('absences_map')[$today] ?? []);
     }
 
     public function test_day_endpoint_respects_the_scope(): void

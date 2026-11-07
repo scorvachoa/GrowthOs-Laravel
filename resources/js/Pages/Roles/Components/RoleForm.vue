@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
-import { Shield, ShieldCheck, LayoutDashboard, Users, Shield as ShieldIcon, ClipboardList, BarChart3, Youtube, Facebook, Instagram, Sparkles, Lightbulb, Building2, Settings, Search, SearchX, Umbrella, CalendarClock } from 'lucide-vue-next'
+import { Shield, ShieldCheck, LayoutDashboard, Users, Shield as ShieldIcon, ClipboardList, BarChart3, Youtube, Facebook, Instagram, Sparkles, Lightbulb, Building2, Settings, Search, SearchX } from 'lucide-vue-next'
 
 const props = defineProps({
     form: Object,
@@ -37,8 +37,6 @@ const groups = computed(() => {
         'generate ai': Sparkles,
         'view empresa': Building2,
         'view configuracion': Settings,
-        'view vacations': Umbrella,
-        'view time off': CalendarClock,
     }
 
     const groupMap = {
@@ -84,21 +82,9 @@ const groups = computed(() => {
         'configure work hours': 'Configuración',
         'configure youtube': 'Configuración',
         'configure dashboard': 'Configuración',
-        'view vacations': 'Vacaciones',
-        'create vacations': 'Vacaciones',
-        'edit vacations': 'Vacaciones',
-        'delete vacations': 'Vacaciones',
-        'approve vacations': 'Vacaciones',
-        'reject vacations': 'Vacaciones',
-        'view time off': 'Permisos',
-        'create time off': 'Permisos',
-        'edit time off': 'Permisos',
-        'delete time off': 'Permisos',
-        'approve time off': 'Permisos',
-        'reject time off': 'Permisos',
     }
 
-    const groupOrder = ['Dashboard', 'Usuarios', 'Roles', 'Planificación', 'Ideas', 'Reportes', 'YouTube', 'Facebook', 'Instagram', 'Generador IA', 'Empresa', 'Configuración', 'Vacaciones', 'Permisos']
+    const groupOrder = ['Dashboard', 'Usuarios', 'Roles', 'Planificación', 'Ideas', 'Reportes', 'YouTube', 'Facebook', 'Instagram', 'Generador IA', 'Empresa', 'Configuración']
     const grouped = {}
 
     for (const p of props.permissions || []) {

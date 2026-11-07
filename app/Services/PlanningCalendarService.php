@@ -5,9 +5,6 @@ namespace App\Services;
 use App\Enums\VideoTaskStatus;
 use App\Models\DayObservation;
 use App\Models\ExtraTask;
-use App\Models\TimeOff;
-use App\Models\User;
-use App\Models\Vacation;
 use App\Models\VideoTask;
 use App\Models\WorkSession;
 use App\Support\WorkBlocks;
@@ -42,7 +39,6 @@ class PlanningCalendarService
         $monthTasks = $this->loadMonthTasks($monthStart, $monthEnd, $filters);
         $monthExtraTasks = $this->loadMonthExtraTasks($monthStart, $monthEnd, $filters);
         $observationsMap = $this->loadObservationsMap($monthStart, $monthEnd);
-        $absencesMap = $this->loadAbsencesMap($monthStart, $monthEnd, $filters);
 
         [$tasksCount, $blocksMap, $tasksDetailMap] = $this->buildMonthMaps($monthTasks, $workBlocks);
         $hasExtraTasksMap = $this->buildExtraTasksMap($monthExtraTasks);
@@ -64,7 +60,6 @@ class PlanningCalendarService
             'week_tasks_detail_map' => $weekTasksDetailMap,
             'week_extra_tasks_detail_map' => $weekExtraTasksDetailMap,
             'observations_map' => $observationsMap,
-            'absences_map' => $absencesMap,
             'holidays_map' => $this->holidays->forYear($year),
             'work_blocks' => $workBlocks,
             'statuses' => VideoTaskStatus::options(),
@@ -217,66 +212,6 @@ class PlanningCalendarService
             })
             ->get()
             ->groupBy(fn (ExtraTask $task) => $task->task_date->format('Y-m-d'));
-    }
-
-    private function loadAbsencesMap(Carbon $start, Carbon $end, array $filters = []): array
-    {
-        $user = Auth::user();
-        $scope = $filters['scope'] ?? ($user->hasRole(['Super Admin', 'Admin']) ? 'global' : 'mine');
-
-        $userIds = match ($scope) {
-            'mine' => collect([$user->id]),
-            'group' => User::where('organization_id', $user->activeOrganizationId())
-                ->where('work_group_id', (int) ($filters['group_id'] ?? 0))
-                ->pluck('id'),
-            default => User::where('organization_id', $user->activeOrganizationId())->pluck('id'),
-        };
-
-        $vacations = Vacation::query()
-            ->whereIn('user_id', $userIds)
-            ->where('status', 'aprobado')
-            ->where('start_date', '<', $end)
-            ->where('end_date', '>=', $start)
-            ->get(['user_id', 'start_date', 'end_date', 'type']);
-
-        $timeOffs = TimeOff::query()
-            ->whereIn('user_id', $userIds)
-            ->where('status', 'aprobado')
-            ->where('date', '>=', $start)
-            ->where('date', '<', $end)
-            ->get(['user_id', 'date', 'type']);
-
-        $map = [];
-
-        foreach ($vacations as $v) {
-            $s = $v->start_date instanceof Carbon ? $v->start_date : Carbon::parse($v->start_date);
-            $e = $v->end_date instanceof Carbon ? $v->end_date : Carbon::parse($v->end_date);
-            $cursor = $s->copy()->max($start);
-            $rangeEnd = $e->copy()->min($end->copy()->subDay());
-            while ($cursor <= $rangeEnd) {
-                $key = $cursor->format('Y-m-d');
-                $map[$key][] = [
-                    'type' => 'vacation',
-                    'label' => 'Vacaciones',
-                ];
-                $cursor->addDay();
-            }
-        }
-
-        foreach ($timeOffs as $t) {
-            $key = $t->date instanceof Carbon ? $t->date->format('Y-m-d') : Carbon::parse($t->date)->format('Y-m-d');
-            $map[$key][] = [
-                'type' => 'time_off',
-                'label' => 'Permiso: '.match ($t->type) {
-                    'medico' => 'Medico',
-                    'personal' => 'Personal',
-                    'tramite' => 'Tramite',
-                    default => 'Otro',
-                },
-            ];
-        }
-
-        return $map;
     }
 
     private function loadObservationsMap(Carbon $start, Carbon $end): array

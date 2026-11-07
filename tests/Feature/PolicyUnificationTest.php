@@ -8,7 +8,6 @@ use App\Models\Idea;
 use App\Models\Organization;
 use App\Models\TaskShare;
 use App\Models\User;
-use App\Models\Vacation;
 use App\Models\VideoTask;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,8 +15,7 @@ use Tests\TestCase;
 
 /**
  * P2 — las policies registradas son la fuente única de autorización:
- * shares reader/editor, propiedad de la tarea/idea y la regla de que nadie
- * aprueba su propia ausencia.
+ * shares reader/editor y propiedad de la tarea/idea.
  */
 class PolicyUnificationTest extends TestCase
 {
@@ -144,92 +142,6 @@ class PolicyUnificationTest extends TestCase
             'status' => 'pending',
             'location' => 'oficina',
         ];
-    }
-
-    public function test_nobody_can_approve_his_own_vacation(): void
-    {
-        $admin = User::factory()->create(['organization_id' => $this->org->id]);
-        $admin->assignRole('Admin');
-
-        $vacation = Vacation::factory()->create([
-            'organization_id' => $this->org->id,
-            'user_id' => $admin->id,
-            'status' => 'pendiente',
-        ]);
-
-        $this->actingAs($admin)
-            ->patch("/vacations/{$vacation->id}/approve")
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('vacations', [
-            'id' => $vacation->id,
-            'status' => 'pendiente',
-        ]);
-
-        $otherAdmin = User::factory()->create(['organization_id' => $this->org->id]);
-        $otherAdmin->assignRole('Admin');
-
-        $this->actingAs($otherAdmin)
-            ->patch("/vacations/{$vacation->id}/approve")
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('vacations', [
-            'id' => $vacation->id,
-            'status' => 'aprobado',
-            'approved_by' => $otherAdmin->id,
-        ]);
-    }
-
-    public function test_employee_cannot_edit_or_delete_another_users_vacation(): void
-    {
-        $employee = User::factory()->create(['organization_id' => $this->org->id]);
-        $employee->assignRole('Employee');
-        $employee->givePermissionTo(['view vacations', 'create vacations', 'edit vacations', 'delete vacations']);
-
-        $vacation = Vacation::factory()->create([
-            'organization_id' => $this->org->id,
-            'user_id' => $this->colleague->id,
-            'status' => 'pendiente',
-        ]);
-
-        $this->actingAs($employee)
-            ->patch("/vacations/{$vacation->id}", [
-                'type' => 'parcial',
-                'start_date' => now()->addDay()->toDateString(),
-            ])
-            ->assertForbidden();
-
-        $this->actingAs($employee)
-            ->delete("/vacations/{$vacation->id}")
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('vacations', ['id' => $vacation->id]);
-    }
-
-    public function test_employee_can_still_manage_his_own_vacation(): void
-    {
-        $employee = User::factory()->create(['organization_id' => $this->org->id]);
-        $employee->assignRole('Employee');
-        $employee->givePermissionTo(['view vacations', 'create vacations', 'edit vacations', 'delete vacations']);
-
-        $vacation = Vacation::factory()->create([
-            'organization_id' => $this->org->id,
-            'user_id' => $employee->id,
-            'status' => 'pendiente',
-        ]);
-
-        $this->actingAs($employee)
-            ->patch("/vacations/{$vacation->id}", [
-                'type' => 'parcial',
-                'start_date' => now()->addDay()->toDateString(),
-            ])
-            ->assertRedirect();
-
-        $this->actingAs($employee)
-            ->delete("/vacations/{$vacation->id}")
-            ->assertRedirect();
-
-        $this->assertDatabaseMissing('vacations', ['id' => $vacation->id]);
     }
 
     public function test_employee_cannot_edit_another_users_idea(): void

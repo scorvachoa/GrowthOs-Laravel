@@ -30,7 +30,7 @@ function allBlocksFull(day, blocks) {
         <div class="sm:grid sm:grid-cols-7 gap-1.5">
             <div v-for="day in days" :key="day.date"
                 :data-date="day.date"
-                v-memo="[day.day, day.date, day.isOtherMonth, day.isToday, day.isNonWorkingDay, day.tasks.length, day.hasExtraTasks, day.extraTasksCount, day.holidayName, day.absences?.length, highlightDate]"
+                v-memo="[day.day, day.date, day.isOtherMonth, day.isToday, day.isNonWorkingDay, day.tasks.length, day.hasExtraTasks, day.extraTasksCount, day.holidayName, highlightDate]"
                 @click="!day.isNonWorkingDay && !day.isOtherMonth && emit('openDay', day.date)"
                 class="sm:min-h-[100px] bg-white dark:bg-gray-800 rounded-lg shadow-sm border p-2.5 cursor-pointer transition-all duration-150 relative group"
                 :class="[
@@ -77,10 +77,6 @@ function allBlocksFull(day, blocks) {
                                 class="text-xs text-amber-600 font-medium">
                                 {{ day.extraTasksCount }} extra
                             </span>
-                            <span v-if="day.absences?.some(a => a.type === 'vacation')"
-                                class="text-xs text-purple-600 font-medium">Vac</span>
-                            <span v-if="day.absences?.some(a => a.type === 'time_off')"
-                                class="text-xs text-orange-600 font-medium">Perm</span>
                         </div>
                     </div>
                 </div>
@@ -106,13 +102,6 @@ function allBlocksFull(day, blocks) {
                         <span v-if="day.extraTasksCount > 5"
                             class="text-[10px] text-amber-600 dark:text-amber-400 font-medium ml-0.5">
                             +{{ day.extraTasksCount - 5 }}
-                        </span>
-                    </div>
-                    <div v-if="day.absences?.length" class="flex flex-wrap gap-1 mt-1">
-                        <span v-for="(a, aIdx) in day.absences" :key="aIdx"
-                            class="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full"
-                            :class="a.type === 'vacation' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'">
-                            {{ a.label }}
                         </span>
                     </div>
                 </div>

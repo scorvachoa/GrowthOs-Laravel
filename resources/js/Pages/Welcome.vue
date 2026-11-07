@@ -19,7 +19,7 @@ const features = [
     {
         icon: Calendar,
         title: 'Planificación visual',
-        description: 'Calendario mensual y semanal con bloques de tiempo configurables. Gestiona tareas, sesiones multi-día, ausencias y tareas pendientes. Búsqueda integrada para encontrar tareas al instante.',
+        description: 'Calendario mensual y semanal con bloques de tiempo configurables. Gestiona tareas, sesiones multi-día y tareas pendientes. Búsqueda integrada para encontrar tareas al instante.',
         color: 'indigo',
     },
     {

@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Enums\VideoTaskStatus;
 use App\Models\ExtraTask;
-use App\Models\TimeOff;
 use App\Models\User;
-use App\Models\Vacation;
 use App\Models\VideoTask;
 use App\Models\WorkSession;
 use Carbon\Carbon;
@@ -37,9 +35,6 @@ class DashboardService
                 'recent_activity' => $this->recentActivity($orgId),
                 'status_labels' => $labels,
                 'period_label' => $this->periodLabel($scope),
-                'today_absences' => $this->todayAbsences($orgId, $today),
-                'pending_approvals' => $this->pendingApprovals($orgId),
-                'can_approve_absences' => $authUser->hasRole('Super Admin') || $authUser->can('approve vacations') || $authUser->can('approve time off'),
             ]
         );
     }
@@ -205,27 +200,6 @@ class DashboardService
         };
     }
 
-    private function todayAbsences(?int $orgId, Carbon $today): array
-    {
-        $vacationUsers = User::where('organization_id', $orgId)
-            ->whereHas('vacations', fn ($q) => $q
-                ->where('status', 'aprobado')
-                ->where('start_date', '<=', $today)
-                ->where('end_date', '>=', $today)
-            )->pluck('name');
-
-        $timeOffUsers = User::where('organization_id', $orgId)
-            ->whereHas('timeOffs', fn ($q) => $q
-                ->where('status', 'aprobado')
-                ->where('date', '=', $today)
-            )->pluck('name');
-
-        return [
-            'vacations' => $vacationUsers,
-            'time_offs' => $timeOffUsers,
-        ];
-    }
-
     public function weeklySummaryContext(?User $authUser = null): array
     {
         $authUser ??= Auth::user();
@@ -311,8 +285,6 @@ class DashboardService
             'por_estado' => $stateCounts,
             'cumplimiento_semana_pct' => $weekTotal > 0 ? (int) round(($weekCompleted / $weekTotal) * 100) : 0,
             'publicadas_ayer' => $stats['published_yesterday'],
-            'ausencias_hoy' => $stats['today_absences'],
-            'aprobaciones_pendientes' => $stats['pending_approvals']['total'] ?? 0,
             'tareas_de_la_semana' => $weekTasks->map(function ($t) {
                 $estado = $this->videoStateLabel($t);
                 $estadoTarea = VideoTaskStatus::labelFor($t->status);
@@ -411,44 +383,5 @@ class DashboardService
         }
 
         return VideoTaskStatus::labelFor($state);
-    }
-
-    private function pendingApprovals(?int $orgId): array
-    {
-        $pendingVacations = Vacation::where('status', 'pendiente')
-            ->whereHas('user', fn ($q) => $q->where('organization_id', $orgId))
-            ->with('user')
-            ->get()
-            ->map(fn ($v) => [
-                'id' => $v->id,
-                'type' => 'vacation',
-                'user_name' => $v->user?->name,
-                'start_date' => $v->start_date->format('Y-m-d'),
-                'end_date' => $v->end_date->format('Y-m-d'),
-                'days_used' => $v->days_used,
-                'reason' => $v->reason,
-                'created_at' => $v->created_at->diffForHumans(),
-            ]);
-
-        $pendingTimeOffs = TimeOff::where('status', 'pendiente')
-            ->whereHas('user', fn ($q) => $q->where('organization_id', $orgId))
-            ->with('user')
-            ->get()
-            ->map(fn ($t) => [
-                'id' => $t->id,
-                'type' => 'time_off',
-                'user_name' => $t->user?->name,
-                'date' => $t->date->format('Y-m-d'),
-                'start_time' => $t->start_time,
-                'end_time' => $t->end_time,
-                'reason' => $t->reason,
-                'created_at' => $t->created_at->diffForHumans(),
-            ]);
-
-        return [
-            'vacations' => $pendingVacations,
-            'time_offs' => $pendingTimeOffs,
-            'total' => $pendingVacations->count() + $pendingTimeOffs->count(),
-        ];
     }
 }

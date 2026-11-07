@@ -407,21 +407,6 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                                     </span>
                                 </div>
                             </template>
-                            <div v-else-if="selectedNotif.data.type === 'absence_reviewed'" class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Tipo</p>
-                                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedNotif.data.absence_type === 'vacation' ? 'Vacaciones' : 'Permiso' }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Estado</p>
-                                    <span v-if="selectedNotif.data.status === 'aprobado'" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
-                                        <CheckCircle class="w-3 h-3" /> Aprobado
-                                    </span>
-                                    <span v-else class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                                        <XCircle class="w-3 h-3" /> Rechazado
-                                    </span>
-                                </div>
-                            </div>
                         </div>
                         <div v-if="selectedNotif.share_status === 'pending' && selectedNotif.data.task_share_id"
                             class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-end gap-3">

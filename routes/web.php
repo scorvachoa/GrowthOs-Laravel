@@ -24,10 +24,8 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskReportController;
 use App\Http\Controllers\TaskShareController;
-use App\Http\Controllers\TimeOffController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserSettingsController;
-use App\Http\Controllers\VacationController;
 use App\Http\Controllers\VideoTaskController;
 use App\Http\Controllers\WorkGroupController;
 use App\Http\Controllers\YoutubeController;
@@ -222,22 +220,6 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::get('/ai/history/{id}', [AIController::class, 'show'])->middleware('can:view ai history')->name('ai.show');
     Route::delete('/ai/history/{id}', [AIController::class, 'destroy'])->middleware('can:view ai history')->name('ai.destroy');
     Route::get('/ai/history/{id}/download', [AIController::class, 'downloadTxt'])->middleware('can:download ai')->name('ai.download');
-
-    // Vacations
-    Route::get('/vacations', [VacationController::class, 'index'])->middleware('can:view vacations')->name('vacations.index');
-    Route::post('/vacations', [VacationController::class, 'store'])->middleware('can:create vacations')->name('vacations.store');
-    Route::patch('/vacations/{vacation}/approve', [VacationController::class, 'approve'])->middleware('can:approve vacations')->name('vacations.approve');
-    Route::patch('/vacations/{vacation}/reject', [VacationController::class, 'reject'])->middleware('can:reject vacations')->name('vacations.reject');
-    Route::patch('/vacations/{vacation}', [VacationController::class, 'update'])->middleware('can:edit vacations')->name('vacations.update');
-    Route::delete('/vacations/{vacation}', [VacationController::class, 'destroy'])->middleware('can:delete vacations')->name('vacations.destroy');
-
-    // Time Off
-    Route::get('/time-off', [TimeOffController::class, 'index'])->middleware('can:view time off')->name('time-off.index');
-    Route::post('/time-off', [TimeOffController::class, 'store'])->middleware('can:create time off')->name('time-off.store');
-    Route::patch('/time-off/{time_off}/approve', [TimeOffController::class, 'approve'])->middleware('can:approve time off')->name('time-off.approve');
-    Route::patch('/time-off/{time_off}/reject', [TimeOffController::class, 'reject'])->middleware('can:reject time off')->name('time-off.reject');
-    Route::patch('/time-off/{time_off}', [TimeOffController::class, 'update'])->middleware('can:edit time off')->name('time-off.update');
-    Route::delete('/time-off/{time_off}', [TimeOffController::class, 'destroy'])->middleware('can:delete time off')->name('time-off.destroy');
 
     // Task Sharing
     Route::get('/task-shares/users', [TaskShareController::class, 'orgUsers'])->middleware('can:view planning')->name('task-shares.users');
