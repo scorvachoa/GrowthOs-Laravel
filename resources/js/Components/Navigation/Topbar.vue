@@ -3,6 +3,7 @@ import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search, Gauge, User, Settings, ChevronDown } from 'lucide-vue-next'
 import { useTheme } from '@/Composables/useTheme'
+import { findAvatar } from '@/config/avatars'
 import Modal from '@/Components/Modals/Modal.vue'
 
 const { isDark, toggleDark } = useTheme()
@@ -18,6 +19,8 @@ const page = usePage()
 const user = computed(() =>
     page.props.auth?.user
 )
+
+const avatar = computed(() => findAvatar(user.value?.settings?.avatar))
 
 const isSuperAdmin = computed(() =>
     user.value?.roles?.includes('Super Admin')
@@ -506,8 +509,12 @@ onUnmounted(() => {
                     :aria-expanded="userMenuOpen"
                     aria-label="Menú de usuario"
                 >
-                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm sm:text-base shrink-0 ring-2 ring-white dark:ring-gray-800">
-                        {{ user?.name?.charAt(0) }}
+                    <div
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-bold text-sm sm:text-base shrink-0 ring-2 ring-white dark:ring-gray-800 select-none"
+                        :class="avatar ? avatar.gradient : 'from-indigo-500 to-purple-600'"
+                    >
+                        <span v-if="avatar" class="text-base sm:text-lg leading-none">{{ avatar.emoji }}</span>
+                        <template v-else>{{ user?.name?.charAt(0) }}</template>
                     </div>
 
                     <div class="text-left hidden sm:block max-w-[140px]">
@@ -526,12 +533,24 @@ onUnmounted(() => {
                 <div v-if="userMenuOpen" role="menu"
                     class="absolute top-full right-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 z-50 overflow-hidden animate-rise">
                     <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700/60">
-                        <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ user?.name }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user?.email }}</p>
-                        <span v-if="user?.roles?.length"
-                            class="inline-flex mt-2 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
-                            {{ user.roles[0] }}
-                        </span>
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-10 h-10 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-bold text-sm shrink-0 select-none"
+                                :class="avatar ? avatar.gradient : 'from-indigo-500 to-purple-600'"
+                            >
+                                <span v-if="avatar" class="text-lg leading-none">{{ avatar.emoji }}</span>
+                                <template v-else>{{ user?.name?.charAt(0) }}</template>
+                            </div>
+
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ user?.name }}</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user?.email }}</p>
+                                <span v-if="user?.roles?.length"
+                                    class="inline-flex mt-1 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                    {{ user.roles[0] }}
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="p-1.5">

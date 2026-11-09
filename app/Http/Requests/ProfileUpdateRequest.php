@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Avatars;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,12 @@ class ProfileUpdateRequest extends FormRequest
                 'nullable',
                 'min:8',
                 'confirmed',
+            ],
+
+            'avatar' => [
+                'nullable',
+                'string',
+                Rule::in(Avatars::keys()),
             ],
         ];
     }

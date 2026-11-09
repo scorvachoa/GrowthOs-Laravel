@@ -23,6 +23,7 @@ class ProfileController extends Controller
             [
                 'user' => $user,
                 'roles' => $user->getRoleNames()->values()->all(),
+                'avatar' => $user->settings['avatar'] ?? null,
             ]
         );
     }
@@ -58,6 +59,12 @@ class ProfileController extends Controller
 
         if ($request->filled('password')) {
             $user->password = Hash::make($request->password);
+        }
+
+        if ($request->has('avatar')) {
+            $settings = $user->settings ?? [];
+            $settings['avatar'] = $request->input('avatar') ?: null;
+            $user->settings = $settings;
         }
 
         $user->save();
