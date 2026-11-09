@@ -236,7 +236,7 @@ const statusOptions = [
 <template>
     <AppLayout>
         <div class="ideas-scroll-wrapper flex flex-col min-h-0 overflow-hidden">
-            <PageHeader title="Ideas" class="mb-6 flex-shrink-0">
+            <PageHeader title="Ideas" :icon="Lightbulb" class="mb-6 flex-shrink-0">
                 <template #title>
                     <div class="flex items-center gap-3">
                         <div class="p-3 rounded-xl bg-amber-100 dark:bg-amber-900">
@@ -472,7 +472,7 @@ const statusOptions = [
 
         <Teleport to="body">
         <transition name="fade">
-            <div v-if="showModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="showModal = false">
+            <div v-if="showModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showModal = false">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 mx-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between mb-6">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Crear ideas</h3>
@@ -499,7 +499,7 @@ const statusOptions = [
         </transition>
 
         <transition name="fade">
-            <div v-if="editingIdea" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="editingIdea = null">
+            <div v-if="editingIdea" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="editingIdea = null">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 mx-4">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Editar idea</h3>
@@ -547,7 +547,7 @@ const statusOptions = [
         />
 
         <transition name="fade">
-            <div v-if="showBulkEdit" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="showBulkEdit = false">
+            <div v-if="showBulkEdit" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showBulkEdit = false">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl p-6 mx-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between mb-6">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Editar ideas seleccionadas</h3>

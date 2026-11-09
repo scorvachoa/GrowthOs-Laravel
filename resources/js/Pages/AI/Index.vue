@@ -287,7 +287,7 @@ async function copyText(text, emptyMessage, successMessage) {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <PageHeader title="Generador de guiones" subtitle="Genera guiones, copy y frases para YouTube Shorts con Gemini IA">
+            <PageHeader title="Generador de guiones" subtitle="Genera guiones, copy y frases para YouTube Shorts con Gemini IA" :icon="Sparkles">
                 <template #title>
                     <span class="flex items-center gap-3">
                         <span class="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-xl">

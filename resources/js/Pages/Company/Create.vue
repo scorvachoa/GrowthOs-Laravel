@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import CompanyForm from '@/Pages/Company/Components/CompanyForm.vue'
-import { ArrowLeft } from 'lucide-vue-next'
+import { Building2, ArrowLeft } from 'lucide-vue-next'
 </script>
 
 <template>
@@ -17,7 +17,7 @@ import { ArrowLeft } from 'lucide-vue-next'
             </div>
 
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-8">
-                <PageHeader title="Nueva empresa" subtitle="Crea una nueva empresa en la plataforma" class="mb-8" />
+                <PageHeader title="Nueva empresa" subtitle="Crea una nueva empresa en la plataforma" :icon="Building2" class="mb-8" />
 
                 <CompanyForm />
             </div>

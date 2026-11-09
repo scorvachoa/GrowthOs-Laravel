@@ -27,7 +27,7 @@ const submit = () => form.put(route('roles.update', props.role.id))
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Editar rol" :subtitle="props.role.name">
+            <PageHeader title="Editar rol" :subtitle="props.role.name" :icon="Pencil">
                 <Link href="/roles" class="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700">
                     <ArrowLeft class="w-4 h-4" /> Volver
                 </Link>

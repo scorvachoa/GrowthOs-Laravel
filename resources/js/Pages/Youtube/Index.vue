@@ -154,7 +154,7 @@ const formatNumber = (n) => {
 <template>
     <AppLayout>
         <div class="space-y-8">
-            <PageHeader title="YouTube" subtitle="Canales y rendimiento de contenido">
+            <PageHeader title="YouTube" subtitle="Canales y rendimiento de contenido" :icon="Youtube">
                 <Link href="/youtube/comments"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-medium shadow-sm transition">
                     <MessageSquare class="w-4 h-4" />

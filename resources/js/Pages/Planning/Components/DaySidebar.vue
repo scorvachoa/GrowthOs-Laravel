@@ -455,7 +455,7 @@ onUnmounted(() => {
     <Teleport to="body">
         <transition name="fade">
             <div v-if="showEditSessionModal"
-                class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50"
+                class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm"
                 @click.self="showEditSessionModal = false">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm p-6 mx-4">
                     <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Editar sesión</h3>

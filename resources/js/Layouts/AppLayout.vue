@@ -44,7 +44,12 @@ provide('closeMobileSidebar', closeMobileSidebar)
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100 dark:bg-gray-900 overflow-x-hidden">
+    <div class="min-h-screen bg-gray-50 dark:bg-gray-950 overflow-x-hidden">
+        <a href="#main-content"
+            class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-indigo-600 focus:text-white focus:text-sm focus:font-medium focus:shadow-lg">
+            Saltar al contenido
+        </a>
+
         <Sidebar />
 
         <div class="flex flex-col min-h-screen transition-all duration-300"
@@ -52,16 +57,19 @@ provide('closeMobileSidebar', closeMobileSidebar)
             <Topbar @toggle-mobile-sidebar="toggleMobileSidebar"
                 :sidebar-collapsed="sidebarCollapsed" />
 
-            <main class="p-4 sm:p-6 flex-1 flex flex-col min-h-0 pt-[88px] sm:pt-[112px]">
-                <FlashMessage />
-                <slot />
+            <main id="main-content" tabindex="-1"
+                class="p-4 sm:p-6 flex-1 flex flex-col min-h-0 pt-[88px] sm:pt-[112px] outline-none">
+                <div class="mx-auto w-full max-w-[1600px] flex-1 flex flex-col min-h-0">
+                    <FlashMessage />
+                    <slot />
+                </div>
             </main>
         </div>
 
         <Teleport to="body">
             <Transition name="fade">
                 <div v-if="mobileSidebarOpen"
-                    class="fixed inset-0 z-40 bg-black/50 lg:hidden"
+                    class="fixed inset-0 z-40 bg-gray-950/60 backdrop-blur-sm lg:hidden"
                     @click="closeMobileSidebar"></div>
             </Transition>
         </Teleport>

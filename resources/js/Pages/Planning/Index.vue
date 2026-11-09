@@ -104,16 +104,19 @@ onUnmounted(() => {
                         <div class="flex rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700">
                             <button @click="setView('month')"
                                 class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition"
+                                :aria-pressed="viewMode === 'month'"
                                 :class="viewMode === 'month' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
                                 Mes
                             </button>
                             <button @click="setView('week')"
                                 class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition"
+                                :aria-pressed="viewMode === 'week'"
                                 :class="viewMode === 'week' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
                                 Semana
                             </button>
                             <button @click="setView('pending')"
                                 class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition flex items-center gap-1.5"
+                                :aria-pressed="viewMode === 'pending'"
                                 :class="viewMode === 'pending' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
                                 <Clock class="w-4 h-4" />
                                 Pendientes
@@ -127,14 +130,16 @@ onUnmounted(() => {
 
                     <div class="flex items-center justify-center gap-2 sm:gap-4 order-first sm:order-none">
                         <button @click="viewMode === 'month' ? prevMonth() : prevWeek()"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0">
+                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0"
+                            aria-label="Periodo anterior">
                             <ChevronLeft class="w-5 h-5 text-gray-600 dark:text-gray-400" />
                         </button>
                         <h2 class="text-sm sm:text-lg font-bold text-gray-900 dark:text-white capitalize text-center truncate max-w-[160px] sm:max-w-none">
                             {{ viewMode === 'month' ? monthName : weekName }}
                         </h2>
                         <button @click="viewMode === 'month' ? nextMonth() : nextWeek()"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0">
+                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0"
+                            aria-label="Periodo siguiente">
                             <ChevronRight class="w-5 h-5 text-gray-600 dark:text-gray-400" />
                         </button>
                     </div>
@@ -148,7 +153,8 @@ onUnmounted(() => {
                                 @keydown.escape="clearSearch"
                                 class="w-full sm:w-64 pl-9 pr-8 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition" />
                             <button v-if="searchQuery" @click="clearSearch"
-                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                                aria-label="Limpiar búsqueda">
                                 <SearchX class="w-4 h-4" />
                             </button>
                         </div>
@@ -398,7 +404,7 @@ onUnmounted(() => {
         />
 
         <Teleport to="body">
-            <div v-if="showQuickSessionModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50" @click.self="closeQuickSession">
+            <div v-if="showQuickSessionModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="closeQuickSession">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Nueva sesión de trabajo</h3>
                     <p v-if="quickSessionTask" class="text-xs text-gray-500 dark:text-gray-400 mb-4 truncate">

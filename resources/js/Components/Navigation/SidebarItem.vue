@@ -34,23 +34,24 @@ const onRootClick = (event) => {
         <template v-if="hasChildren">
             <div
                 data-parent-row
-                class="flex items-center rounded-xl transition"
+                class="flex items-center rounded-xl transition-colors duration-150"
                 :class="[
                     collapsed
                         ? 'justify-center p-3'
-                        : 'gap-1 px-4 py-3',
+                        : 'gap-1 pl-4 pr-2 py-2.5',
                     active
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
                         : hasActiveChild
-                            ? 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-800'
-                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800',
+                            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70',
                 ]"
                 @click="emit('toggle')"
             >
                 <Link
                     :href="item.route"
-                    class="flex items-center gap-3 min-w-0 flex-1"
+                    class="flex items-center gap-3 min-w-0 flex-1 rounded-lg"
                     :title="collapsed ? item.title : undefined"
+                    :aria-label="collapsed ? item.title : undefined"
                     :aria-current="active ? 'page' : undefined"
                 >
                     <component
@@ -83,16 +84,17 @@ const onRootClick = (event) => {
         <Link
             v-else
             :href="item.route"
-            class="flex items-center rounded-xl transition"
+            class="flex items-center rounded-xl transition-colors duration-150"
             :class="[
                 collapsed
                     ? 'justify-center p-3'
-                    : 'gap-3 px-4 py-3',
+                    : 'gap-3 px-4 py-2.5',
                 active
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800',
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70',
             ]"
             :title="collapsed ? item.title : undefined"
+            :aria-label="collapsed ? item.title : undefined"
             :aria-current="active ? 'page' : undefined"
         >
             <component
@@ -113,19 +115,27 @@ const onRootClick = (event) => {
         </Link>
 
         <!-- Submenú desplegable -->
-        <template v-if="hasChildren && expanded && !collapsed">
+        <div
+            v-if="hasChildren && expanded && !collapsed"
+            class="relative mt-1 space-y-1 pl-11 before:absolute before:left-[26px] before:top-0 before:bottom-0 before:w-px before:bg-gray-200 dark:before:bg-gray-700 before:content-['']"
+        >
             <Link
                 v-for="child in item.children"
                 :key="child.route"
                 :href="child.route"
-                class="flex items-center rounded-xl transition text-sm mt-1 pl-11 pr-4 py-2.5"
+                class="relative flex items-center rounded-lg transition-colors duration-150 text-sm pr-3 py-2"
                 :class="child.route === activeRoute
-                    ? 'bg-indigo-600 text-white font-medium'
-                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'"
+                    ? 'bg-indigo-50 text-indigo-700 font-medium dark:bg-indigo-500/10 dark:text-indigo-300'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'"
                 :aria-current="child.route === activeRoute ? 'page' : undefined"
             >
+                <span
+                    v-if="child.route === activeRoute"
+                    class="absolute -left-[22px] h-2 w-2 rounded-full bg-indigo-500 ring-4 ring-white dark:ring-gray-900"
+                    aria-hidden="true"
+                ></span>
                 <span class="truncate">{{ child.title }}</span>
             </Link>
-        </template>
+        </div>
     </div>
 </template>

@@ -184,7 +184,7 @@ function confirmDelete() {
     <AppLayout>
         <div class="space-y-8">
             <!-- Header -->
-            <PageHeader title="Facebook" subtitle="Página conectada y publicaciones recientes">
+            <PageHeader title="Facebook" subtitle="Página conectada y publicaciones recientes" :icon="Facebook">
                 <button v-if="connection && can('edit empresa')" @click="openPublish"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm transition">
                     <Megaphone class="w-4 h-4" /> Publicar

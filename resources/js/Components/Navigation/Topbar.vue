@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search, Gauge } from 'lucide-vue-next'
+import { Menu, LogOut, Sun, Moon, Bell, Check, X, CalendarDays, AlertTriangle, ArrowRight, Search, Gauge, User, Settings, ChevronDown } from 'lucide-vue-next'
 import { useTheme } from '@/Composables/useTheme'
 import Modal from '@/Components/Modals/Modal.vue'
 
@@ -33,9 +33,16 @@ const activeCompany = computed(() =>
 
 const platformMode = computed(() => !!page.props.platform_mode)
 
+const canViewSettings = computed(() =>
+    user.value?.permissions?.includes('view configuracion')
+)
+
 const appName = import.meta.env.VITE_APP_NAME || 'GrowthOS'
 const switcherOpen = ref(false)
 const switcherRef = ref(null)
+
+const userMenuOpen = ref(false)
+const userMenuRef = ref(null)
 
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -84,6 +91,7 @@ async function fetchSummaryLists() {
 
 function openSummary() {
     notifOpen.value = false
+    userMenuOpen.value = false
     summaryOpen.value = true
     fetchSummaryLists()
 }
@@ -203,7 +211,19 @@ async function rejectShare(notif) {
 
 function toggleNotif() {
     notifOpen.value = !notifOpen.value
-    if (notifOpen.value) fetchNotifications()
+    if (notifOpen.value) {
+        switcherOpen.value = false
+        userMenuOpen.value = false
+        fetchNotifications()
+    }
+}
+
+function toggleUserMenu() {
+    userMenuOpen.value = !userMenuOpen.value
+    if (userMenuOpen.value) {
+        switcherOpen.value = false
+        notifOpen.value = false
+    }
 }
 
 function onDocClick(e) {
@@ -213,6 +233,17 @@ function onDocClick(e) {
     if (notifOpen.value && notifRef.value && !notifRef.value.contains(e.target)) {
         notifOpen.value = false
     }
+    if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(e.target)) {
+        userMenuOpen.value = false
+    }
+}
+
+function onKeydown(e) {
+    if (e.key !== 'Escape') return
+    switcherOpen.value = false
+    notifOpen.value = false
+    userMenuOpen.value = false
+    summaryOpen.value = false
 }
 
 function switchCompany(companyId) {
@@ -232,11 +263,16 @@ function backToPlatform() {
 }
 
 const logout = () => {
+    userMenuOpen.value = false
     router.post('/logout')
 }
 
 function toggleSwitcher() {
     switcherOpen.value = !switcherOpen.value
+    if (switcherOpen.value) {
+        notifOpen.value = false
+        userMenuOpen.value = false
+    }
 }
 
 function onShareUpdated() {
@@ -249,6 +285,7 @@ function openSearch() {
 
 onMounted(() => {
     document.addEventListener('click', onDocClick)
+    document.addEventListener('keydown', onKeydown)
     window.addEventListener('share-accepted', onShareUpdated)
     window.addEventListener('share-rejected', onShareUpdated)
     refreshTopbar()
@@ -261,6 +298,7 @@ watch(activeCompany, () => {
 
 onUnmounted(() => {
     document.removeEventListener('click', onDocClick)
+    document.removeEventListener('keydown', onKeydown)
     window.removeEventListener('share-accepted', onShareUpdated)
     window.removeEventListener('share-rejected', onShareUpdated)
     if (notifInterval) clearInterval(notifInterval)
@@ -268,18 +306,22 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <header class="fixed top-0 right-0 left-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 transition-all duration-300"
+    <header class="fixed top-0 right-0 left-0 z-20 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-4 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 transition-all duration-300"
         :class="sidebarCollapsed ? 'lg:left-16' : 'lg:left-64'">
 
         <div class="flex items-center gap-2 sm:gap-4 min-w-0">
             <button @click="$emit('toggleMobileSidebar')"
-                class="lg:hidden p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0">
+                class="lg:hidden p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0"
+                aria-label="Abrir menú">
                 <Menu class="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
 
             <div class="relative" v-if="isSuperAdmin && companies.length > 0" ref="switcherRef">
                 <button @click="toggleSwitcher"
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition text-left">
+                    class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition text-left"
+                    aria-haspopup="menu"
+                    :aria-expanded="switcherOpen"
+                    aria-label="Cambiar de empresa">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
                         :style="{ backgroundColor: activeCompany?.primary_color || '#4f46e5' }">
                         {{ activeCompany?.name?.charAt(0) || 'P' }}
@@ -293,13 +335,12 @@ onUnmounted(() => {
                             {{ platformMode ? 'Modo plataforma' : 'Super Admin' }}
                         </p>
                     </div>
-                    <svg class="w-4 h-4 text-gray-400 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
+                    <ChevronDown class="w-4 h-4 text-gray-400 hidden sm:block transition-transform"
+                        :class="switcherOpen ? 'rotate-180' : ''" />
                 </button>
 
                 <div v-if="switcherOpen"
-                    class="absolute top-full left-0 mt-1 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50 max-h-60 overflow-y-auto">
+                    class="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 py-1 z-50 max-h-60 overflow-y-auto animate-rise">
                     <button v-if="!platformMode" @click="backToPlatform"
                         class="w-full flex items-center gap-3 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition text-left border-b border-gray-100 dark:border-gray-700">
                         <div class="w-6 h-6 rounded-md bg-indigo-600 flex items-center justify-center text-white shrink-0">
@@ -337,7 +378,7 @@ onUnmounted(() => {
 
             <button @click="openSearch"
                 class="hidden sm:flex items-center gap-2 pl-3 pr-2 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
-                title="Buscar (Ctrl+K)">
+                title="Buscar (Ctrl+K)" aria-label="Buscar">
                 <Search class="w-4 h-4" />
                 <span class="text-sm">Buscar…</span>
                 <kbd class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
@@ -346,13 +387,14 @@ onUnmounted(() => {
             </button>
             <button @click="openSearch"
                 class="sm:hidden p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                title="Buscar">
+                title="Buscar" aria-label="Buscar">
                 <Search class="w-5 h-5 text-gray-500 dark:text-gray-400" />
             </button>
 
             <button @click="toggleDark"
                 class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                :title="isDark ? 'Modo claro' : 'Modo oscuro'">
+                :title="isDark ? 'Modo claro' : 'Modo oscuro'"
+                :aria-label="isDark ? 'Activar modo claro' : 'Activar modo oscuro'">
                 <Sun v-if="isDark" class="w-5 h-5 text-gray-400" />
                 <Moon v-else class="w-5 h-5 text-gray-500" />
             </button>
@@ -360,16 +402,19 @@ onUnmounted(() => {
             <div class="relative" ref="notifRef">
                 <button @click="toggleNotif"
                     class="relative p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                    title="Notificaciones">
+                    title="Notificaciones"
+                    :aria-label="unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : 'Notificaciones'"
+                    aria-haspopup="menu"
+                    :aria-expanded="notifOpen">
                     <Bell class="w-5 h-5 text-gray-500 dark:text-gray-400" />
                     <span v-if="unreadCount > 0"
-                        class="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                        class="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-900">
                         {{ unreadCount > 9 ? '9+' : unreadCount }}
                     </span>
                 </button>
 
                 <div v-if="notifOpen"
-                    class="absolute top-full right-0 mt-1 w-80 sm:w-96 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 z-50 max-h-[70vh] flex flex-col">
+                    class="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-gray-800 rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[70vh] flex flex-col animate-rise">
 
                     <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                         <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Notificaciones</h3>
@@ -453,34 +498,64 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <Link
-                href="/profile"
-                class="flex items-center gap-2 sm:gap-3 hover:bg-gray-100 dark:hover:bg-gray-800 px-2 sm:px-3 py-2 rounded-xl transition"
-            >
+            <div class="relative" ref="userMenuRef">
+                <button
+                    @click="toggleUserMenu"
+                    class="flex items-center gap-2 sm:gap-3 hover:bg-gray-100 dark:hover:bg-gray-800 pl-1 pr-1.5 sm:pr-2 py-1 rounded-xl transition"
+                    aria-haspopup="menu"
+                    :aria-expanded="userMenuOpen"
+                    aria-label="Menú de usuario"
+                >
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm sm:text-base shrink-0 ring-2 ring-white dark:ring-gray-800">
+                        {{ user?.name?.charAt(0) }}
+                    </div>
 
-                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-sm sm:text-base">
-                    {{ user?.name?.charAt(0) }}
+                    <div class="text-left hidden sm:block max-w-[140px]">
+                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                            {{ user?.name }}
+                        </p>
+                        <p class="text-xs text-gray-500 truncate">
+                            {{ user?.email }}
+                        </p>
+                    </div>
+
+                    <ChevronDown class="hidden sm:block w-4 h-4 text-gray-400 transition-transform"
+                        :class="userMenuOpen ? 'rotate-180' : ''" />
+                </button>
+
+                <div v-if="userMenuOpen" role="menu"
+                    class="absolute top-full right-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 z-50 overflow-hidden animate-rise">
+                    <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700/60">
+                        <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ user?.name }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user?.email }}</p>
+                        <span v-if="user?.roles?.length"
+                            class="inline-flex mt-2 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                            {{ user.roles[0] }}
+                        </span>
+                    </div>
+
+                    <div class="p-1.5">
+                        <Link href="/profile" role="menuitem" @click="userMenuOpen = false"
+                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition">
+                            <User class="w-4 h-4 text-gray-400" />
+                            Mi perfil
+                        </Link>
+                        <Link v-if="canViewSettings" href="/settings" role="menuitem" @click="userMenuOpen = false"
+                            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition">
+                            <Settings class="w-4 h-4 text-gray-400" />
+                            Configuración
+                        </Link>
+                    </div>
+
+                    <div class="border-t border-gray-100 dark:border-gray-700/60 p-1.5">
+                        <button @click="logout" role="menuitem"
+                            class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                            <LogOut class="w-4 h-4" />
+                            Cerrar sesión
+                        </button>
+                    </div>
                 </div>
-
-                <div class="text-left hidden sm:block">
-                    <p class="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[120px]">
-                        {{ user?.name }}
-                    </p>
-                    <p class="text-xs text-gray-500 truncate max-w-[120px]">
-                        {{ user?.email }}
-                    </p>
-                </div>
-
-            </Link>
-
-            <button
-                @click="logout"
-                class="px-3 sm:px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white transition text-sm"
-                :title="'Cerrar sesión'"
-            >
-                <span class="hidden sm:inline">Cerrar sesión</span>
-                <LogOut class="w-4 h-4 sm:hidden" />
-            </button>
+            </div>
 
         </div>
 
@@ -489,7 +564,8 @@ onUnmounted(() => {
                 <div class="flex items-center justify-between">
                     <h3 class="text-base font-semibold text-gray-900 dark:text-white">Resumen de tareas</h3>
                     <button @click="summaryOpen = false"
-                        class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition">
+                        class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition"
+                        aria-label="Cerrar resumen">
                         <X class="w-4 h-4" />
                     </button>
                 </div>

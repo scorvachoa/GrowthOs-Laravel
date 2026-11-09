@@ -138,11 +138,13 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Notificaciones" />
+            <PageHeader title="Notificaciones" subtitle="Actividad y tareas compartidas contigo" :icon="Bell" />
 
             <!-- Tabs -->
-            <div class="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
+            <div class="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit" role="tablist" aria-label="Secciones de notificaciones">
                 <button @click="switchTab('notifications')"
+                    role="tab"
+                    :aria-selected="activeTab === 'notifications'"
                     class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
                     :class="activeTab === 'notifications'
                         ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
@@ -150,6 +152,8 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
                     <Bell class="w-4 h-4" /> Notificaciones
                 </button>
                 <button @click="switchTab('shares')"
+                    role="tab"
+                    :aria-selected="activeTab === 'shares'"
                     class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
                     :class="activeTab === 'shares'
                         ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
@@ -362,7 +366,7 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
         <!-- Detail Modal (notifications only) -->
         <Teleport to="body">
             <transition name="fade">
-                <div v-if="showDetail && selectedNotif" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="showDetail = false">
+                <div v-if="showDetail && selectedNotif" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showDetail = false">
                     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
                             <h3 class="text-lg font-bold text-gray-900 dark:text-white">Detalle</h3>

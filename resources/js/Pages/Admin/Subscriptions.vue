@@ -101,16 +101,16 @@ const eventDetails = event => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Suscripciones"
+            <PageHeader title="Suscripciones" :icon="CreditCard"
                 subtitle="Estado comercial de las empresas, trials y historial de cambios" />
 
             <!-- Resumen -->
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <StatCard title="Empresas" :value="formatNumber(summary.total)" color="#6366f1" />
-                <StatCard title="Activas" :value="formatNumber(summary.active)" color="#22c55e" />
-                <StatCard title="En trial" :value="formatNumber(summary.trial)" color="#0ea5e9" />
-                <StatCard title="Sin acceso" :value="formatNumber((summary.suspended || 0) + (summary.expired || 0))" color="#ef4444" />
-                <StatCard title="Trials por vencer (7 d)" :value="formatNumber(summary.trial_ending_soon)" color="#f59e0b" />
+                <StatCard title="Empresas" :value="formatNumber(summary.total)" color="#6366f1" :icon="Building2" />
+                <StatCard title="Activas" :value="formatNumber(summary.active)" color="#22c55e" :icon="CreditCard" />
+                <StatCard title="En trial" :value="formatNumber(summary.trial)" color="#0ea5e9" :icon="Clock" />
+                <StatCard title="Sin acceso" :value="formatNumber((summary.suspended || 0) + (summary.expired || 0))" color="#ef4444" :icon="ShieldAlert" />
+                <StatCard title="Trials por vencer (7 d)" :value="formatNumber(summary.trial_ending_soon)" color="#f59e0b" :icon="History" />
             </div>
 
             <!-- Filtros -->

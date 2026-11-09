@@ -43,7 +43,7 @@ const executeDelete = () => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Roles">
+            <PageHeader title="Roles" :icon="Shield">
                 <SearchInput v-model="search" />
                 <Link v-if="can('create roles')" href="/roles/create">
                     <PrimaryButton class="inline-flex items-center gap-2">

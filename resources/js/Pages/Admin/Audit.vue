@@ -70,7 +70,7 @@ const toggle = id => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Auditoría" subtitle="Registro de acciones realizadas en la plataforma y sus empresas" />
+            <PageHeader title="Auditoría" subtitle="Registro de acciones realizadas en la plataforma y sus empresas" :icon="ScrollText" />
 
             <!-- Resumen -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -26,7 +26,7 @@ const submit = () => form.put(route('users.update', props.user.id))
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Editar usuario" :subtitle="props.user.email">
+            <PageHeader title="Editar usuario" :subtitle="props.user.email" :icon="Pencil">
                 <Link href="/users" class="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700">
                     <ArrowLeft class="w-4 h-4" /> Volver
                 </Link>

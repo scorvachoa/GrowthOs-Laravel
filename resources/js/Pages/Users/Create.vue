@@ -25,7 +25,7 @@ const submit = () => form.post('/users')
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Nuevo usuario" subtitle="Crear un nuevo usuario en el sistema">
+            <PageHeader title="Nuevo usuario" subtitle="Crear un nuevo usuario en el sistema" :icon="UserPlus">
                 <Link href="/users" class="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700">
                     <ArrowLeft class="w-4 h-4" /> Volver
                 </Link>

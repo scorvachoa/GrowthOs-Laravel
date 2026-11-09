@@ -794,7 +794,7 @@ function exportTxt() {
             />
 
             <Teleport to="body">
-                <div v-if="showEditSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="showEditSessionModal = false">
+                <div v-if="showEditSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showEditSessionModal = false">
                     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
                         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
                         <div class="space-y-4">
@@ -875,7 +875,7 @@ function exportTxt() {
                 </div>
             </Teleport>
             <Teleport to="body">
-                <div v-if="showTranslateModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="showTranslateModal = false">
+                <div v-if="showTranslateModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showTranslateModal = false">
                     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
                         <div class="flex items-center gap-2 mb-4">
                             <Languages class="w-5 h-5 text-teal-600 dark:text-teal-400" />

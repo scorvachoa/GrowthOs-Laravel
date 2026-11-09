@@ -913,7 +913,7 @@ function onSubmit() {
             </div>
         </div>
 
-        <div v-if="editingSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="editingSession = null">
+        <div v-if="editingSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="editingSession = null">
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
                 <div class="space-y-4">
@@ -952,7 +952,7 @@ function onSubmit() {
             </div>
         </div>
 
-        <div v-if="confirmDeleteSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" @click.self="confirmDeleteSession = null">
+        <div v-if="confirmDeleteSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="confirmDeleteSession = null">
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="p-3 rounded-xl bg-red-100 dark:bg-red-900">

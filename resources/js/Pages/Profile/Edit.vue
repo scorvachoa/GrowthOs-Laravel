@@ -5,6 +5,7 @@ import TextInput from '@/Components/Forms/TextInput.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 
 import { useForm } from '@inertiajs/vue3'
+import { User } from 'lucide-vue-next'
 
 const props = defineProps({
     user: Object,
@@ -27,7 +28,7 @@ const submit = () => {
 
         <div class="">
 
-            <PageHeader title="Mi Perfil" subtitle="Gestiona la configuración de tu cuenta" class="mb-8" />
+            <PageHeader title="Mi Perfil" subtitle="Gestiona la configuración de tu cuenta" :icon="User" class="mb-8" />
 
             <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6">
 

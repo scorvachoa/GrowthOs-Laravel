@@ -3,7 +3,7 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import { useForm, Link } from '@inertiajs/vue3'
 import RoleForm from './Components/RoleForm.vue'
-import { ArrowLeft } from 'lucide-vue-next'
+import { Shield, ArrowLeft } from 'lucide-vue-next'
 
 const props = defineProps({ permissions: Array })
 
@@ -14,7 +14,7 @@ const submit = () => form.post('/roles')
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Nuevo rol" subtitle="Crear un nuevo rol con permisos">
+            <PageHeader title="Nuevo rol" subtitle="Crear un nuevo rol con permisos" :icon="Shield">
                 <Link href="/roles" class="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700">
                     <ArrowLeft class="w-4 h-4" /> Volver
                 </Link>

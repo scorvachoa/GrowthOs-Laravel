@@ -12,7 +12,7 @@ defineProps({
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader :title="section.title" :subtitle="section.description" />
+            <PageHeader :title="section.title" :subtitle="section.description" :icon="Construction" />
 
             <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-10 text-center">
                 <div class="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center mx-auto mb-4">

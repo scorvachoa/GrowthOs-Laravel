@@ -223,7 +223,7 @@ onUnmounted(() => {
         <Transition name="palette">
             <div
                 v-if="open"
-                class="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 backdrop-blur-sm p-4 sm:p-6"
+                class="fixed inset-0 z-[70] flex items-start justify-center bg-gray-950/60 backdrop-blur-sm p-4 sm:p-6"
                 @click.self="close"
             >
                 <div
@@ -232,7 +232,7 @@ onUnmounted(() => {
                     aria-modal="true"
                     aria-label="Búsqueda global"
                     tabindex="-1"
-                    class="w-full max-w-2xl mt-[6vh] sm:mt-[8vh] bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden outline-none"
+                    class="w-full max-w-2xl mt-[6vh] sm:mt-[8vh] bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden outline-none"
                 >
                     <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                         <Search class="w-5 h-5 text-gray-400 shrink-0" />

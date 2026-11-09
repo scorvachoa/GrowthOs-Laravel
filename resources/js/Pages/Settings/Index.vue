@@ -108,7 +108,7 @@ function submit() {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Configuración" subtitle="Preferencias personales" />
+            <PageHeader title="Configuración" subtitle="Preferencias personales" :icon="Monitor" />
 
             <form @submit.prevent="submit" class="space-y-6">
 

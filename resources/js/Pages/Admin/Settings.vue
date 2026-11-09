@@ -62,7 +62,7 @@ const modeLabel = value => props.quotaModes.find(mode => mode.value === value)?.
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Configuración"
+            <PageHeader title="Configuración" :icon="Gauge"
                 subtitle="Ajustes globales del SaaS: identidad, altas de empresas y cuotas de IA" />
 
             <form @submit.prevent="submit" class="space-y-6">

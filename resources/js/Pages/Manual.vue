@@ -190,7 +190,7 @@ onUnmounted(() => {
 <template>
     <AppLayout>
         <div class="flex flex-col h-[calc(100vh-8rem)] sm:h-[calc(100vh-9.5rem)] w-full">
-            <PageHeader title="Manual de Usuario" subtitle="Guía completa de uso del sistema GrowthOS" class="mb-6 shrink-0">
+            <PageHeader title="Manual de Usuario" subtitle="Guía completa de uso del sistema GrowthOS" :icon="BookOpen" class="mb-6 shrink-0">
                 <template #title>
                     <span class="flex items-center gap-3">
                         <span class="p-3 rounded-xl bg-indigo-100 dark:bg-indigo-900">

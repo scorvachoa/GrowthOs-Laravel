@@ -163,7 +163,7 @@ const thumbnailOf = (m) => m.thumbnail_url || m.media_url
     <AppLayout>
         <div class="space-y-8">
             <!-- Header -->
-            <PageHeader title="Instagram" subtitle="Cuenta profesional y publicaciones recientes">
+            <PageHeader title="Instagram" subtitle="Cuenta profesional y publicaciones recientes" :icon="Instagram">
                 <button v-if="linked && can('edit empresa')" @click="openPublish"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#833ab4] via-[#e1306c] to-[#f77737] hover:opacity-95 text-white text-sm font-medium shadow-sm transition">
                     <Megaphone class="w-4 h-4" /> Publicar

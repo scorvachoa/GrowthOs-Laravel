@@ -282,7 +282,7 @@ function disconnectFacebook() {
 <template>
     <AppLayout>
         <div class="space-y-8">
-            <PageHeader title="Empresas" subtitle="Administra empresas y canales">
+            <PageHeader title="Empresas" subtitle="Administra empresas y canales" :icon="Building2">
                 <PrimaryButton v-if="isSuperAdmin && companies && can('create empresa')" @click="createCompany">
                     <Plus class="w-4 h-4" /> Nueva empresa
                 </PrimaryButton>

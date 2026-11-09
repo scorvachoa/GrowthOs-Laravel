@@ -67,7 +67,7 @@ const roleColor = (role) => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Usuarios">
+            <PageHeader title="Usuarios" subtitle="Gestiona los miembros de la empresa y sus roles" :icon="Users">
                 <SearchInput v-model="search" />
                 <Link v-if="can('create users')" href="/users/create">
                     <PrimaryButton class="inline-flex items-center gap-2">
@@ -83,20 +83,20 @@ const roleColor = (role) => {
                 </div>
                 <table v-else class="w-full text-sm table-fixed">
                     <thead>
-                        <tr class="border-b border-gray-200 dark:border-gray-700">
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400">Usuario</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden md:table-cell">Email</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden lg:table-cell w-[140px]">Rol</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden lg:table-cell w-[140px]">Creado</th>
-                            <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[100px]">Acciones</th>
+                        <tr class="bg-gray-50/80 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700">
+                            <th scope="col" class="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Usuario</th>
+                            <th scope="col" class="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 hidden md:table-cell">Email</th>
+                            <th scope="col" class="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 hidden lg:table-cell w-[140px]">Rol</th>
+                            <th scope="col" class="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 hidden lg:table-cell w-[140px]">Creado</th>
+                            <th scope="col" class="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 w-[100px]">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="user in users?.data || []" :key="user.id"
-                            class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                            class="border-b border-gray-100 dark:border-gray-700/70 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition">
                             <td class="px-4 py-4">
                                 <div class="flex items-center gap-3">
-                                    <span class="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-xs font-bold text-indigo-600 dark:text-indigo-400 flex-shrink-0">
+                                    <span class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
                                         {{ initials(user.name) }}
                                     </span>
                                     <span class="font-medium text-gray-900 dark:text-white text-sm truncate">{{ user.name }}</span>
@@ -126,11 +126,13 @@ const roleColor = (role) => {
                                 <div class="flex items-center justify-end gap-1">
                                     <Link v-if="can('edit users') && (user.role !== 'Super Admin' || isSuperAdmin)"
                                         :href="`/users/${user.id}/edit`"
+                                        :aria-label="`Editar ${user.name}`"
                                         class="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 transition">
                                         <Pencil class="w-4 h-4" />
                                     </Link>
                                     <button v-if="can('delete users') && (user.role !== 'Super Admin' || isSuperAdmin)"
                                         @click="openDeleteModal(user)"
+                                        :aria-label="`Eliminar ${user.name}`"
                                         class="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition">
                                         <Trash2 class="w-4 h-4" />
                                     </button>

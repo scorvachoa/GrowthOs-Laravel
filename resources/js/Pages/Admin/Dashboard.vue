@@ -32,7 +32,7 @@ const statusStyles = {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Plataforma" subtitle="Resumen general de GrowthOS">
+            <PageHeader title="Plataforma" subtitle="Resumen general de GrowthOS" :icon="Gauge">
                 <Link href="/company/create"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
                     <Plus class="w-4 h-4" /> Nueva empresa
@@ -45,10 +45,10 @@ const statusStyles = {
 
             <!-- KPIs -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Empresas" :value="formatNumber(props.stats.organizations_total)" color="#6366f1" />
-                <StatCard title="Usuarios" :value="formatNumber(props.stats.users_total)" color="#0ea5e9" />
-                <StatCard title="Publicadas este mes" :value="formatNumber(props.stats.tasks_published_this_month)" color="#22c55e" />
-                <StatCard title="Uso IA este mes" :value="formatNumber(props.stats.ai_usage_this_month)" color="#a855f7" />
+                <StatCard title="Empresas" :value="formatNumber(props.stats.organizations_total)" color="#6366f1" :icon="Building2" />
+                <StatCard title="Usuarios" :value="formatNumber(props.stats.users_total)" color="#0ea5e9" :icon="Users" />
+                <StatCard title="Publicadas este mes" :value="formatNumber(props.stats.tasks_published_this_month)" color="#22c55e" :icon="CheckCircle2" />
+                <StatCard title="Uso IA este mes" :value="formatNumber(props.stats.ai_usage_this_month)" color="#a855f7" :icon="Sparkles" />
             </div>
 
             <!-- Estado de las empresas -->

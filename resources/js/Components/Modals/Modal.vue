@@ -16,10 +16,10 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
 
 <template>
     <Teleport to="body">
-        <transition name="fade">
+        <transition name="modal">
             <div
                 v-if="show"
-                class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50"
+                class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4"
                 @click.self="emit('close')"
             >
                 <div
@@ -28,7 +28,7 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
                     aria-modal="true"
                     :aria-label="title"
                     tabindex="-1"
-                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4 max-h-[90vh] overflow-y-auto outline-none"
+                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md max-h-[90vh] overflow-y-auto p-6 outline-none"
                 >
                     <slot />
                 </div>
@@ -38,13 +38,24 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-    transition: opacity .2s;
+.modal-enter-active,
+.modal-leave-active {
+    transition: opacity 0.2s ease;
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.modal-enter-active > div,
+.modal-leave-active > div {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.modal-enter-from,
+.modal-leave-to {
     opacity: 0;
+}
+
+.modal-enter-from > div,
+.modal-leave-to > div {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
 }
 </style>

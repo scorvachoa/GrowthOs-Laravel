@@ -9,7 +9,7 @@ import Modal from '@/Components/Modals/Modal.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import { useDebounce } from '@/Composables/useDebounce'
 import { useFormat } from '@/Composables/useFormat'
-import { Ban, Check, CreditCard, Gauge, Pencil, Play, Eye, LogIn, Plus } from 'lucide-vue-next'
+import { Ban, Check, CreditCard, Gauge, Pencil, Play, Eye, LogIn, Plus, Building2 } from 'lucide-vue-next'
 
 const props = defineProps({
     organizations: { type: Array, default: () => [] },
@@ -104,7 +104,7 @@ const totalUsage = (org) => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Empresas" subtitle="Administra las empresas registradas en la plataforma">
+            <PageHeader title="Empresas" subtitle="Administra las empresas registradas en la plataforma" :icon="Building2">
                 <SearchInput v-model="search" placeholder="Buscar empresa..." />
                 <select
                     v-model="status"

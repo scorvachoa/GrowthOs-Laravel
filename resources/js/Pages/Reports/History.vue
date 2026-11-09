@@ -62,7 +62,7 @@ const scopeLabel = (scope) => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Historial de reportes" />
+            <PageHeader title="Historial de reportes" :icon="FileDown" />
 
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
                 <div class="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center gap-3">

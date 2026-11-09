@@ -9,7 +9,8 @@ import ExportPdfModal from '@/Components/ExportPdfModal.vue'
 import {
     ListChecks, TrendingUp, Eye, FileDown,
     Users, Activity, BarChart3,
-    Sparkles, Loader2, RefreshCw
+    Sparkles, Loader2, RefreshCw,
+    LayoutDashboard, Video, Clock, CheckCircle2, AlertTriangle
 } from 'lucide-vue-next'
 
 const page = usePage()
@@ -129,7 +130,7 @@ const weeklyGeneratedLabel = computed(() => {
 <template>
     <AppLayout>
         <div class="space-y-6 sm:space-y-8">
-            <PageHeader title="Dashboard" subtitle="Resumen de producción de video">
+            <PageHeader title="Dashboard" subtitle="Resumen de producción de video" :icon="LayoutDashboard">
                 <button v-if="canExportPdf" @click="showPdfModal = true"
                     class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition flex items-center gap-2 text-sm">
                     <FileDown class="w-4 h-4" />
@@ -139,11 +140,11 @@ const weeklyGeneratedLabel = computed(() => {
             </PageHeader>
 
             <div class="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-6">
-                <StatCard title="Tareas de video" :value="stats.total_video_tasks" color="#6366f1" />
-                <StatCard title="Tareas extra" :value="stats.total_extra_tasks" color="#14b8a6" />
-                <StatCard title="En progreso" :value="stats.in_progress" color="#f59e0b" />
-                <StatCard title="Completadas" :value="stats.completed" color="#22c55e" />
-                <StatCard title="Vencidas" :value="stats.overdue" color="#ef4444" />
+                <StatCard title="Tareas de video" :value="stats.total_video_tasks" color="#6366f1" :icon="Video" />
+                <StatCard title="Tareas extra" :value="stats.total_extra_tasks" color="#14b8a6" :icon="ListChecks" />
+                <StatCard title="En progreso" :value="stats.in_progress" color="#f59e0b" :icon="Clock" />
+                <StatCard title="Completadas" :value="stats.completed" color="#22c55e" :icon="CheckCircle2" />
+                <StatCard title="Vencidas" :value="stats.overdue" color="#ef4444" :icon="AlertTriangle" />
             </div>
 
             <div class="grid grid-cols-1 gap-6" :class="canViewUsers ? 'xl:grid-cols-3' : 'xl:grid-cols-2'">

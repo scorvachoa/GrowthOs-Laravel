@@ -4,7 +4,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import VideoTaskForm from './Components/VideoTaskForm.vue'
 import { useForm, Link, usePage } from '@inertiajs/vue3'
 import { computed, provide } from 'vue'
-import { ArrowLeft } from 'lucide-vue-next'
+import { Pencil, ArrowLeft } from 'lucide-vue-next'
 
 const page = usePage()
 const currentUserId = page.props.auth?.user?.id
@@ -45,7 +45,7 @@ const submit = () => {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Editar tarea">
+            <PageHeader title="Editar tarea" :icon="Pencil">
                 <Link :href="`/tasks/${props.task.id}`"
                     class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400">
                     <ArrowLeft class="w-5 h-5" />
