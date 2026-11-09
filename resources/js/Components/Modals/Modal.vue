@@ -5,6 +5,8 @@ import { useModalA11y } from '@/Composables/useModalA11y'
 const props = defineProps({
     show: Boolean,
     title: { type: String, default: null },
+    /** Ancho máximo del panel; por defecto el tamaño estándar de los modales. */
+    maxWidth: { type: String, default: 'max-w-md' },
 })
 
 const emit = defineEmits(['close'])
@@ -28,7 +30,8 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
                     aria-modal="true"
                     :aria-label="title"
                     tabindex="-1"
-                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md max-h-[90vh] overflow-y-auto p-6 outline-none"
+                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-h-[90vh] overflow-y-auto p-6 outline-none"
+                    :class="maxWidth"
                 >
                     <slot />
                 </div>

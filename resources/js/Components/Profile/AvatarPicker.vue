@@ -20,7 +20,7 @@ const initials = (name) => {
 </script>
 
 <template>
-    <Modal :show="show" title="Elige tu avatar" @close="emit('close')">
+    <Modal :show="show" title="Elige tu avatar" max-width="max-w-xl" @close="emit('close')">
         <div class="space-y-5">
             <div class="flex items-start justify-between gap-4">
                 <div>
@@ -61,7 +61,7 @@ const initials = (name) => {
                 <Check v-if="!current" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
             </button>
 
-            <div class="grid grid-cols-5 gap-2">
+            <div class="grid grid-cols-4 gap-2 sm:grid-cols-7">
                 <button
                     v-for="avatar in avatarOptions"
                     :key="avatar.key"
