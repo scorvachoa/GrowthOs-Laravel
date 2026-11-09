@@ -213,12 +213,20 @@ const discardPassword = () => {
                                     :class="selectedAvatar ? selectedAvatar.gradient : 'from-indigo-500 to-purple-600'"
                                 >
                                     <span
-                                        class="w-20 h-20 rounded-[18px] flex items-center justify-center select-none"
+                                        class="w-20 h-20 rounded-[18px] flex items-center justify-center overflow-hidden select-none"
                                         :class="selectedAvatar
                                             ? 'bg-white dark:bg-gray-900 text-4xl leading-none'
                                             : 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-2xl font-bold'"
                                     >
-                                        {{ selectedAvatar ? selectedAvatar.emoji : initials }}
+                                        <img
+                                            v-if="selectedAvatar?.image"
+                                            :src="selectedAvatar.image"
+                                            alt=""
+                                            class="w-full h-full object-cover"
+                                        />
+                                        <template v-else>
+                                            {{ selectedAvatar ? selectedAvatar.emoji : initials }}
+                                        </template>
                                     </span>
                                 </span>
 

@@ -513,7 +513,10 @@ onUnmounted(() => {
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-bold text-sm sm:text-base shrink-0 ring-2 ring-white dark:ring-gray-800 select-none"
                         :class="avatar ? avatar.gradient : 'from-indigo-500 to-purple-600'"
                     >
-                        <span v-if="avatar" class="text-base sm:text-lg leading-none">{{ avatar.emoji }}</span>
+                        <span v-if="avatar?.image" class="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                            <img :src="avatar.image" alt="" class="w-full h-full object-cover" />
+                        </span>
+                        <span v-else-if="avatar" class="text-base sm:text-lg leading-none">{{ avatar.emoji }}</span>
                         <template v-else>{{ user?.name?.charAt(0) }}</template>
                     </div>
 
@@ -538,7 +541,10 @@ onUnmounted(() => {
                                 class="w-10 h-10 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-bold text-sm shrink-0 select-none"
                                 :class="avatar ? avatar.gradient : 'from-indigo-500 to-purple-600'"
                             >
-                                <span v-if="avatar" class="text-lg leading-none">{{ avatar.emoji }}</span>
+                                <span v-if="avatar?.image" class="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                                    <img :src="avatar.image" alt="" class="w-full h-full object-cover" />
+                                </span>
+                                <span v-else-if="avatar" class="text-lg leading-none">{{ avatar.emoji }}</span>
                                 <template v-else>{{ user?.name?.charAt(0) }}</template>
                             </div>
 

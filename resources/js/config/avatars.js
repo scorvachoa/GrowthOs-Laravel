@@ -2,9 +2,26 @@
  * Catálogo de avatares del perfil.
  *
  * Las claves (`key`) están validadas en el backend por `App\Support\Avatars`.
- * Cada avatar combina emoji + degradado para no depender de assets externos.
+ *
+ * Cada avatar puede tener dos representaciones:
+ *  - `image`: SVG propio detectado en `resources/js/assets/avatars/<key>.svg`
+ *    (p. ej. `lion.svg`). Vite lo procesa y le añade hash al compilar.
+ *  - `emoji`: respaldo cuando aún no existe el SVG.
+ *
+ * Para cambiar el arte basta con dejar el archivo con el nombre de la clave;
+ * no hace falta tocar este archivo. Ver el README de la carpeta de assets.
  */
-export const avatarGroups = [
+const svgFiles = import.meta.glob('../assets/avatars/*.svg', {
+    eager: true,
+    import: 'default',
+})
+
+function svgFor(key) {
+    const match = Object.entries(svgFiles).find(([path]) => path.endsWith(`/${key}.svg`))
+    return match ? match[1] : null
+}
+
+const groups = [
     {
         id: 'male',
         label: 'Masculinos',
@@ -28,6 +45,14 @@ export const avatarGroups = [
         ],
     },
 ]
+
+export const avatarGroups = groups.map((group) => ({
+    ...group,
+    avatars: group.avatars.map((avatar) => ({
+        ...avatar,
+        image: svgFor(avatar.key),
+    })),
+}))
 
 const avatarIndex = new Map(
     avatarGroups.flatMap((group) => group.avatars.map((avatar) => [avatar.key, { ...avatar, group: group.id }])),

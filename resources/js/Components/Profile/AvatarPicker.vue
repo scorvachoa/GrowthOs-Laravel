@@ -81,8 +81,14 @@ const initials = (name) => {
                             class="relative block p-1 rounded-2xl bg-gradient-to-br shadow-sm transition duration-150 group-hover:scale-105"
                             :class="[avatar.gradient, current === avatar.key ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-800' : '']"
                         >
-                            <span class="w-11 h-11 rounded-xl bg-white dark:bg-gray-900 flex items-center justify-center text-2xl leading-none select-none">
-                                {{ avatar.emoji }}
+                            <span class="w-11 h-11 rounded-xl bg-white dark:bg-gray-900 flex items-center justify-center text-2xl leading-none overflow-hidden select-none">
+                                <img
+                                    v-if="avatar.image"
+                                    :src="avatar.image"
+                                    alt=""
+                                    class="w-full h-full object-cover"
+                                />
+                                <template v-else>{{ avatar.emoji }}</template>
                             </span>
 
                             <span
