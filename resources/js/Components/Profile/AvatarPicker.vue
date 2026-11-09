@@ -1,6 +1,6 @@
 <script setup>
 import Modal from '@/Components/Modals/Modal.vue'
-import { avatarGroups } from '@/config/avatars'
+import { avatarOptions } from '@/config/avatars'
 import { Check, X } from 'lucide-vue-next'
 
 defineProps({
@@ -61,52 +61,47 @@ const initials = (name) => {
                 <Check v-if="!current" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
             </button>
 
-            <div v-for="group in avatarGroups" :key="group.id" class="space-y-2">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                    {{ group.label }}
-                </p>
-
-                <div class="grid grid-cols-5 gap-2">
-                    <button
-                        v-for="avatar in group.avatars"
-                        :key="avatar.key"
-                        type="button"
-                        class="group flex flex-col items-center gap-1.5 rounded-xl p-1 transition disabled:opacity-60"
-                        :disabled="processing"
-                        :aria-label="`Elegir avatar ${avatar.label}`"
-                        :aria-pressed="current === avatar.key"
-                        @click="emit('select', avatar.key)"
+            <div class="grid grid-cols-5 gap-2">
+                <button
+                    v-for="avatar in avatarOptions"
+                    :key="avatar.key"
+                    type="button"
+                    class="group flex flex-col items-center gap-1.5 rounded-xl p-1 transition disabled:opacity-60"
+                    :disabled="processing"
+                    :aria-label="`Elegir avatar ${avatar.label}`"
+                    :aria-pressed="current === avatar.key"
+                    :title="avatar.label"
+                    @click="emit('select', avatar.key)"
+                >
+                    <span
+                        class="relative block p-1 rounded-2xl bg-gradient-to-br shadow-sm transition duration-150 group-hover:scale-105"
+                        :class="[avatar.gradient, current === avatar.key ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-800' : '']"
                     >
-                        <span
-                            class="relative block p-1 rounded-2xl bg-gradient-to-br shadow-sm transition duration-150 group-hover:scale-105"
-                            :class="[avatar.gradient, current === avatar.key ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-800' : '']"
-                        >
-                            <span class="w-11 h-11 rounded-xl bg-white dark:bg-gray-900 flex items-center justify-center text-2xl leading-none overflow-hidden select-none">
-                                <img
-                                    v-if="avatar.image"
-                                    :src="avatar.image"
-                                    alt=""
-                                    class="w-full h-full object-cover"
-                                />
-                                <template v-else>{{ avatar.emoji }}</template>
-                            </span>
-
-                            <span
-                                v-if="current === avatar.key"
-                                class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-gray-800"
-                            >
-                                <Check class="w-3 h-3" />
-                            </span>
+                        <span class="w-11 h-11 rounded-xl bg-white dark:bg-gray-900 flex items-center justify-center text-2xl leading-none overflow-hidden select-none">
+                            <img
+                                v-if="avatar.image"
+                                :src="avatar.image"
+                                alt=""
+                                class="w-full h-full object-cover"
+                            />
+                            <template v-else>{{ avatar.emoji }}</template>
                         </span>
 
                         <span
-                            class="w-full truncate text-center text-[11px] font-medium"
-                            :class="current === avatar.key ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'"
+                            v-if="current === avatar.key"
+                            class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-gray-800"
                         >
-                            {{ avatar.label }}
+                            <Check class="w-3 h-3" />
                         </span>
-                    </button>
-                </div>
+                    </span>
+
+                    <span
+                        class="w-full truncate text-center text-[11px] font-medium"
+                        :class="current === avatar.key ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'"
+                    >
+                        {{ avatar.label }}
+                    </span>
+                </button>
             </div>
 
             <p class="text-center text-xs text-gray-400 dark:text-gray-500" aria-live="polite">

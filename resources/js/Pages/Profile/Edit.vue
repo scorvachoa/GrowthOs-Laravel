@@ -253,8 +253,10 @@ const discardPassword = () => {
                             class="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-200 hover:text-indigo-600 dark:hover:border-indigo-500/40 dark:hover:text-indigo-400 transition"
                             @click="avatarPickerOpen = true"
                         >
-                            <Camera class="w-4 h-4" />
-                            {{ selectedAvatar ? `Avatar: ${selectedAvatar.label}` : 'Elegir avatar' }}
+                            <Camera class="w-4 h-4 shrink-0" />
+                            <span class="truncate">
+                                {{ selectedAvatar ? `Avatar: ${selectedAvatar.label}` : 'Elegir avatar' }}
+                            </span>
                         </button>
 
                         <dl class="mt-5 space-y-3.5 border-t border-gray-100 dark:border-gray-800 pt-4">

@@ -49,7 +49,8 @@ class ProfileUpdateRequest extends FormRequest
             'avatar' => [
                 'nullable',
                 'string',
-                Rule::in(Avatars::keys()),
+                'max:'.Avatars::MAX_LENGTH,
+                'regex:'.Avatars::PATTERN,
             ],
         ];
     }

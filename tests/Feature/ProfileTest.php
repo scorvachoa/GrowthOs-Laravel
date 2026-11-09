@@ -84,12 +84,12 @@ class ProfileTest extends TestCase
             ->patch('/profile', [
                 'name' => $user->name,
                 'email' => $user->email,
-                'avatar' => 'wolf',
+                'avatar' => 'actor-chaplin-comedy',
             ])
             ->assertSessionHasNoErrors()
             ->assertRedirect('/profile');
 
-        $this->assertSame('wolf', $user->fresh()->settings['avatar']);
+        $this->assertSame('actor-chaplin-comedy', $user->fresh()->settings['avatar']);
     }
 
     public function test_avatar_can_be_reset_to_the_initials(): void
@@ -117,7 +117,7 @@ class ProfileTest extends TestCase
             ->patch('/profile', [
                 'name' => $user->name,
                 'email' => $user->email,
-                'avatar' => 'dragon',
+                'avatar' => '../actor-chaplin',
             ])
             ->assertSessionHasErrors('avatar');
 
