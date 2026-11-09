@@ -13,10 +13,16 @@ class ProfileController extends Controller
 {
     public function edit()
     {
+        $user = auth()->user();
+
+        // Datos de solo lectura para la tarjeta de identidad del perfil.
+        $user->loadMissing('workGroup:id,name,color');
+
         return Inertia::render(
             'Profile/Edit',
             [
-                'user' => auth()->user(),
+                'user' => $user,
+                'roles' => $user->getRoleNames()->values()->all(),
             ]
         );
     }
