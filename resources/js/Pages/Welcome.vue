@@ -105,7 +105,7 @@ const features = [
     {
         icon: Shield,
         title: 'Roles y permisos',
-        description: '41 permisos en 13 módulos, roles Admin y Employee por empresa y datos aislados. Cada persona ve exactamente lo que su rol permite.',
+        description: '41 permisos en 12 módulos, roles Admin y Employee por empresa y datos aislados. Cada persona ve exactamente lo que su rol permite.',
         color: 'violet',
     },
     {
