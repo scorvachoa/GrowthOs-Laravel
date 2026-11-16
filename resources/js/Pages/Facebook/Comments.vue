@@ -50,18 +50,12 @@ const {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <PageHeader title="Comentarios" subtitle="Responde los comentarios de tus publicaciones">
-                <template #title>
-                    <span class="flex items-center gap-3">
-                        <Link href="/facebook"
-                            class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <ArrowLeft class="w-4 h-4" />
-                        </Link>
-                        <span>
-                            <span class="block text-3xl font-bold text-gray-900 dark:text-white">Comentarios</span>
-                            <span class="block text-gray-500 dark:text-gray-400 mt-1">Responde los comentarios de tus publicaciones</span>
-                        </span>
-                    </span>
+            <PageHeader title="Comentarios" subtitle="Responde los comentarios de tus publicaciones" :icon="Facebook">
+                <template #leading>
+                    <Link href="/facebook" aria-label="Volver a Facebook"
+                        class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                        <ArrowLeft class="w-4 h-4" />
+                    </Link>
                 </template>
                 <button v-if="connection" @click="refreshComments" :disabled="refreshing"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-60 transition">

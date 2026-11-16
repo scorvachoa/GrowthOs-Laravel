@@ -338,19 +338,7 @@ onUnmounted(() => {
 <template>
     <AppLayout>
         <div class="flex flex-col h-[calc(100vh-8rem)] sm:h-[calc(100vh-9.5rem)] w-full">
-            <PageHeader title="Manual de Usuario" subtitle="Guía completa de uso del sistema GrowthOS" :icon="BookOpen" class="mb-6 shrink-0">
-                <template #title>
-                    <span class="flex items-center gap-3">
-                        <span class="p-3 rounded-xl bg-indigo-100 dark:bg-indigo-900">
-                            <BookOpen class="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                        </span>
-                        <span>
-                            <span class="block text-3xl font-bold text-gray-900 dark:text-white">Manual de Usuario</span>
-                            <span class="block text-gray-500 dark:text-gray-400 mt-1">Guía completa de uso del sistema GrowthOS</span>
-                        </span>
-                    </span>
-                </template>
-            </PageHeader>
+            <PageHeader title="Manual de Usuario" subtitle="Guía completa de uso del sistema GrowthOS" :icon="BookOpen" class="mb-6 shrink-0" />
 
             <div class="flex flex-col lg:flex-row gap-4 lg:gap-8 flex-1 min-h-0 w-full">
                 <!-- Índice de escritorio -->

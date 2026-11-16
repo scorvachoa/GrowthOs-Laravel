@@ -236,18 +236,7 @@ const statusOptions = [
 <template>
     <AppLayout>
         <div class="ideas-scroll-wrapper flex flex-col min-h-0 overflow-hidden">
-            <PageHeader title="Ideas" :icon="Lightbulb" class="mb-6 flex-shrink-0">
-                <template #title>
-                    <div class="flex items-center gap-3">
-                        <div class="p-3 rounded-xl bg-amber-100 dark:bg-amber-900">
-                            <Lightbulb class="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Ideas</h1>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Gestion masiva de ideas por canal</p>
-                        </div>
-                    </div>
-                </template>
+            <PageHeader title="Ideas" subtitle="Gestión masiva de ideas por canal" :icon="Lightbulb" class="mb-6 flex-shrink-0">
                 <p v-if="generateError" class="text-sm text-red-500 max-w-xs text-right">{{ generateError }}</p>
                 <button v-if="can('create ideas') && can('generate ai')" @click="generateAiIdeas"
                     :disabled="generatingIdeas || !activeTab"

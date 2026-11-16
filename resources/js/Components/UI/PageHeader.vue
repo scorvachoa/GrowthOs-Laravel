@@ -9,6 +9,7 @@ defineProps({
 <template>
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
+            <slot name="leading" />
             <div v-if="icon"
                 class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                 <component :is="icon" class="w-5 h-5" />

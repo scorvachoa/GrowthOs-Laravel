@@ -288,14 +288,6 @@ async function copyText(text, emptyMessage, successMessage) {
         <div class="space-y-6">
             <!-- Header -->
             <PageHeader title="Generador de guiones" subtitle="Genera guiones, copy y frases para YouTube Shorts con Gemini IA" :icon="Sparkles">
-                <template #title>
-                    <span class="flex items-center gap-3">
-                        <span class="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-xl">
-                            <Wand2 class="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                        </span>
-                        <span class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Generador de guiones</span>
-                    </span>
-                </template>
                 <button v-if="can('view ai history')" @click="router.get('/ai/history')"
                     class="shrink-0 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2 shadow-sm">
                     <History class="w-4 h-4" />

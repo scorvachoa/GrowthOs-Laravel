@@ -102,18 +102,7 @@ const activeFilters = computed(() => {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <PageHeader title="Historial de generaciones">
-                <template #title>
-                    <span class="flex items-center gap-3">
-                        <span class="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-xl">
-                            <HistoryIcon class="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                        </span>
-                        <span class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Historial de generaciones</span>
-                    </span>
-                </template>
-                <template #subtitle>
-                    {{ videos.total || 0 }} registros en total
-                </template>
+            <PageHeader title="Historial de generaciones" :subtitle="`${videos.total || 0} registros en total`" :icon="HistoryIcon">
                 <button @click="router.get('/ai')"
                     class="shrink-0 px-5 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition flex items-center gap-2 shadow-sm shadow-indigo-200 dark:shadow-indigo-900/50">
                     <Sparkles class="w-4 h-4" />

@@ -43,24 +43,16 @@ const {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Mensajes de Instagram" subtitle="Lee y responde los mensajes directos de tu cuenta — pendiente de aprobación de Meta">
-                <template #title>
-                    <span class="flex items-center gap-3 flex-wrap">
-                        <Link href="/instagram"
-                            class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <ArrowLeft class="w-4 h-4" />
-                        </Link>
-                        <span class="flex items-center gap-3 flex-wrap">
-                            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Mensajes de Instagram</h1>
-                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                                <Hammer class="w-3.5 h-3.5" /> En implementación
-                            </span>
-                        </span>
-                    </span>
+            <PageHeader title="Mensajes de Instagram" subtitle="Lee y responde los mensajes directos de tu cuenta — pendiente de aprobación de Meta" :icon="Instagram">
+                <template #leading>
+                    <Link href="/instagram" aria-label="Volver a Instagram"
+                        class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                        <ArrowLeft class="w-4 h-4" />
+                    </Link>
                 </template>
-                <template #subtitle>
-                    Lee y responde los mensajes directos de tu cuenta — pendiente de aprobación de Meta
-                </template>
+                <span class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                    <Hammer class="w-3.5 h-3.5" /> En implementación
+                </span>
                 <button v-if="connection" @click="refresh"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
                     <RefreshCw class="w-4 h-4" />

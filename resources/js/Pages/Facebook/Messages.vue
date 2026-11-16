@@ -52,24 +52,12 @@ function avatarGradient(title) {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <PageHeader title="Mensajes" subtitle="Lee y responde los mensajes de Messenger de tu Página">
-                <template #title>
-                    <span class="flex items-center gap-3">
-                        <Link href="/facebook"
-                            class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                            <ArrowLeft class="w-4 h-4" />
-                        </Link>
-                        <span class="flex items-center gap-2.5">
-                            <span
-                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm">
-                                <MessageCircle class="h-5 w-5" />
-                            </span>
-                            <span>
-                                <span class="block text-3xl font-bold text-gray-900 dark:text-white">Mensajes</span>
-                                <span class="block text-gray-500 dark:text-gray-400 mt-1">Lee y responde los mensajes de Messenger de tu Página</span>
-                            </span>
-                        </span>
-                    </span>
+            <PageHeader title="Mensajes" subtitle="Lee y responde los mensajes de Messenger de tu Página" :icon="Facebook">
+                <template #leading>
+                    <Link href="/facebook" aria-label="Volver a Facebook"
+                        class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
+                        <ArrowLeft class="w-4 h-4" />
+                    </Link>
                 </template>
                 <button v-if="connection" @click="refresh" :disabled="refreshing"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-60 transition">
