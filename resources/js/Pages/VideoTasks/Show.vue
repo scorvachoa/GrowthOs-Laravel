@@ -281,8 +281,68 @@ const translating = ref(false)
 const translateError = ref('')
 const translateLocale = ref('es')
 const translateChannelId = ref(null)
-const translateDate = ref(props.task.task_date)
+const translateDate = ref('')
 const translateTimeRange = ref('')
+const translateOccupied = ref([])
+const translateLoadingBlocks = ref(false)
+
+const translateToday = computed(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+})
+
+const translateDayOfWeek = computed(() => {
+    if (!translateDate.value) return null
+    const [y, m, d] = translateDate.value.split('-').map(Number)
+    return new Date(y, m - 1, d).getDay()
+})
+
+const translateIsNonWorkingDay = computed(() => {
+    if (translateDayOfWeek.value === null) return false
+    const workingDays = page.props.auth?.user?.settings?.working_days ?? [1, 2, 3, 4, 5]
+    return !workingDays.includes(translateDayOfWeek.value)
+})
+
+/** Sólo los bloques del día elegido que todavía están libres. */
+const translateAvailableBlocks = computed(() => {
+    if (!useBlocks.value) return []
+    return workBlocks.value.filter(block => !translateOccupied.value.includes(block))
+})
+
+let translateBlocksToken = 0
+
+async function loadTranslateBlocks() {
+    if (!useBlocks.value || !translateDate.value) {
+        translateOccupied.value = []
+        return
+    }
+
+    const token = ++translateBlocksToken
+    translateLoadingBlocks.value = true
+
+    try {
+        const res = await axios.get('/planning/occupied-blocks', { params: { date: translateDate.value } })
+        if (token !== translateBlocksToken) return
+        translateOccupied.value = res.data.occupied || []
+    } catch {
+        if (token === translateBlocksToken) translateOccupied.value = []
+    } finally {
+        if (token === translateBlocksToken) translateLoadingBlocks.value = false
+    }
+}
+
+watch([showTranslateModal, translateDate], async ([open, date], [wasOpen, previousDate]) => {
+    if (!open) return
+    if (wasOpen && date === previousDate) return
+
+    translateTimeRange.value = ''
+    translateError.value = ''
+    await loadTranslateBlocks()
+
+    if (!translateTimeRange.value && translateAvailableBlocks.value.length && !translateIsNonWorkingDay.value) {
+        translateTimeRange.value = translateAvailableBlocks.value[0]
+    }
+})
 
 const translateLocales = computed(() => {
     const locales = [...new Set((props.channels || []).flatMap(c => c.locales || []))]
@@ -304,9 +364,7 @@ function openTranslateModal() {
     const taskLocale = props.task.locale || 'es'
     translateLocale.value = locales.includes(taskLocale) ? taskLocale : (locales[0] || 'es')
     translateChannelId.value = null
-    translateDate.value = props.task.task_date
-    translateTimeRange.value = ''
-    translateError.value = ''
+    translateDate.value = translateToday.value
     showTranslateModal.value = true
 }
 
@@ -912,9 +970,14 @@ function exportTxt() {
                             <div v-if="useBlocks">
                                 <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Bloque horario</label>
                                 <select v-model="translateTimeRange"
-                                    class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
-                                    <option :value="''">Seleccionar bloque...</option>
-                                    <option v-for="block in workBlocks" :key="block" :value="block">{{ block }}</option>
+                                    :disabled="translateLoadingBlocks || translateIsNonWorkingDay || !translateAvailableBlocks.length"
+                                    class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed">
+                                    <option :value="''">
+                                        <template v-if="translateLoadingBlocks">Cargando bloques...</template>
+                                        <template v-else-if="!translateAvailableBlocks.length">Sin bloques libres</template>
+                                        <template v-else>Seleccionar bloque...</template>
+                                    </option>
+                                    <option v-for="block in translateAvailableBlocks" :key="block" :value="block">{{ block }}</option>
                                 </select>
                             </div>
                             <div v-else>
@@ -922,6 +985,12 @@ function exportTxt() {
                                 <input v-model="translateTimeRange" type="text" placeholder="10:00-12:00"
                                     class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500" />
                             </div>
+                            <p v-if="translateIsNonWorkingDay" class="text-xs text-amber-600 dark:text-amber-400">
+                                Esa fecha no es un día laborable. Elige otra.
+                            </p>
+                            <p v-else-if="useBlocks && !translateLoadingBlocks && !translateAvailableBlocks.length" class="text-xs text-amber-600 dark:text-amber-400">
+                                Todos los bloques de ese día están ocupados. Elige otra fecha.
+                            </p>
                         </div>
                         <p v-if="translateError" class="mt-3 text-sm text-red-500">{{ translateError }}</p>
                         <div class="flex justify-end gap-3 mt-6">
@@ -930,7 +999,7 @@ function exportTxt() {
                                 Cancelar
                             </button>
                             <button type="button" @click="submitTranslate"
-                                :disabled="translating || !translateChannelId || !translateTimeRange"
+                                :disabled="translating || !translateChannelId || !translateTimeRange || translateLoadingBlocks || translateIsNonWorkingDay"
                                 class="px-4 py-2 text-sm font-medium bg-teal-600 hover:bg-teal-700 text-white rounded-xl transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                 <Loader2 v-if="translating" class="w-4 h-4 animate-spin" />
                                 <Languages v-else class="w-4 h-4" />
