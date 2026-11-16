@@ -266,7 +266,7 @@ onUnmounted(() => {
                             </a>
                         </div>
 
-                        <div v-if="task.is_session" class="flex items-center gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                        <div v-if="task.is_session" class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
                             <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 font-medium">Sesión</span>
                             <span class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 font-medium">
                                 {{ localeLabel(task.locale) }}
@@ -294,7 +294,7 @@ onUnmounted(() => {
                                 Ver tarea
                             </button>
                         </div>
-                        <div v-else class="flex items-center gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                        <div v-else class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
                             <select :key="`${task.id}-${statusSelectKey}`" :value="task.status"
                                 @change="handleStatusChange(task, $event.target.value)"
                                 class="text-xs rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white py-1 px-2 min-w-[130px]">
@@ -365,7 +365,7 @@ onUnmounted(() => {
                                     {{ task.location === 'fuera' ? 'Fuera de oficina' : 'En oficina' }}
                                 </span>
                             </div>
-                            <div class="flex items-center gap-2 mt-2 pt-2 border-t border-teal-200 dark:border-teal-800">
+                            <div class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-teal-200 dark:border-teal-800">
                                 <select :value="task.status" @change="emit('updateExtraStatus', task, $event.target.value)"
                                     class="text-xs rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white py-1 px-2 min-w-[130px]">
                                     <option value="pending">Pendiente</option>

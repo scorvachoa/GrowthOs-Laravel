@@ -170,7 +170,7 @@ const scopeLabel = (scope) => {
                 </div>
             </div>
 
-            <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="text-sm text-gray-500 dark:text-gray-400">
                     Mostrando {{ histories?.from || 0 }} - {{ histories?.to || 0 }} de {{ histories?.total || 0 }} reportes
                 </div>

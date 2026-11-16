@@ -99,7 +99,7 @@ onUnmounted(() => {
             </template>
 
             <div v-else class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
+                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
                     <div class="flex items-center gap-2 sm:gap-3">
                         <div class="flex rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700">
                             <button @click="setView('month')"

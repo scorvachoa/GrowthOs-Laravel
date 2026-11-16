@@ -440,30 +440,30 @@ function exportTxt() {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div class="flex min-w-0 items-center gap-2 sm:gap-3">
                     <Link href="/planning"
-                        class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400">
+                        class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400">
                         <ArrowLeft class="w-5 h-5" />
                     </Link>
-                    <div class="flex items-center gap-2">
+                    <div class="flex min-w-0 items-center gap-2">
                         <button v-if="prev_task" @click="router.visit(`/tasks/${prev_task.id}`)"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
+                            class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
                             :title="prev_task.title">
                             <ChevronLeft class="w-5 h-5" />
                         </button>
-                        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ task.title }}</h1>
+                        <h1 class="truncate text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{{ task.title }}</h1>
                         <button v-if="next_task" @click="router.visit(`/tasks/${next_task.id}`)"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
+                            class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
                             :title="next_task.title">
                             <ChevronRight class="w-5 h-5" />
                         </button>
                     </div>
-                    <span class="px-3 py-1 rounded-full text-xs font-semibold" :class="statusColor(task.status)">
+                    <span class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold" :class="statusColor(task.status)">
                         {{ statusLabel(task.status) }}
                     </span>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                     <button @click="exportTxt"
                         class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2">
                         <Download class="w-4 h-4" />
@@ -497,7 +497,7 @@ function exportTxt() {
             </div>
 
             <!-- Meta info -->
-            <div class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
                 <span class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
                     {{ task.task_date }}

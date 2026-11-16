@@ -162,6 +162,7 @@ const roleColor = (role) => {
                     <component :is="showSuperAdmins ? ChevronDown : ChevronRight" class="w-4 h-4 text-gray-400" />
                 </button>
                 <div v-if="showSuperAdmins">
+                    <div class="overflow-x-auto">
                     <table class="w-full border-t border-gray-200 dark:border-gray-700">
                         <thead>
                             <tr class="bg-gray-50 dark:bg-gray-800/50">
@@ -228,6 +229,7 @@ const roleColor = (role) => {
                             </tr>
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
 

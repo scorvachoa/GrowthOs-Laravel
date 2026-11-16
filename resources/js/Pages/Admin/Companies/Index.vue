@@ -127,91 +127,93 @@ const totalUsage = (org) => {
             </PageHeader>
 
             <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-gray-200 dark:border-gray-700">
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400">Empresa</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[120px]">Estado</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[160px]">Plan</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[90px]">Usuarios</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden lg:table-cell">Uso del mes</th>
-                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden xl:table-cell w-[110px]">Creado</th>
-                            <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[160px]">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="org in organizations" :key="org.id"
-                            class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
-                            <td class="px-4 py-4">
-                                <Link :href="`/admin/companies/${org.id}`"
-                                    class="font-medium text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400">
-                                    {{ org.name }}
-                                </Link>
-                            </td>
-                            <td class="px-4 py-4">
-                                <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap"
-                                    :class="statusColors[org.status] || 'bg-gray-100 text-gray-700'">
-                                    {{ org.status_label }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">
-                                <span v-if="org.plan" class="font-medium">{{ org.plan }}</span>
-                                <span v-else class="text-gray-400">—</span>
-                                <span v-if="org.trial_ends_at" class="block text-xs text-gray-400">
-                                    hasta {{ formatDate(org.trial_ends_at) }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">{{ org.users_count }}</td>
-                            <td class="px-4 py-4 hidden lg:table-cell">
-                                <span v-if="totalUsage(org) === 0" class="text-xs text-gray-400">Sin uso</span>
-                                <div v-else class="flex flex-wrap gap-1.5">
-                                    <span v-for="(qty, event) in org.usage_this_month" :key="event"
-                                        class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-                                        {{ event }}: {{ qty }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td class="px-4 py-4 text-xs text-gray-400 dark:text-gray-500 hidden xl:table-cell whitespace-nowrap">
-                                {{ formatDate(org.created_at) }}
-                            </td>
-                            <td class="px-4 py-4 text-right">
-                                <div class="flex items-center justify-end gap-1">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200 dark:border-gray-700">
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400">Empresa</th>
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[120px]">Estado</th>
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden sm:table-cell w-[160px]">Plan</th>
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden sm:table-cell w-[90px]">Usuarios</th>
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden lg:table-cell">Uso del mes</th>
+                                <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden xl:table-cell w-[110px]">Creado</th>
+                                <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[140px] sm:w-[160px]">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="org in organizations" :key="org.id"
+                                class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                                <td class="px-4 py-4">
                                     <Link :href="`/admin/companies/${org.id}`"
-                                        class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition"
-                                        title="Ver empresa">
-                                        <Eye class="w-4 h-4" />
+                                        class="font-medium text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400">
+                                        {{ org.name }}
                                     </Link>
-                                    <button @click="enterCompany(org)"
-                                        class="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-                                        title="Entrar a esta empresa">
-                                        <LogIn class="w-4 h-4" />
-                                    </button>
-                                    <button @click="openPlanModal(org)"
-                                        class="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 transition"
-                                        title="Editar plan">
-                                        <Pencil class="w-4 h-4" />
-                                    </button>
-                                    <button v-if="org.status !== 'suspended'" @click="openSuspendModal(org)"
-                                        class="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition"
-                                        title="Suspender">
-                                        <Ban class="w-4 h-4" />
-                                    </button>
-                                    <button v-else @click="activate(org)"
-                                        class="p-2 rounded-lg hover:bg-green-50 dark:hover:bg-green-900/20 text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition"
-                                        title="Reactivar">
-                                        <Play class="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr v-if="!organizations.length">
-                            <td colspan="7" class="text-center py-12 text-gray-400 dark:text-gray-500 text-sm">
-                                <Gauge class="w-10 h-10 mx-auto mb-2 opacity-40" />
-                                No se encontraron empresas
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                </td>
+                                <td class="px-4 py-4">
+                                    <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap"
+                                        :class="statusColors[org.status] || 'bg-gray-100 text-gray-700'">
+                                        {{ org.status_label }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-500 dark:text-gray-400 hidden sm:table-cell">
+                                    <span v-if="org.plan" class="font-medium">{{ org.plan }}</span>
+                                    <span v-else class="text-gray-400">—</span>
+                                    <span v-if="org.trial_ends_at" class="block text-xs text-gray-400">
+                                        hasta {{ formatDate(org.trial_ends_at) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-4 text-sm text-gray-500 dark:text-gray-400 hidden sm:table-cell">{{ org.users_count }}</td>
+                                <td class="px-4 py-4 hidden lg:table-cell">
+                                    <span v-if="totalUsage(org) === 0" class="text-xs text-gray-400">Sin uso</span>
+                                    <div v-else class="flex flex-wrap gap-1.5">
+                                        <span v-for="(qty, event) in org.usage_this_month" :key="event"
+                                            class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                            {{ event }}: {{ qty }}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-4 text-xs text-gray-400 dark:text-gray-500 hidden xl:table-cell whitespace-nowrap">
+                                    {{ formatDate(org.created_at) }}
+                                </td>
+                                <td class="px-4 py-4 text-right">
+                                    <div class="flex items-center justify-end gap-1">
+                                        <Link :href="`/admin/companies/${org.id}`"
+                                            class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition"
+                                            title="Ver empresa">
+                                            <Eye class="w-4 h-4" />
+                                        </Link>
+                                        <button @click="enterCompany(org)"
+                                            class="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                                            title="Entrar a esta empresa">
+                                            <LogIn class="w-4 h-4" />
+                                        </button>
+                                        <button @click="openPlanModal(org)"
+                                            class="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 transition"
+                                            title="Editar plan">
+                                            <Pencil class="w-4 h-4" />
+                                        </button>
+                                        <button v-if="org.status !== 'suspended'" @click="openSuspendModal(org)"
+                                            class="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition"
+                                            title="Suspender">
+                                            <Ban class="w-4 h-4" />
+                                        </button>
+                                        <button v-else @click="activate(org)"
+                                            class="p-2 rounded-lg hover:bg-green-50 dark:hover:bg-green-900/20 text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition"
+                                            title="Reactivar">
+                                            <Play class="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="!organizations.length">
+                                <td colspan="7" class="text-center py-12 text-gray-400 dark:text-gray-500 text-sm">
+                                    <Gauge class="w-10 h-10 mx-auto mb-2 opacity-40" />
+                                    No se encontraron empresas
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <Modal :show="showPlanModal" title="Editar plan" @close="showPlanModal = false">

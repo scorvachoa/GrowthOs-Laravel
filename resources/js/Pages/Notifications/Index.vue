@@ -355,7 +355,7 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
             </div>
 
             <!-- Pagination -->
-            <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="text-sm text-gray-500 dark:text-gray-400">
                     Mostrando {{ paginatedData?.from || 0 }} - {{ paginatedData?.to || 0 }} de {{ paginatedData?.total || 0 }}
                 </div>

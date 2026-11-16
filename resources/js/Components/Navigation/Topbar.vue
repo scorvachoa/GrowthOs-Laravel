@@ -319,9 +319,9 @@ onUnmounted(() => {
                 <Menu class="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
 
-            <div class="relative" v-if="isSuperAdmin && companies.length > 0" ref="switcherRef">
+            <div class="relative min-w-0" v-if="isSuperAdmin && companies.length > 0" ref="switcherRef">
                 <button @click="toggleSwitcher"
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition text-left"
+                    class="flex min-w-0 max-w-full items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition text-left"
                     aria-haspopup="menu"
                     :aria-expanded="switcherOpen"
                     aria-label="Cambiar de empresa">
@@ -329,7 +329,7 @@ onUnmounted(() => {
                         :style="{ backgroundColor: activeCompany?.primary_color || '#4f46e5' }">
                         {{ activeCompany?.name?.charAt(0) || 'P' }}
                     </div>
-                    <div class="hidden sm:block">
+                    <div class="hidden min-w-0 sm:block">
                         <p class="text-sm font-semibold text-gray-900 dark:text-white truncate max-w-[150px]">
                             {{ activeCompany?.name || 'Plataforma' }}
                         </p>

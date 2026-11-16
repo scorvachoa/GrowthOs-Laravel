@@ -24,7 +24,7 @@ defineProps({
             </div>
         </div>
 
-        <div v-if="$slots.default" class="flex items-center gap-3">
+        <div v-if="$slots.default" class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end sm:gap-3">
             <slot />
         </div>
     </div>

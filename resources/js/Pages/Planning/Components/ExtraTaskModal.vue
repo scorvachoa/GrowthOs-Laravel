@@ -160,7 +160,7 @@ function submit() {
                         <textarea v-model="form.description" rows="3" placeholder="Detalla lo que se hizo..."
                             class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500 resize-none"></textarea>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label class="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Fecha</label>
                             <input v-model="form.task_date" type="date" required
@@ -178,7 +178,7 @@ function submit() {
                             <p v-if="timeError" class="mt-1 text-sm text-red-500">{{ timeError }}</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label class="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Estado</label>
                             <select v-model="form.status"

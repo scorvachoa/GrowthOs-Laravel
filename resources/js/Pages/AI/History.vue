@@ -262,7 +262,7 @@ const activeFilters = computed(() => {
                 </div>
 
                 <!-- Pagination -->
-                <div v-if="videos.last_page > 1" class="flex items-center justify-between px-5 py-4 border-t border-gray-100 dark:border-gray-800">
+                <div v-if="videos.last_page > 1" class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-t border-gray-100 dark:border-gray-800">
                     <span class="text-xs text-gray-500 dark:text-gray-400">
                         Página {{ videos.current_page }} de {{ videos.last_page }}
                         <span class="text-gray-400 dark:text-gray-500">({{ videos.total }} registros)</span>
