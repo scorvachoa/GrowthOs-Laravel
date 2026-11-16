@@ -35,7 +35,7 @@ function allBlocksFull(day, blocks) {
                 class="sm:min-h-[100px] bg-white dark:bg-gray-800 rounded-lg shadow-sm border p-2.5 cursor-pointer transition-all duration-150 relative group"
                 :class="[
                     day.isOtherMonth
-                        ? 'border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 cursor-default opacity-60'
+                        ? 'hidden sm:block border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 cursor-default opacity-60'
                         : day.isNonWorkingDay
                             ? 'bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 cursor-default'
                             : 'border-gray-200 dark:border-gray-700 hover:shadow-md hover:-translate-y-0.5',
