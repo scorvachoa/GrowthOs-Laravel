@@ -55,6 +55,16 @@ return [
         'model_id' => env('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2'),
     ],
 
+    // Proveedores de IA aún no habilitados (ver config/ai.php). Se dejan
+    // declarados para que el respaldo del .env funcione cuando se activen.
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+    ],
+
+    'anthropic' => [
+        'api_key' => env('ANTHROPIC_API_KEY'),
+    ],
+
     'deepl' => [
         'api_key' => env('DEEPL_API_KEY'),
     ],

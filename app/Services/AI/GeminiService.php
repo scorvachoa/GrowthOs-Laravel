@@ -2,13 +2,13 @@
 
 namespace App\Services\AI;
 
-use Illuminate\Support\Facades\Http;
+use App\Models\AiCredential;
+use App\Services\AI\Contracts\AiProvider;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class GeminiService
 {
-    private const MODEL_NAME = 'gemini-2.5-flash';
-
     private const REQUEST_TIMEOUT = 15;
 
     /** Límite total (segundos) de generateContent: con la UI síncrona, el peor caso no debe superarlo. */
@@ -16,40 +16,52 @@ class GeminiService
 
     private const MAX_RETRIES_PER_KEY = 2;
 
-    private array $keys;
+    /**
+     * Contexto explícito para procesos sin usuario autenticado (consola).
+     * En web se deja null y el resolver usa la empresa activa del usuario.
+     */
+    private ?int $organizationId = null;
 
-    private int $totalKeys;
+    public function __construct(
+        protected AiKeyResolver $resolver,
+        protected AiProviderRegistry $registry,
+    ) {}
 
-    private int $currentIndex = 0;
-
-    public function __construct()
+    public function forOrganization(?int $organizationId): static
     {
-        $this->keys = config('services.gemini.api_keys', []);
-        $this->totalKeys = count($this->keys);
+        $this->organizationId = $organizationId;
 
-        if ($this->totalKeys === 0) {
-            throw new \RuntimeException(
-                'Configura GEMINI_API_KEY, GEMINI_KEY_1, etc. en el archivo .env.'
-            );
-        }
+        return $this;
     }
 
     public function generateContent(string $prompt): string
     {
+        $keys = $this->resolver->keysFor('gemini', null, $this->organizationId);
+
+        if ($keys === []) {
+            throw new \RuntimeException(
+                'No hay claves de Gemini configuradas. Añade tu clave en Generador IA → Claves o pide a un administrador que configure la clave de la empresa.'
+            );
+        }
+
+        $provider = $this->registry->forProvider('gemini');
         $errors = [];
         $deadline = microtime(true) + self::TOTAL_DEADLINE;
 
-        for ($attempt = 0; $attempt < $this->totalKeys; $attempt++) {
+        foreach ($keys as $index => $keyRef) {
             if (microtime(true) >= $deadline) {
                 break;
             }
 
-            $key = $this->nextKey();
             try {
-                return $this->callWithRetry($prompt, $key, $deadline);
-            } catch (\Exception $e) {
+                $content = $this->callWithRetry($provider, $prompt, $keyRef->key, $deadline);
+                $this->registerSuccess($keyRef);
+
+                return $content;
+            } catch (\Throwable $e) {
                 $errorType = $this->isRateLimitError($e) ? 'rate-limit' : get_class($e);
-                $errors[] = "key #{$this->currentIndex}: {$errorType}";
+                $errors[] = 'key #'.($index + 1).": {$errorType}";
+                $this->registerFailure($keyRef, $e);
                 Log::warning("Gemini key failed: {$e->getMessage()}");
 
                 continue;
@@ -60,8 +72,12 @@ class GeminiService
         throw new \RuntimeException("No fue posible generar contenido con las API keys disponibles. {$details}");
     }
 
-    private function callWithRetry(string $prompt, string $key, float $deadline): string
-    {
+    private function callWithRetry(
+        AiProvider $provider,
+        string $prompt,
+        string $key,
+        float $deadline
+    ): string {
         $lastError = null;
 
         for ($retry = 0; $retry < self::MAX_RETRIES_PER_KEY; $retry++) {
@@ -75,8 +91,8 @@ class GeminiService
                     (int) ceil($deadline - microtime(true))
                 ));
 
-                return $this->callGemini($prompt, $key, $timeout);
-            } catch (\Exception $e) {
+                return $provider->generate($prompt, $key, $timeout);
+            } catch (\Throwable $e) {
                 $lastError = $e;
                 if ($retry < self::MAX_RETRIES_PER_KEY - 1) {
                     $sleepMicros = 300000 * ($retry + 1);
@@ -93,61 +109,43 @@ class GeminiService
         );
     }
 
-    private function callGemini(string $prompt, string $apiKey, int $timeout): string
+    /**
+     * Estado de la clave en el panel (no dispara eventos ni auditoría).
+     */
+    private function registerSuccess(KeyRef $keyRef): void
     {
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.self::MODEL_NAME.':generateContent';
-
-        $response = Http::timeout($timeout)
-            ->withHeaders([
-                'x-goog-api-key' => $apiKey,
-            ])
-            ->post($url, [
-                'contents' => [
-                    ['parts' => [['text' => $prompt]]],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.85,
-                    'topP' => 0.95,
-                    'maxOutputTokens' => 4096,
-                ],
-            ]);
-
-        if ($response->failed()) {
-            $status = $response->status();
-            $body = $response->body();
-
-            // Logueamos el body completo para diagnóstico, pero NUNCA lo incluimos
-            // en la excepción: el mensaje llega al cliente y filtraría el prompt,
-            // IDs de proyecto internos, etc. El status sí se conserva porque
-            // isRateLimitError() lo usa para clasificar 429/retry.
-            Log::warning('Gemini API error', [
-                'status' => $status,
-                'model' => self::MODEL_NAME,
-                'body' => mb_substr($body, 0, 2000),
-            ]);
-
-            throw new \RuntimeException("Gemini API error ({$status})");
-        }
-
-        $data = $response->json();
-        $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
-
-        if ($text === null) {
-            throw new \RuntimeException('Gemini devolvió una respuesta vacía.');
-        }
-
-        return trim($text);
+        $this->updateCredential($keyRef, [
+            'last_used_at' => now(),
+            'last_status' => AiCredential::STATUS_OK,
+            'last_error' => null,
+            'last_checked_at' => now(),
+        ]);
     }
 
-    private function nextKey(): string
+    private function registerFailure(KeyRef $keyRef, \Throwable $e): void
     {
-        $key = $this->keys[$this->currentIndex];
-        $this->currentIndex = ($this->currentIndex + 1) % $this->totalKeys;
-
-        return $key;
+        $this->updateCredential($keyRef, [
+            'last_status' => $this->isRateLimitError($e)
+                ? AiCredential::STATUS_RATE_LIMIT
+                : AiCredential::STATUS_ERROR,
+            'last_error' => Str::limit($e->getMessage(), 240),
+            'last_checked_at' => now(),
+        ]);
     }
 
-    private function isRateLimitError(\Exception $e): bool
+    private function updateCredential(KeyRef $keyRef, array $values): void
+    {
+        if (! $keyRef->isFromPanel()) {
+            return;
+        }
+
+        AiCredential::query()
+            ->withoutGlobalScope('organization')
+            ->whereKey($keyRef->credentialId)
+            ->update($values + ['updated_at' => now()]);
+    }
+
+    private function isRateLimitError(\Throwable $e): bool
     {
         $message = mb_strtolower($e->getMessage());
         $markers = ['429', 'rate', 'quota', 'resource_exhausted', 'too many requests'];
