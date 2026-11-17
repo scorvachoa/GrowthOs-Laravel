@@ -12,7 +12,6 @@ use App\Services\AI\AiProviderRegistry;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
 
 class AiCredentialController extends Controller
 {
@@ -20,51 +19,6 @@ class AiCredentialController extends Controller
         protected AiProviderRegistry $registry,
         protected AiKeyResolver $resolver,
     ) {}
-
-    public function index()
-    {
-        $user = Auth::user();
-        $this->authorize('viewAny', AiCredential::class);
-
-        $organizationId = $user->activeOrganizationId();
-        abort_if(! $organizationId, 403);
-
-        $credentials = AiCredential::query()
-            ->where('organization_id', $organizationId)
-            ->orderBy('provider')
-            ->orderBy('slot')
-            ->get();
-
-        $myKeys = $credentials
-            ->where('owner_type', AiCredential::OWNER_USER)
-            ->where('owner_id', $user->getKey())
-            ->values()
-            ->map->toPanelArray();
-
-        $canManageCompany = $user->can('edit empresa');
-
-        $companyKeys = $canManageCompany
-            ? $credentials->where('owner_type', AiCredential::OWNER_ORGANIZATION)->values()->map->toPanelArray()
-            : [];
-
-        $envFallback = [];
-        foreach ($this->registry->catalog() as $provider) {
-            $path = config("ai.providers.{$provider['id']}.env_keys");
-            $envFallback[$provider['id']] = $provider['enabled'] && $path
-                ? ! empty(config($path))
-                : false;
-        }
-
-        return Inertia::render('AI/Keys', [
-            'providers' => $this->registry->catalog(),
-            'max_slots' => (int) config('ai.max_keys_per_provider', 5),
-            'my_keys' => $myKeys,
-            'company_keys' => $companyKeys,
-            'can_create_own' => $user->can('createOwn', AiCredential::class),
-            'can_manage_company' => $canManageCompany,
-            'env_fallback' => $envFallback,
-        ]);
-    }
 
     public function store(StoreAiCredentialRequest $request)
     {

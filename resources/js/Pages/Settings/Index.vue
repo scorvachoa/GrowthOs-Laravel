@@ -5,7 +5,7 @@ import { usePermissions } from '@/Composables/usePermissions'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
-import { ToggleLeft, Clock, Eye, BarChart3, Monitor } from 'lucide-vue-next'
+import { ToggleLeft, Clock, Eye, BarChart3, Monitor, KeyRound } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 const canEdit = (section) => can(section)
@@ -314,6 +314,31 @@ function submit() {
                     </PrimaryButton>
                 </div>
             </form>
+
+            <!-- Claves de API: IA e integraciones externas -->
+            <div v-if="can('generate ai') || can('edit empresa') || can('configure youtube')"
+                class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900">
+                        <KeyRound class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Claves de API</h2>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">IA, YouTube, Facebook, ElevenLabs y DeepL sin tocar el .env</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    <p class="flex-1 text-sm text-gray-600 dark:text-gray-300">
+                        Cada usuario puede usar sus propias claves de IA y de voz/traducción. Las de la empresa cubren a quien no tenga una.
+                    </p>
+                    <button type="button" @click="router.get('/settings/keys')"
+                        class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center justify-center gap-2">
+                        <KeyRound class="w-4 h-4" />
+                        Administrar claves
+                    </button>
+                </div>
+            </div>
         </div>
     </AppLayout>
 </template>

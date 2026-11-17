@@ -13,8 +13,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * CRUD del panel de claves de IA (/ai/keys): claves personales y de la empresa,
- * permisos, límite de huecos y que el secreto nunca salga del servidor.
+ * CRUD del panel de claves de IA (/settings/keys): claves personales y de la
+ * empresa, permisos, límite de huecos y que el secreto nunca salga del servidor.
  */
 class AiCredentialPanelTest extends TestCase
 {
@@ -51,28 +51,35 @@ class AiCredentialPanelTest extends TestCase
         AiCredential::factory()->forOrganization($this->org, 1)->create(['label' => 'De la empresa']);
 
         $this->actingAs($this->admin)
-            ->get('/ai/keys')
+            ->get('/settings/keys')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('AI/Keys')
-                ->where('can_create_own', true)
-                ->where('can_manage_company', true)
-                ->has('my_keys', 1)
-                ->where('my_keys.0.label', 'Mía')
-                ->has('company_keys', 1)
-                ->where('company_keys.0.label', 'De la empresa')
-                ->has('providers', 3)
-                ->where('max_slots', 5));
+                ->component('Settings/Keys')
+                ->where('ai.can_create_own', true)
+                ->where('ai.can_manage_company', true)
+                ->has('ai.my_keys', 1)
+                ->where('ai.my_keys.0.label', 'Mía')
+                ->has('ai.company_keys', 1)
+                ->where('ai.company_keys.0.label', 'De la empresa')
+                ->has('ai.providers', 3)
+                ->where('ai.max_slots', 5));
 
         $this->actingAs($this->employee)
-            ->get('/ai/keys')
+            ->get('/settings/keys')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('AI/Keys')
-                ->where('can_create_own', true)
-                ->where('can_manage_company', false)
-                ->has('my_keys', 0)
-                ->has('company_keys', 0));
+                ->component('Settings/Keys')
+                ->where('ai.can_create_own', true)
+                ->where('ai.can_manage_company', false)
+                ->has('ai.my_keys', 0)
+                ->has('ai.company_keys', 0));
+    }
+
+    public function test_the_legacy_ai_keys_url_redirects_to_the_unified_panel(): void
+    {
+        $this->actingAs($this->admin)
+            ->get('/ai/keys')
+            ->assertRedirect('/settings/keys');
     }
 
     public function test_disabled_providers_do_not_advertise_an_env_fallback(): void
@@ -83,12 +90,12 @@ class AiCredentialPanelTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)
-            ->get('/ai/keys')
+            ->get('/settings/keys')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('env_fallback.gemini', true)
-                ->where('env_fallback.openai', false)
-                ->where('env_fallback.anthropic', false));
+                ->where('ai.env_fallback.gemini', true)
+                ->where('ai.env_fallback.openai', false)
+                ->where('ai.env_fallback.anthropic', false));
     }
 
     public function test_a_user_can_store_their_own_key_encrypted(): void
@@ -134,7 +141,7 @@ class AiCredentialPanelTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($this->employee)
-            ->get('/ai/keys')
+            ->get('/settings/keys')
             ->assertOk()
             ->assertDontSee($key);
 

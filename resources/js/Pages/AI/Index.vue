@@ -288,7 +288,7 @@ async function copyText(text, emptyMessage, successMessage) {
         <div class="space-y-6">
             <!-- Header -->
             <PageHeader title="Generador de guiones" subtitle="Genera guiones, copy y frases para YouTube Shorts con Gemini IA" :icon="Sparkles">
-                <button @click="router.get('/ai/keys')"
+                <button @click="router.get('/settings/keys')"
                     class="shrink-0 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2 shadow-sm">
                     <KeyRound class="w-4 h-4" />
                     Claves

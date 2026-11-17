@@ -732,7 +732,7 @@ function disconnectFacebook() {
                             Cada usuario puede usar sus propias claves. Las de la empresa cubren a quien no tenga una,
                             y hoy se usan hasta <strong>5 claves</strong> por proveedor.
                         </p>
-                        <button @click="router.get('/ai/keys')"
+                        <button @click="router.get('/settings/keys')"
                             class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center justify-center gap-2">
                             <Key class="w-4 h-4" />
                             Administrar claves

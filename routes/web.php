@@ -23,6 +23,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportHistoryController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\Settings\ApiKeyController;
+use App\Http\Controllers\Settings\IntegrationCredentialController;
 use App\Http\Controllers\TaskReportController;
 use App\Http\Controllers\TaskShareController;
 use App\Http\Controllers\UserController;
@@ -217,10 +219,22 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::post('/ai/copy-phrases', [PhrasesController::class, 'generateWithCopy'])->middleware(['can:generate ai', 'quota:ai.copy-phrases', 'throttle:10,1'])->name('ai.copy-phrases');
     Route::post('/ai/create-task', [AIController::class, 'createTask'])->middleware(['can:generate ai', 'quota:ai.create-task', 'throttle:10,1'])->name('ai.create-task');
 
-    // Claves de IA: personales (generate ai) y de la empresa (edit empresa).
-    Route::get('/ai/keys', [AiCredentialController::class, 'index'])
-        ->middleware('permission.any:generate ai,edit empresa')
-        ->name('ai.keys');
+    // Panel unificado de claves de API: IA + integraciones externas.
+    Route::get('/settings/keys', [ApiKeyController::class, 'index'])
+        ->middleware('permission.any:generate ai,edit empresa,configure youtube')
+        ->name('settings.keys');
+    Route::post('/settings/keys/integrations', [IntegrationCredentialController::class, 'store'])
+        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->name('settings.keys.integrations.store');
+    Route::delete('/settings/keys/integrations/{credential}', [IntegrationCredentialController::class, 'destroy'])
+        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->name('settings.keys.integrations.destroy');
+    Route::post('/settings/keys/integrations/{credential}/test', [IntegrationCredentialController::class, 'test'])
+        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->name('settings.keys.integrations.test');
+
+    // Claves de IA: las escrituras siguen aquí; la lectura vive en /settings/keys.
+    Route::get('/ai/keys', fn () => redirect()->route('settings.keys'))->name('ai.keys');
     Route::post('/ai/keys', [AiCredentialController::class, 'store'])
         ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('ai.keys.store');

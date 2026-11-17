@@ -7,6 +7,7 @@ use App\Models\Channel;
 use App\Models\ExtraTask;
 use App\Models\GeneratedVideo;
 use App\Models\Idea;
+use App\Models\IntegrationCredential;
 use App\Models\Organization;
 use App\Models\ReportHistory;
 use App\Models\User;
@@ -18,6 +19,7 @@ use App\Policies\ChannelPolicy;
 use App\Policies\ExtraTaskPolicy;
 use App\Policies\GeneratedVideoPolicy;
 use App\Policies\IdeaPolicy;
+use App\Policies\IntegrationCredentialPolicy;
 use App\Policies\OrganizationPolicy;
 use App\Policies\ReportHistoryPolicy;
 use App\Policies\UserPolicy;
@@ -52,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ReportHistory::class, ReportHistoryPolicy::class);
         Gate::policy(WorkSession::class, WorkSessionPolicy::class);
         Gate::policy(AiCredential::class, AiCredentialPolicy::class);
+        Gate::policy(IntegrationCredential::class, IntegrationCredentialPolicy::class);
 
         DatabaseNotification::observe(NotificationObserver::class);
     }
