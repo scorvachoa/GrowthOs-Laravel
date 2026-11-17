@@ -310,6 +310,58 @@ class AiCredentialPanelTest extends TestCase
         $this->assertNotNull($credential->last_error);
     }
 
+    public function test_testing_a_rate_limited_key_marks_it_as_rate_limit(): void
+    {
+        $credential = AiCredential::factory()->forUser($this->employee, 1)->create([
+            'key_encrypted' => 'AIzaSyRateLimited1234567890abcdefgh',
+        ]);
+
+        Http::fake(['*' => Http::response(['error' => ['code' => 429]], 429)]);
+
+        $this->actingAs($this->employee)
+            ->post("/ai/keys/{$credential->id}/test")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $credential->refresh();
+        $this->assertSame(AiCredential::STATUS_RATE_LIMIT, $credential->last_status);
+    }
+
+    public function test_a_provider_that_is_not_available_yet_cannot_be_tested(): void
+    {
+        $credential = AiCredential::factory()->forUser($this->employee, 1)->create([
+            'provider' => 'openai',
+            'key_encrypted' => 'sk-pending-1234567890abcdefghijklmn',
+        ]);
+
+        Http::preventStrayRequests();
+
+        $this->actingAs($this->employee)
+            ->post("/ai/keys/{$credential->id}/test")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame(AiCredential::STATUS_UNTESTED, $credential->fresh()->last_status);
+    }
+
+    public function test_testing_a_key_does_not_write_to_the_activity_log(): void
+    {
+        $credential = AiCredential::factory()->forUser($this->employee, 1)->create([
+            'key_encrypted' => 'AIzaSyQuietKey1234567890abcdefghij',
+        ]);
+
+        Http::fake(['*' => Http::response(['models' => []])]);
+
+        $before = DB::table('activity_log')->count();
+
+        $this->actingAs($this->employee)
+            ->post("/ai/keys/{$credential->id}/test")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame($before, DB::table('activity_log')->count());
+    }
+
     public function test_keys_from_another_company_are_out_of_reach(): void
     {
         $otherOrg = Organization::factory()->create();

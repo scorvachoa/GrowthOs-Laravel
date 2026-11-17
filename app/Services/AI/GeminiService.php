@@ -68,7 +68,7 @@ class GeminiService
 
                 return $content;
             } catch (\Throwable $e) {
-                $errorType = $this->isRateLimitError($e) ? 'rate-limit' : get_class($e);
+                $errorType = AiErrorClassifier::isRateLimit($e) ? 'rate-limit' : get_class($e);
                 $errors[] = 'key #'.($index + 1).": {$errorType}";
                 $this->registerFailure($keyRef, $e);
                 Log::warning("Gemini key failed: {$e->getMessage()}");
@@ -134,7 +134,7 @@ class GeminiService
     private function registerFailure(KeyRef $keyRef, \Throwable $e): void
     {
         $this->updateCredential($keyRef, [
-            'last_status' => $this->isRateLimitError($e)
+            'last_status' => AiErrorClassifier::isRateLimit($e)
                 ? AiCredential::STATUS_RATE_LIMIT
                 : AiCredential::STATUS_ERROR,
             'last_error' => Str::limit($e->getMessage(), 240),
@@ -152,18 +152,5 @@ class GeminiService
             ->withoutGlobalScope('organization')
             ->whereKey($keyRef->credentialId)
             ->update($values + ['updated_at' => now()]);
-    }
-
-    private function isRateLimitError(\Throwable $e): bool
-    {
-        $message = mb_strtolower($e->getMessage());
-        $markers = ['429', 'rate', 'quota', 'resource_exhausted', 'too many requests'];
-        foreach ($markers as $marker) {
-            if (str_contains($message, $marker)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

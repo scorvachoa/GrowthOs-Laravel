@@ -127,6 +127,7 @@ function destroy() {
                     <span> · </span>
                     <span v-if="credential.last_used_at">Usada {{ timeAgo(credential.last_used_at) }}</span>
                     <span v-else>Sin usar todavía</span>
+                    <span v-if="credential.last_checked_at"> · Probada {{ timeAgo(credential.last_checked_at) }}</span>
                 </p>
                 <p v-else class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                     Hueco libre para {{ providerLabel || provider }}.

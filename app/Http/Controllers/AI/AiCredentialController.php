@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAiCredentialRequest;
 use App\Http\Requests\UpdateAiCredentialRequest;
 use App\Models\AiCredential;
+use App\Services\AI\AiErrorClassifier;
 use App\Services\AI\AiKeyResolver;
 use App\Services\AI\AiProviderRegistry;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -149,6 +150,10 @@ class AiCredentialController extends Controller
     {
         $this->authorize('update', $credential);
 
+        if (! $this->registry->isEnabled($credential->provider)) {
+            return back()->with('error', 'Ese proveedor todavía no está disponible.');
+        }
+
         try {
             $plainKey = (string) $credential->key_encrypted;
         } catch (DecryptException $e) {
@@ -165,6 +170,13 @@ class AiCredentialController extends Controller
             return back()->with('success', 'La clave funciona correctamente.');
         } catch (\Throwable $e) {
             report($e);
+
+            if (AiErrorClassifier::isRateLimit($e)) {
+                $this->markStatus($credential, AiCredential::STATUS_RATE_LIMIT, $e->getMessage());
+
+                return back()->with('error', 'La clave responde pero alcanzó el límite de uso del proveedor. Inténtalo más tarde.');
+            }
+
             $this->markStatus($credential, AiCredential::STATUS_INVALID, $e->getMessage());
 
             return back()->with('error', 'La clave no es válida: '.$e->getMessage());
