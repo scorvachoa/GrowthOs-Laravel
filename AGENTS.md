@@ -27,6 +27,7 @@ External platform integrations live in per-provider subfolders (`AI/`, `YouTube/
 - **WorkGroupPolicy** — `view` con `view empresa` + empresa; `create/update/delete` con `edit empresa` + empresa; un Super Admin sin empresa activa conserva acceso global. Los grupos se administran dentro de `/company` (no hay permisos nuevos).
 - **GeneratedVideoPolicy** — privacidad por usuario (scope `OwnedByUser`): `view/delete/download` sólo del dueño, salvo Super Admin (global); el controlador usa `baseQuery()` antes del `Gate` para devolver 404 (no 403) si el registro no entra en el scope.
 - **ReportHistoryPolicy** — `viewAny` + `viewAll` (reportes de toda la empresa) y `download`/`delete` con permiso + empresa + propiedad/manager.
+- **AiCredentialPolicy** — `viewAny` con `generate ai` **o** `edit empresa`; `createOwn` con `generate ai`; `createCompany` con `edit empresa`; `view/update/delete` = misma empresa + (dueño de la clave personal con `generate ai` | `edit empresa` para las de la empresa). Sin permisos nuevos: reutiliza los existentes.
 - **UserPolicy / OrganizationPolicy** — un Super Admin sólo puede ser editado/borrado por otro Super Admin; org-scoped.
 - **Sharing:** no existe `TaskSharePolicy` — la autorización vive en `TaskShareController` (sólo el creador comparte/deshace; aceptar/rechazar sólo el destinatario) y en las reglas de shares de `VideoTaskPolicy`/`ExtraTaskPolicy`.
 
@@ -101,8 +102,8 @@ app/
 │   ├── Middleware/      # HandleInertiaRequests, SecurityHeaders, CheckQuota, EnsureSubscriptionActive, EnsureAnyPermission
 │   └── Requests/       # Form request validation
 ├── Notifications/      # TaskSharedNotification (database+mail)
-├── Models/             # Eloquent models (17 total)
-├── Policies/           # 9 policies + Concerns/ChecksTenant (tenancy compartida)
+├── Models/             # Eloquent models (18 total)
+├── Policies/           # 11 policies + Concerns/ChecksTenant (tenancy compartida)
 ├── Services/           # Business logic (platform subfolders: AI/, YouTube/, Facebook/)
 ├── Support/            # WorkBlocks (block time logic)
 └── Traits/             # BelongsToOrganization, OwnedByUser, SharedWithUser, InheritsCreatorWorkGroup
@@ -113,7 +114,7 @@ resources/js/
 │   ├── Modals/         # Modal, ConfirmDelete
 │   ├── Navigation/     # Sidebar, SidebarItem, Topbar, CommandPalette (Ctrl+K)
 │   ├── UI/             # StatCard, Pagination, FlashMessage, ErrorModal, PrimaryButton
-│   └── AI/             # UseTaskModal
+│   └── AI/             # UseTaskModal, AiKeySlot
 ├── Composables/        # useTheme, usePermissions, useNavigation, useDebounce, useCopyFeedback, useFormat, useModalA11y, useTimeAgo, useMessagesInbox, useCommentThreads, useSocialHub
 ├── config/
 │   ├── navigation.js   # Sidebar menu definition
@@ -145,6 +146,7 @@ resources/js/
 | SocialConnection | social_connections | BelongsToOrganization | — | provider, page_id, page_name, page_picture, access_token (encrypted), user_token (encrypted, long-lived 60d user token), expires_at (user-token expiry), meta (JSON) |
 | TaskShare | task_sharings | — (estampa `organization_id` en el hook `creating`; **sin scope de lectura por org**) | shareable() (morphTo VideoTask/ExtraTask), sharedWithUser(), sharedByUser(), organization() | shareable_type, shareable_id, organization_id, shared_with_user_id, shared_by_user_id, accepted_at, role (`reader`\|`editor`); helper `isAccepted()` |
 | UsageEvent | usage_events | BelongsToOrganization, HasFactory | user() | organization_id, user_id, event (p.ej. `ai.generate`), quantity, metadata; índice (organization_id, event, created_at) para agregados mensuales |
+| AiCredential | ai_credentials | BelongsToOrganization, LogsActivity | organization(), user() (`owner_id`), creator() (`created_by`) | organization_id, owner_type (`organization`\|`user`), owner_id (**0** en la clave de empresa), provider, slot (1–5), label, key_encrypted (cast `encrypted`, `$hidden`), key_hint, is_active, last_used_at, last_status (`untested\|ok\|invalid\|rate_limit\|error`), last_error, last_checked_at, created_by; único (organization_id, owner_type, owner_id, provider, slot). La auditoría registra provider/owner/slot/label/is_active, **nunca** el secreto |
 | PlatformSettings | platform_settings | — (fila única `id = 1`, sin tenancy) | — | platform_name, support_email, default_trial_days, quota_mode (nullable), safety_ceiling (nullable); helpers estáticos `current()`, `name()`, `supportEmail()`, `defaultTrialDays()`, `quotaMode()`, `safetyCeiling()`; `MAX_TRIAL_DAYS = 365`. Los ajustes de cuota nullable heredan `config/quotas.php`; `default_trial_days = 0` ⇒ alta directa como `active`. `current()` tolera la tabla inexistente (pre-migración) devolviendo defaults |
 | OrganizationSubscriptionEvent | organization_subscription_events | BelongsToOrganization | organization(), causedBy() (`caused_by`) | organization_id, caused_by, type (`created\|trial_started\|trial_expired\|plan_changed\|suspended\|reactivated`), from_plan/to_plan, from_status/to_status, trial_ends_at, note; `toPanelArray()` comparte la representación con el panel de suscripciones y la ficha de empresa |
 
@@ -162,6 +164,10 @@ resources/js/
 | `RoleProvisioningService` | `ensureDefaultsFor(orgId)`, `ensureRoleFor(orgId, name)`, `resolveFor(orgId, name)` | Single source of the 41-permission catalog and default roles (Super Admin global / Admin 37 perms / Employee 0). Used by seeder, registration, `CompanyController::store`, `UserService` and the `2026_10_07_000001` backfill migration (unique index `organization_id+name+guard_name` on `roles`) |
 | `IdeaService` | `list(channelId, search, sort)` | Collection of ideas ordered by used status + sort |
 | `ReportService` | `generateAndSave(scope, start, title, days, company, systemName)`, `buildDayGroups(...)` | Saves PDF to the **private** `local` disk (`reports/`, never web-servible), returns filename. `buildDayGroups` agrupa las observaciones de cada día y, si hay más de una (una por usuario), las prefija con el nombre del autor; compara `task_date` contra strings `Y-m-d` (no `Carbon` con hora) para que MySQL y SQLite se comporten igual |
+| `AI\AiKeyResolver` | `keysFor(provider, user?, orgId?)`, `keysForOrganization(orgId, provider)`, `flush()` | Resuelve las claves de IA en orden **usuario → empresa → `.env`** (memo por request, se limpia en cada escritura del panel). Una fila con `key_encrypted` ilegible (APP_KEY rotada) se marca `invalid` y se salta en vez de romper la petición |
+| `AI\GeminiService` | `generateContent(prompt)`, `forOrganization(orgId)` | Fachada de Gemini: rota las claves del resolver con reintentos y deadline de 20 s, y anota `last_used_at`/`last_status` (`ok\|rate_limit\|error`) en la fila usada. Ya no lanza en el constructor si faltan claves: el error aparece al generar con un mensaje accionable |
+| `AI\AiProviderRegistry` | `catalog()`, `forProvider(id)`, `isEnabled(id)` | Catálogo visible en el panel; Gemini está activo y OpenAI/Anthropic aparecen como "Próximamente" (`ai.providers.*.enabled`). Sumar un proveedor = implementar `Contracts\AiProvider`, registrarlo aquí y activar el flag |
+| `AI\AiRequestContext` | `set(orgId)`, `organizationId()`, `forget()` | Singleton con la empresa para procesos **sin usuario** (cron `ideas:generate`); `GeminiService` lo usa cuando no hay usuario autenticado |
 | `YouTube\YouTubeService` | — | Channel stats from YouTube Data API v3 |
 | `YouTube\AutoPublishService` | `publishLiveScheduled()` | Auto-publishes "scheduled" tasks whose video is already live |
 | `YouTube\CommentsService` | `channelThreads(channel, limit)`, `channelAvatars(ids)` | Latest comment threads + channel avatar thumbnails (API key) |
@@ -187,6 +193,7 @@ All authenticated routes are under `Route::middleware('auth')` in `routes/web.ph
 - `/planning/observation` (`GET ?fecha=`, `POST`) — nota **privada por usuario y día**: tanto la lectura (`PlanningController::getObservation`) como `observations_map` del snapshot filtran `created_by = Auth::id()` sin excepción de rol (ni un Admin lee la nota de otro). Índice único `(organization_id, task_date, created_by)`
 - `/tasks/{id}/*` individually permissioned (create, edit, delete); legacy `/video-tasks*` and `/extra-tasks*` only kept as GET redirects. Las rutas anidadas de sesiones (`PATCH|DELETE /tasks/{videoTask}/sessions/{session}`) además exigen que la sesión pertenezca a la tarea de la URL (`abort_unless(..., 404)`), no sólo autorización sobre la tarea
 - `/ai/*` throttled at 10 requests/minute for generation endpoints; all generation endpoints (`ai/*`, `tasks/generate-*`, `tasks/translate*`, `ideas/generate`) también llevan `quota:{event}` (ver "Suscripción y cuotas")
+- `/ai/keys` (+ `POST /ai/keys`, `PUT|DELETE /ai/keys/{credential}`, `POST /ai/keys/{credential}/test`) — panel de claves de IA (`AI\AiCredentialController`, `AI/Keys.vue`): "Mis claves" (cualquiera con `generate ai`) y "Claves de la empresa" (con `edit empresa`). Rutas con `permission.any:generate ai,edit empresa` + `throttle:10,1` y `AiCredentialPolicy` en el controlador (cada usuario sólo toca las suyas; la empresa exige misma org + `edit empresa`). `store` rechaza huecos ocupados y proveedores no habilitados; `test` valida contra el proveedor (`/v1beta/models`, sin tokens) y distingue `invalid` de `rate_limit`. Entradas: botón "Claves" en `/ai` y tarjeta en `/company`
 - `/subscription/blocked` — página Inertia de cuenta bloqueada (`Subscription/Blocked`); los usuarios con org suspendida/expirada son redirigidos aquí por el middleware `subscription` (exento: Super Admin, logout, `profile.*`); trial vencido se detecta en-request
 - `/admin` (+ `/admin/companies`, `show`, `PATCH .../suspend|activate|plan`) — consola de plataforma bajo `prefix('admin')` + `role:Super Admin`; dashboard global (`PlatformDashboardService`) y listado/detalle de empresas con `users_count`, estado efectivo, plan, `usage_this_month`, usuarios y actividad. Suspend/activate/setPlan auditados con activity log estampado con `organization_id` y registrados en el historial de suscripciones (aceptan `note` opcional ≤500). En `setPlan` la fecha de trial se guarda como fin del día elegido y, si la empresa estaba `expired` con trial futuro, vuelve a `trial`. `/admin/organizations` queda como redirect a `/admin/companies` por compatibilidad. `/admin/billing|support|roles` renderizan `Admin/ComingSoon` (F5+). `/company/switch` acepta `go_to_dashboard` y `/company/platform` borra la empresa activa
 - `/admin/settings` — `GET|PUT` (`Admin\SettingsController`, `Admin/Settings.vue`): configuración global de plataforma en `platform_settings` (fila única). Identidad (`platform_name` usada por el `Sidebar`, `support_email` mostrada en `Subscription/Blocked`), alta de empresas (`default_trial_days`: 0 = activa, N = trial de N días con `trial_ends_at` a fin del día) y cuotas (`quota_mode` y `safety_ceiling` nullable — vacío hereda `config/quotas.php` — con badge del valor efectivo y lista read-only de `quotas.limits`). El `PUT` loguea `admin.platform.settings_updated` en el canal `admin` y devuelve flash `success`, o `info` si no hubo cambios. La prop Inertia `platform` (`name`, `support_email`) se comparte desde `HandleInertiaRequests`
@@ -311,6 +318,9 @@ Channels have `locales` (JSON array, one or many) and each task stores its own `
 ### Graph API attachments (2026)
 `attachments{type}` and `attachments{media{type}}` no longer exist ("Tried accessing nonexisting field (type)"). Use `attachments{media{source},media_type}` — `media_type === 'video'` identifies video posts/reels and `media.source` is a directly playable mp4 URL (used by `PageService::mapPosts` → `is_video`/`video_url`, embedded in `PostPreviewModal`).
 
+### Claves de IA (`ai_credentials`)
+Se administran desde `/ai/keys` (personales) y `/company` (de la empresa). Orden de resolución: **usuario → empresa → `.env`**; el `.env` (`GEMINI_API_KEY`, `GEMINI_KEY_1..4`) queda sólo como respaldo y se puede vaciar cuando la empresa ya tenga claves. La clave de empresa usa `owner_id = 0` porque MySQL permite duplicados en un índice único cuando hay `NULL`; el `provider` y el `slot` (1–5) completan la unicidad. El secreto va con cast `encrypted` (depende de `APP_KEY`) y `$hidden`: al rotar `APP_KEY` el resolver captura `DecryptException`, marca la fila `invalid` y sigue con la siguiente clave (nunca un 500). Cualquier consulta/servicio nuevo que use IA debe pasar por `AiKeyResolver` (vía `GeminiService`) para no saltarse la jerarquía ni la rotación. En consola el contexto de empresa se declara con `AiRequestContext` (lo hace `ideas:generate`); sin usuario y sin contexto sólo se ven las claves de empresa de la org activa y el `.env`. La auditoría excluye `key_encrypted` y `key_hint` no revela el secreto.
+
 ### Organization IDs
 - Admin/Employee roles have `organization_id` set in roles table
 - Super Admin role has `organization_id = null` (global)
@@ -330,6 +340,7 @@ php artisan migrate
 php artisan db:seed
 php artisan permission:cache-reset   # After permission changes
 php artisan tasks:publish-scheduled  # Auto-publish "scheduled" tasks already live on YouTube (also scheduled every 15 min)
+php artisan ai:import-env-keys {organization}  # Copia las claves GEMINI_* del .env a los huecos de la empresa (--provider=gemini --dry-run)
 php artisan subscriptions:sync-expired  # Persiste `expired` en empresas con trial vencido + evento de historial (también diario 00:15)
 ./vendor/bin/pint                     # PHP formatting
 php artisan test                      # PHPUnit
