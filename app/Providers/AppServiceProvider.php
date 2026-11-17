@@ -24,6 +24,7 @@ use App\Policies\UserPolicy;
 use App\Policies\VideoTaskPolicy;
 use App\Policies\WorkSessionPolicy;
 use App\Services\AI\AiRequestContext;
+use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AiRequestContext::class);
+        $this->app->singleton(IntegrationKeyResolver::class);
     }
 
     public function boot(): void
