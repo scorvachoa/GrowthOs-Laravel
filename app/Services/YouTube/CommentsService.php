@@ -3,6 +3,7 @@
 namespace App\Services\YouTube;
 
 use App\Models\Channel;
+use App\Services\Integrations\IntegrationKeyResolver;
 use Google\Client;
 use Google\Service\YouTube;
 use Illuminate\Support\Facades\Log;
@@ -13,9 +14,9 @@ class CommentsService
 
     protected ?YouTube $youtube = null;
 
-    public function __construct()
+    public function __construct(protected IntegrationKeyResolver $keys)
     {
-        $apiKey = config('services.youtube.api_key');
+        $apiKey = $this->keys->value('youtube', 'api_key');
         if (! $apiKey) {
             return;
         }

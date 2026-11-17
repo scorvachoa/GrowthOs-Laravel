@@ -3,6 +3,7 @@
 namespace App\Services\Facebook;
 
 use App\Models\SocialConnection;
+use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -11,7 +12,10 @@ use Throwable;
 
 class AuthService
 {
-    public function __construct(private readonly GraphClient $graph) {}
+    public function __construct(
+        private readonly GraphClient $graph,
+        private readonly IntegrationKeyResolver $keys,
+    ) {}
 
     public function connect(string $token, int $orgId): SocialConnection
     {
@@ -20,7 +24,7 @@ class AuthService
             ->where('provider', 'facebook')
             ->first();
 
-        $longLived = $this->exchangeLongLived($token);
+        $longLived = $this->exchangeLongLived($token, $orgId);
         $effectiveToken = $longLived['token'] ?? $token;
 
         try {
@@ -85,10 +89,10 @@ class AuthService
      * token cannot be exchanged (e.g. it is already a Page token) or Graph
      * rejects it — the caller then falls back to the original token.
      */
-    private function exchangeLongLived(string $token): ?array
+    private function exchangeLongLived(string $token, ?int $organizationId = null): ?array
     {
-        $clientId = config('services.facebook.client_id');
-        $clientSecret = config('services.facebook.client_secret');
+        $clientId = $this->keys->value('facebook', 'app_id', null, $organizationId);
+        $clientSecret = $this->keys->value('facebook', 'app_secret', null, $organizationId);
 
         if (! $clientId || ! $clientSecret) {
             return null;
@@ -142,7 +146,7 @@ class AuthService
             return $connection;
         }
 
-        $fresh = $this->exchangeLongLived($connection->user_token);
+        $fresh = $this->exchangeLongLived($connection->user_token, (int) $connection->organization_id);
 
         if (! $fresh) {
             Log::warning('Facebook token refresh skipped', [

@@ -2,6 +2,7 @@
 
 namespace App\Services\AI;
 
+use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -15,14 +16,16 @@ class ElevenLabsService
 
     private const REQUEST_TIMEOUT = 90;
 
+    public function __construct(protected IntegrationKeyResolver $keys) {}
+
     public function generateAudio(string $script): Response
     {
-        $apiKey = config('services.elevenlabs.api_key');
-        $voiceId = config('services.elevenlabs.voice_id');
-        $modelId = config('services.elevenlabs.model_id', self::DEFAULT_MODEL_ID);
+        $apiKey = $this->keys->value('elevenlabs', 'api_key');
+        $voiceId = $this->keys->value('elevenlabs', 'voice_id');
+        $modelId = $this->keys->value('elevenlabs', 'model_id') ?? self::DEFAULT_MODEL_ID;
 
         if (! $apiKey || ! $voiceId) {
-            throw new \RuntimeException('Falta configurar ELEVENLABS_API_KEY o ELEVENLABS_VOICE_ID en el archivo .env.');
+            throw new \RuntimeException('Falta configurar la API Key y el Voice ID de ElevenLabs. Añádelos en Claves de API (/settings/keys).');
         }
 
         $url = self::API_URL."/{$voiceId}?output_format=".self::DEFAULT_OUTPUT_FORMAT;

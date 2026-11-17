@@ -2,6 +2,7 @@
 
 namespace App\Services\AI;
 
+use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Support\Facades\Http;
 
 class DeepLService
@@ -20,6 +21,8 @@ class DeepLService
         'zh' => 'ZH',
     ];
 
+    public function __construct(protected IntegrationKeyResolver $keys) {}
+
     public function supportedTargets(): array
     {
         return array_keys(self::TARGET_MAP);
@@ -31,10 +34,10 @@ class DeepLService
      */
     public function translate(array $texts, string $targetLang): array
     {
-        $apiKey = trim((string) config('services.deepl.api_key'));
+        $apiKey = (string) $this->keys->value('deepl', 'api_key');
 
         if ($apiKey === '') {
-            throw new \RuntimeException('DEEPL_API_KEY no está configurada en .env.');
+            throw new \RuntimeException('Falta la API Key de DeepL. Añádela en Claves de API (/settings/keys).');
         }
 
         $target = self::TARGET_MAP[$targetLang] ?? strtoupper($targetLang);

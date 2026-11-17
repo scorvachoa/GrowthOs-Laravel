@@ -2,6 +2,7 @@
 
 namespace App\Services\YouTube;
 
+use App\Services\Integrations\IntegrationKeyResolver;
 use Google\Client;
 use Google\Service\YouTube;
 use Illuminate\Support\Facades\Cache;
@@ -9,24 +10,49 @@ use Illuminate\Support\Facades\Log;
 
 class YouTubeService
 {
-    protected ?Client $client = null;
+    protected ?YouTube $service = null;
 
-    protected ?YouTube $youtube = null;
+    protected ?int $organizationId = null;
 
-    public function __construct()
+    public function __construct(protected IntegrationKeyResolver $keys) {}
+
+    /**
+     * Fija la empresa con la que se resuelve la clave (procesos de consola que
+     * recorren tareas de varias empresas).
+     */
+    public function forOrganization(?int $organizationId): static
     {
-        $apiKey = config('services.youtube.api_key');
-        if (! $apiKey) {
-            return;
-        }
-        $this->client = new Client;
-        $this->client->setDeveloperKey($apiKey);
-        $this->youtube = new YouTube($this->client);
+        $this->organizationId = $organizationId;
+        $this->service = null;
+
+        return $this;
     }
 
     public function available(): bool
     {
-        return $this->youtube !== null;
+        return $this->youtube() !== null;
+    }
+
+    /**
+     * Cliente construido en diferido: la clave puede venir de la empresa activa
+     * (panel), del .env o del contexto de consola.
+     */
+    protected function youtube(): ?YouTube
+    {
+        if ($this->service) {
+            return $this->service;
+        }
+
+        $apiKey = $this->keys->value('youtube', 'api_key', null, $this->organizationId);
+
+        if (! $apiKey) {
+            return null;
+        }
+
+        $client = new Client;
+        $client->setDeveloperKey($apiKey);
+
+        return $this->service = new YouTube($client);
     }
 
     public static function extractVideoId(string $url): ?string
@@ -48,7 +74,7 @@ class YouTubeService
 
         foreach (array_chunk($videoIds, 50) as $chunk) {
             try {
-                $response = $this->youtube->videos->listVideos('status', [
+                $response = $this->youtube()->videos->listVideos('status', [
                     'id' => implode(',', $chunk),
                 ]);
 
@@ -76,7 +102,7 @@ class YouTubeService
 
         return Cache::remember($cacheKey, 3600, function () use ($channelId) {
             try {
-                $response = $this->youtube->channels->listChannels('snippet,statistics', [
+                $response = $this->youtube()->channels->listChannels('snippet,statistics', [
                     'id' => $channelId,
                 ]);
 
@@ -115,7 +141,7 @@ class YouTubeService
 
         return Cache::remember($cacheKey, 86400, function () use ($channelId) {
             try {
-                $response = $this->youtube->channels->listChannels('contentDetails', [
+                $response = $this->youtube()->channels->listChannels('contentDetails', [
                     'id' => $channelId,
                 ]);
 
@@ -151,7 +177,7 @@ class YouTubeService
                     return [];
                 }
 
-                $playlistItems = $this->youtube->playlistItems->listPlaylistItems('snippet', [
+                $playlistItems = $this->youtube()->playlistItems->listPlaylistItems('snippet', [
                     'playlistId' => $playlistId,
                     'maxResults' => $max,
                 ]);
@@ -165,7 +191,7 @@ class YouTubeService
 
                 $statsMap = [];
                 if (! empty($videoIds)) {
-                    $videoResponse = $this->youtube->videos->listVideos('statistics', [
+                    $videoResponse = $this->youtube()->videos->listVideos('statistics', [
                         'id' => implode(',', $videoIds),
                     ]);
                     foreach ($videoResponse->getItems() as $video) {
