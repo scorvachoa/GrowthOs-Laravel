@@ -190,7 +190,7 @@ function destroy() {
         <ConfirmDelete
             :show="confirmOpen"
             title="Eliminar clave"
-            :message="credential ? `Se eliminará la clave ${credential.key_hint} del hueco ${slot}. Esta acción no se puede deshacer.` : null"
+            :message="credential ? `Se eliminará la clave ${credential.key_hint} del hueco ${slot}.` : null"
             @close="confirmOpen = false"
             @confirm="destroy"
         />

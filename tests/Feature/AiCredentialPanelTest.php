@@ -75,6 +75,22 @@ class AiCredentialPanelTest extends TestCase
                 ->has('company_keys', 0));
     }
 
+    public function test_disabled_providers_do_not_advertise_an_env_fallback(): void
+    {
+        config([
+            'services.gemini.api_keys' => ['AIzaSyEnvFallback1234567890abcdefgh'],
+            'services.openai.api_key' => 'sk-env-openai-key-1234567890',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/ai/keys')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('env_fallback.gemini', true)
+                ->where('env_fallback.openai', false)
+                ->where('env_fallback.anthropic', false));
+    }
+
     public function test_a_user_can_store_their_own_key_encrypted(): void
     {
         $key = 'AIzaSyTestKey1234567890abcdefghijklmn';

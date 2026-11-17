@@ -18,6 +18,12 @@ const props = defineProps({
 
 const slots = computed(() => Array.from({ length: props.max_slots }, (_, index) => index + 1))
 
+const enabledProviderLabels = computed(() => {
+    const labels = props.providers.filter((provider) => provider.enabled).map((provider) => provider.label)
+
+    return labels.length ? labels.join(', ') : 'ningún proveedor'
+})
+
 const sections = computed(() => {
     const list = []
 
@@ -118,7 +124,7 @@ function goBack() {
                     </div>
 
                     <p v-if="!provider.enabled" class="text-sm text-gray-500 dark:text-gray-400">
-                        Este proveedor estará disponible en una próxima actualización. Por ahora sólo se puede configurar {{ provider.label }}.
+                        Estará disponible en una próxima actualización. Mientras tanto se pueden configurar las claves de {{ enabledProviderLabels }}.
                     </p>
 
                     <div v-else class="space-y-2.5">

@@ -50,7 +50,9 @@ class AiCredentialController extends Controller
         $envFallback = [];
         foreach ($this->registry->catalog() as $provider) {
             $path = config("ai.providers.{$provider['id']}.env_keys");
-            $envFallback[$provider['id']] = $path ? ! empty(config($path)) : false;
+            $envFallback[$provider['id']] = $provider['enabled'] && $path
+                ? ! empty(config($path))
+                : false;
         }
 
         return Inertia::render('AI/Keys', [
