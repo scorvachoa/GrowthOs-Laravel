@@ -12,16 +12,6 @@ class AIContentService
         protected TitlesThumbnailsParser $titlesThumbnailsParser,
     ) {}
 
-    /**
-     * Contexto de empresa para procesos sin usuario (cron de ideas).
-     */
-    public function forOrganization(?int $organizationId): static
-    {
-        $this->gemini->forOrganization($organizationId);
-
-        return $this;
-    }
-
     public function generateScript(string $idea): string
     {
         $prompt = Prompts::buildScriptPrompt($idea);

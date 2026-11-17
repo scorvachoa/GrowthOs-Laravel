@@ -5,7 +5,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import { router, usePage } from '@inertiajs/vue3'
 import UseTaskModal from '@/Components/AI/UseTaskModal.vue'
 import axios from 'axios'
-import { Sparkles, FileText, CopyCheck, Quote, Download, CalendarPlus, History, Wand2, Lightbulb, AudioLines, CheckCircle2, Loader2 } from 'lucide-vue-next'
+import { Sparkles, FileText, CopyCheck, Quote, Download, CalendarPlus, History, Wand2, Lightbulb, AudioLines, CheckCircle2, Loader2, KeyRound } from 'lucide-vue-next'
 import { writeClipboard } from '@/Composables/useCopyFeedback'
 
 const props = defineProps({
@@ -288,6 +288,11 @@ async function copyText(text, emptyMessage, successMessage) {
         <div class="space-y-6">
             <!-- Header -->
             <PageHeader title="Generador de guiones" subtitle="Genera guiones, copy y frases para YouTube Shorts con Gemini IA" :icon="Sparkles">
+                <button @click="router.get('/ai/keys')"
+                    class="shrink-0 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2 shadow-sm">
+                    <KeyRound class="w-4 h-4" />
+                    Claves
+                </button>
                 <button v-if="can('view ai history')" @click="router.get('/ai/history')"
                     class="shrink-0 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2 shadow-sm">
                     <History class="w-4 h-4" />

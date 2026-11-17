@@ -6,6 +6,7 @@ use App\Models\AiCredential;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\AI\AiProviderRegistry;
+use App\Services\AI\AiRequestContext;
 use App\Services\AI\GeminiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -139,6 +140,18 @@ class GeminiKeyRotationTest extends TestCase
 
         $this->assertSame('cron', $service->generateContent('prompt'));
         Http::assertSent(fn ($request) => $request->header('x-goog-api-key')[0] === 'cron-key');
+    }
+
+    public function test_the_command_context_selects_the_company_key_without_touching_the_content_service(): void
+    {
+        AiCredential::factory()->forOrganization($this->org, 1)->create(['key_encrypted' => 'context-key']);
+
+        Http::fake(['*' => Http::response($this->okResponse('contexto'))]);
+
+        app(AiRequestContext::class)->set($this->org->id);
+
+        $this->assertSame('contexto', app(GeminiService::class)->generateContent('prompt'));
+        Http::assertSent(fn ($request) => $request->header('x-goog-api-key')[0] === 'context-key');
     }
 
     public function test_registry_exposes_future_providers_as_disabled(): void

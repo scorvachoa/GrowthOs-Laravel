@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Channel;
 use App\Models\Idea;
 use App\Services\AI\AIContentService;
+use App\Services\AI\AiRequestContext;
 use Illuminate\Console\Command;
 
 class GenerateIdeas extends Command
@@ -36,8 +37,9 @@ class GenerateIdeas extends Command
             }
 
             try {
-                $ideas = $ai->forOrganization($channel->organization_id)
-                    ->generateIdeas($channel->name, $existing, $count);
+                app(AiRequestContext::class)->set($channel->organization_id);
+
+                $ideas = $ai->generateIdeas($channel->name, $existing, $count);
             } catch (\Throwable $e) {
                 report($e);
                 $this->warn("Error generando ideas para canal #{$channel->id} ({$channel->name}): {$e->getMessage()}");

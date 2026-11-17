@@ -25,8 +25,13 @@ class GeminiService
     public function __construct(
         protected AiKeyResolver $resolver,
         protected AiProviderRegistry $registry,
+        protected AiRequestContext $context,
     ) {}
 
+    /**
+     * Contexto explícito de empresa; si no se indica, se usa el del proceso
+     * (cron de ideas) y, en último término, el del usuario activo.
+     */
     public function forOrganization(?int $organizationId): static
     {
         $this->organizationId = $organizationId;
@@ -36,7 +41,11 @@ class GeminiService
 
     public function generateContent(string $prompt): string
     {
-        $keys = $this->resolver->keysFor('gemini', null, $this->organizationId);
+        $keys = $this->resolver->keysFor(
+            'gemini',
+            null,
+            $this->organizationId ?? $this->context->organizationId()
+        );
 
         if ($keys === []) {
             throw new \RuntimeException(

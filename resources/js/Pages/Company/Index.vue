@@ -8,7 +8,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers } from 'lucide-vue-next'
+import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers, Sparkles } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 
@@ -712,6 +712,31 @@ function disconnectFacebook() {
                                 <Facebook class="w-4 h-4" /> Conectar
                             </button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- AI keys -->
+                <div v-if="can('edit empresa')" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+                    <div class="flex flex-wrap items-center gap-3 mb-4">
+                        <div class="p-3 rounded-xl bg-indigo-100 dark:bg-indigo-900">
+                            <Sparkles class="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                        </div>
+                        <div class="min-w-0">
+                            <h2 class="text-xl font-bold text-gray-900 dark:text-white">Claves de IA</h2>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Claves de Gemini de la empresa, sin tocar el .env.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                        <p class="flex-1 text-sm text-gray-600 dark:text-gray-300">
+                            Cada usuario puede usar sus propias claves. Las de la empresa cubren a quien no tenga una,
+                            y hoy se usan hasta <strong>5 claves</strong> por proveedor.
+                        </p>
+                        <button @click="router.get('/ai/keys')"
+                            class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center justify-center gap-2">
+                            <Key class="w-4 h-4" />
+                            Administrar claves
+                        </button>
                     </div>
                 </div>
 

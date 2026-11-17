@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationContro
 use App\Http\Controllers\Admin\PlaceholderController as AdminPlaceholderController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\AI\AiCredentialController;
 use App\Http\Controllers\AI\AudioController;
 use App\Http\Controllers\AI\CopyController;
 use App\Http\Controllers\AI\PhrasesController;
@@ -215,6 +216,23 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::post('/ai/phrases', [PhrasesController::class, 'generate'])->middleware(['can:generate ai', 'quota:ai.phrases', 'throttle:10,1'])->name('ai.phrases');
     Route::post('/ai/copy-phrases', [PhrasesController::class, 'generateWithCopy'])->middleware(['can:generate ai', 'quota:ai.copy-phrases', 'throttle:10,1'])->name('ai.copy-phrases');
     Route::post('/ai/create-task', [AIController::class, 'createTask'])->middleware(['can:generate ai', 'quota:ai.create-task', 'throttle:10,1'])->name('ai.create-task');
+
+    // Claves de IA: personales (generate ai) y de la empresa (edit empresa).
+    Route::get('/ai/keys', [AiCredentialController::class, 'index'])
+        ->middleware('permission.any:generate ai,edit empresa')
+        ->name('ai.keys');
+    Route::post('/ai/keys', [AiCredentialController::class, 'store'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('ai.keys.store');
+    Route::put('/ai/keys/{credential}', [AiCredentialController::class, 'update'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('ai.keys.update');
+    Route::delete('/ai/keys/{credential}', [AiCredentialController::class, 'destroy'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('ai.keys.destroy');
+    Route::post('/ai/keys/{credential}/test', [AiCredentialController::class, 'test'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('ai.keys.test');
 
     Route::get('/ai/history', [AIController::class, 'history'])->middleware('can:view ai history')->name('ai.history');
     Route::get('/ai/history/{id}', [AIController::class, 'show'])->middleware('can:view ai history')->name('ai.show');
