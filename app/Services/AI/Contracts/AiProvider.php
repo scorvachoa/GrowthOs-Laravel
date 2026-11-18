@@ -23,9 +23,12 @@ interface AiProvider
     /**
      * Genera texto y devuelve la respuesta ya limpia.
      *
+     * `$model` permite que la empresa elija el modelo; null usa el default del
+     * proveedor.
+     *
      * @throws \RuntimeException sin datos sensibles en el mensaje
      */
-    public function generate(string $prompt, string $apiKey, int $timeout): string;
+    public function generate(string $prompt, string $apiKey, int $timeout, ?string $model = null): string;
 
     /**
      * Comprueba que la clave sirve. Lanza excepción si no.

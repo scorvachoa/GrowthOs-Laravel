@@ -26,12 +26,14 @@ class Organization extends Model
         'trial_ends_at',
         'admin_invite_code',
         'invite_code',
+        'ai_models',
     ];
 
     protected function casts(): array
     {
         return [
             'trial_ends_at' => 'datetime',
+            'ai_models' => 'array',
         ];
     }
 

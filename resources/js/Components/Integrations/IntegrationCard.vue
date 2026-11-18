@@ -100,6 +100,19 @@ function placeholderFor(field) {
     return field.placeholder || (field.secret ? 'Pega la clave' : '')
 }
 
+/**
+ * Columnas del formulario según la cantidad de campos: 3 campos (ElevenLabs)
+ * quedan en una sola línea en desktop, 2 en dos columnas y 1 a lo ancho.
+ */
+function fieldsGridClass(block) {
+    const count = block.data?.fields?.length ?? 0
+
+    if (count >= 3) return 'sm:grid-cols-2 lg:grid-cols-3'
+    if (count === 2) return 'sm:grid-cols-2'
+
+    return ''
+}
+
 function save(block) {
     const options = {
         preserveScroll: true,
@@ -178,7 +191,7 @@ function destroy() {
             </div>
 
             <form @submit.prevent="save(block)" class="space-y-4">
-                <div class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-3" :class="fieldsGridClass(block)">
                     <div v-for="field in block.data?.fields ?? []" :key="`${block.key}-${provider.id}-${field.name}`">
                         <TextInput v-model="block.form[field.name]" :type="field.secret ? 'password' : 'text'"
                             :label="field.label" :placeholder="placeholderFor(field)"

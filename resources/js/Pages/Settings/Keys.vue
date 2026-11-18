@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import AiKeySlot from '@/Components/AI/AiKeySlot.vue'
 import IntegrationCard from '@/Components/Integrations/IntegrationCard.vue'
-import { KeyRound, ArrowLeft, ExternalLink, Info, Lock, Sparkles, User, Building2 } from 'lucide-vue-next'
+import { KeyRound, ArrowLeft, ExternalLink, Info, Lock, Sparkles, User, Building2, Check, Loader2 } from 'lucide-vue-next'
 
 const props = defineProps({
     ai: { type: Object, default: () => ({}) },
@@ -103,6 +103,44 @@ const scopeDescription = computed(() =>
         : 'Se usan antes que las de la empresa en las acciones que tú lanzas.'
 )
 
+// Modelo de IA por empresa: selección local por proveedor + guardado explícito.
+const modelSelection = ref({})
+const savingModel = ref(null)
+
+watch(
+    () => ai.value.providers,
+    (providers) => {
+        for (const provider of providers) {
+            if (modelSelection.value[provider.id] === undefined) {
+                modelSelection.value[provider.id] = provider.model
+            }
+        }
+    },
+    { immediate: true }
+)
+
+function modelHelp(provider) {
+    const option = (provider.models || []).find((item) => item.value === modelSelection.value[provider.id])
+
+    return option?.help || 'Modelo usado en las generaciones de la empresa.'
+}
+
+function saveModel(provider) {
+    const model = modelSelection.value[provider.id]
+
+    if (!model || model === provider.model || savingModel.value) return
+
+    router.put('/settings/keys/ai-model', { provider: provider.id, model }, {
+        preserveScroll: true,
+        onStart: () => {
+            savingModel.value = provider.id
+        },
+        onFinish: () => {
+            savingModel.value = null
+        },
+    })
+}
+
 function goBack() {
     router.get(props.back_url || '/settings')
 }
@@ -184,6 +222,30 @@ function goBack() {
                                     <ExternalLink class="w-3 h-3" />
                                 </a>
                             </div>
+                        </div>
+
+                        <div v-if="provider.can_edit_model && activeAiSection.scope === 'company'"
+                            class="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/40 p-3">
+                            <div class="min-w-[200px] flex-1 sm:max-w-xs">
+                                <label :for="`ai-model-${activeAiSection.key}-${provider.id}`"
+                                    class="block text-xs font-medium text-gray-700 dark:text-gray-300">Modelo</label>
+                                <select :id="`ai-model-${activeAiSection.key}-${provider.id}`"
+                                    v-model="modelSelection[provider.id]"
+                                    class="mt-1 w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500">
+                                    <option v-for="option in provider.models" :key="option.value" :value="option.value">
+                                        {{ option.label }}
+                                    </option>
+                                </select>
+                                <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{{ modelHelp(provider) }}</p>
+                            </div>
+
+                            <button type="button" @click="saveModel(provider)"
+                                :disabled="savingModel === provider.id || modelSelection[provider.id] === provider.model"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                                <Loader2 v-if="savingModel === provider.id" class="w-4 h-4 animate-spin" />
+                                <Check v-else class="w-4 h-4" />
+                                Guardar modelo
+                            </button>
                         </div>
 
                         <p v-if="!provider.enabled" class="text-sm text-gray-500 dark:text-gray-400">

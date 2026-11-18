@@ -26,6 +26,7 @@ class GeminiService
         protected AiKeyResolver $resolver,
         protected AiProviderRegistry $registry,
         protected AiRequestContext $context,
+        protected AiModelResolver $models,
     ) {}
 
     /**
@@ -41,11 +42,9 @@ class GeminiService
 
     public function generateContent(string $prompt): string
     {
-        $keys = $this->resolver->keysFor(
-            'gemini',
-            null,
-            $this->organizationId ?? $this->context->organizationId()
-        );
+        $organizationId = $this->organizationId ?? $this->context->organizationId();
+
+        $keys = $this->resolver->keysFor('gemini', null, $organizationId);
 
         if ($keys === []) {
             throw new \RuntimeException(
@@ -54,6 +53,7 @@ class GeminiService
         }
 
         $provider = $this->registry->forProvider('gemini');
+        $model = $this->models->modelFor('gemini', $organizationId);
         $errors = [];
         $deadline = microtime(true) + self::TOTAL_DEADLINE;
 
@@ -63,7 +63,7 @@ class GeminiService
             }
 
             try {
-                $content = $this->callWithRetry($provider, $prompt, $keyRef->key, $deadline);
+                $content = $this->callWithRetry($provider, $prompt, $keyRef->key, $deadline, $model);
                 $this->registerSuccess($keyRef);
 
                 return $content;
@@ -85,7 +85,8 @@ class GeminiService
         AiProvider $provider,
         string $prompt,
         string $key,
-        float $deadline
+        float $deadline,
+        ?string $model = null
     ): string {
         $lastError = null;
 
@@ -100,7 +101,7 @@ class GeminiService
                     (int) ceil($deadline - microtime(true))
                 ));
 
-                return $provider->generate($prompt, $key, $timeout);
+                return $provider->generate($prompt, $key, $timeout, $model);
             } catch (\Throwable $e) {
                 $lastError = $e;
                 if ($retry < self::MAX_RETRIES_PER_KEY - 1) {

@@ -14,6 +14,10 @@ return [
     | `env_keys` apunta a la ruta de configuración con las claves legadas del
     | .env; se usan sólo como respaldo cuando no hay claves en la base de datos.
     |
+    | `models` es el catálogo de modelos que el panel deja elegir a cada
+    | empresa; `model` es el default efectivo cuando la empresa no eligió uno
+    | (o cuando eligió uno que ya no está en el catálogo).
+    |
     */
 
     'default' => 'gemini',
@@ -25,6 +29,12 @@ return [
             'label' => 'Google Gemini',
             'enabled' => true,
             'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+            'models' => [
+                ['value' => 'gemini-2.5-flash', 'label' => 'Gemini 2.5 Flash', 'help' => 'Equilibrado (recomendado)'],
+                ['value' => 'gemini-2.5-pro', 'label' => 'Gemini 2.5 Pro', 'help' => 'Mayor calidad, más lento'],
+                ['value' => 'gemini-2.5-flash-lite', 'label' => 'Gemini 2.5 Flash Lite', 'help' => 'Más rápido y económico'],
+                ['value' => 'gemini-2.0-flash', 'label' => 'Gemini 2.0 Flash', 'help' => 'Generación anterior'],
+            ],
             'env_keys' => 'services.gemini.api_keys',
             'key_prefix' => 'AIza',
             'key_length' => 39,

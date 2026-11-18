@@ -25,13 +25,15 @@ class GeminiProvider implements AiProvider
         return (string) config('ai.providers.gemini.model', 'gemini-2.5-flash');
     }
 
-    public function generate(string $prompt, string $apiKey, int $timeout): string
+    public function generate(string $prompt, string $apiKey, int $timeout, ?string $model = null): string
     {
+        $model = $this->sanitizeModel($model ?? $this->model());
+
         $response = Http::timeout($timeout)
             ->withHeaders([
                 'x-goog-api-key' => $apiKey,
             ])
-            ->post(self::BASE_URL.'/models/'.$this->model().':generateContent', [
+            ->post(self::BASE_URL.'/models/'.$model.':generateContent', [
                 'contents' => [
                     ['parts' => [['text' => $prompt]]],
                 ],
@@ -49,7 +51,7 @@ class GeminiProvider implements AiProvider
             // isRateLimitError() lo usa para clasificar 429/retry.
             Log::warning('Gemini API error', [
                 'status' => $response->status(),
-                'model' => $this->model(),
+                'model' => $model,
                 'body' => mb_substr($response->body(), 0, 2000),
             ]);
 
@@ -63,6 +65,17 @@ class GeminiProvider implements AiProvider
         }
 
         return trim((string) $text);
+    }
+
+    /**
+     * Sólo nombres de modelo válidos: el modelo viene de la base de datos y se
+     * interpola en la URL, así que se filtra defensivamente.
+     */
+    private function sanitizeModel(string $model): string
+    {
+        $clean = preg_replace('/[^A-Za-z0-9._-]/', '', $model);
+
+        return $clean !== '' ? $clean : $this->model();
     }
 
     /**

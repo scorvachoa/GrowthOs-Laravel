@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\AiCredential;
 use App\Models\IntegrationCredential;
+use App\Models\Organization;
 use App\Models\User;
+use App\Services\AI\AiModelResolver;
 use App\Services\AI\AiProviderRegistry;
 use App\Services\Integrations\IntegrationPanelPresenter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
@@ -25,6 +29,7 @@ class ApiKeyController extends Controller
     public function __construct(
         protected AiProviderRegistry $registry,
         protected IntegrationPanelPresenter $presenter,
+        protected AiModelResolver $models,
     ) {}
 
     public function index()
@@ -44,6 +49,44 @@ class ApiKeyController extends Controller
             'integrations' => $this->presenter->forSection($user, $organizationId, 'keys'),
             'back_url' => '/settings',
         ]);
+    }
+
+    /**
+     * Guarda el modelo de IA de la empresa (una entrada por proveedor).
+     * Sólo administradores con "editar empresa"; el modelo se valida contra
+     * el catálogo de config/ai.php.
+     */
+    public function updateModel(Request $request)
+    {
+        $organizationId = Auth::user()->activeOrganizationId();
+        abort_if(! $organizationId, 403);
+
+        $data = $request->validate([
+            'provider' => ['required', 'string'],
+            'model' => ['required', 'string', 'max:100'],
+        ]);
+
+        if ($this->models->options($data['provider']) === []) {
+            throw ValidationException::withMessages([
+                'provider' => 'Ese proveedor no tiene modelos configurables.',
+            ]);
+        }
+
+        if (! $this->models->isValid($data['provider'], $data['model'])) {
+            throw ValidationException::withMessages([
+                'model' => 'Ese modelo no está disponible.',
+            ]);
+        }
+
+        $organization = Organization::query()->find($organizationId);
+        abort_if(! $organization, 403);
+
+        $aiModels = $organization->ai_models ?? [];
+        $aiModels[$data['provider']] = $data['model'];
+        $organization->ai_models = $aiModels;
+        $organization->save();
+
+        return back()->with('success', 'Modelo de IA actualizado.');
     }
 
     private function aiProps(User $user, int $organizationId): array
@@ -87,9 +130,20 @@ class ApiKeyController extends Controller
                 : false;
         }
 
+        $providers = array_map(function (array $provider) use ($organizationId, $canManageCompany) {
+            $options = $provider['enabled'] ? $this->models->options($provider['id']) : [];
+
+            return [
+                ...$provider,
+                'model' => $this->models->modelFor($provider['id'], $organizationId),
+                'models' => $options,
+                'can_edit_model' => $canManageCompany && $options !== [],
+            ];
+        }, $this->registry->catalog());
+
         return [
             'enabled' => true,
-            'providers' => $this->registry->catalog(),
+            'providers' => $providers,
             'max_slots' => (int) config('ai.max_keys_per_provider', 2),
             'my_keys' => $myKeys,
             'company_keys' => $companyKeys,
