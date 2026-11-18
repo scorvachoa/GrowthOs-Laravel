@@ -9,6 +9,8 @@ return [
     |
     | Catálogo de servicios que consumen una clave de API. `scope` indica quién
     | puede guardarla: "company" (sólo la empresa) o "both" (empresa y usuario).
+    | `section` decide dónde se administra: "keys" (/settings/keys) o "company"
+    | (empresa → Conexiones sociales).
     |
     | Orden de resolución de cada campo: usuario → empresa → .env. El .env es
     | siempre el respaldo, nunca se elimina.
@@ -29,6 +31,7 @@ return [
             'label' => 'YouTube',
             'description' => 'Estadísticas del canal y comentarios de los últimos videos.',
             'scope' => 'company',
+            'section' => 'company',
             'docs_url' => 'https://console.cloud.google.com/apis/credentials',
             'fields' => [
                 'api_key' => [
@@ -48,6 +51,7 @@ return [
             'label' => 'Facebook / Instagram',
             'description' => 'App ID y App Secret para canjear tokens de 60 días y refrescarlos solos.',
             'scope' => 'company',
+            'section' => 'company',
             'docs_url' => 'https://developers.facebook.com/apps',
             'fields' => [
                 'app_id' => [
@@ -74,6 +78,7 @@ return [
             'label' => 'ElevenLabs',
             'description' => 'Locuciones del generador de guiones.',
             'scope' => 'both',
+            'section' => 'keys',
             'docs_url' => 'https://elevenlabs.io/app/settings/api-keys',
             'fields' => [
                 'api_key' => [
@@ -109,6 +114,7 @@ return [
             'label' => 'DeepL',
             'description' => 'Traducción de guiones y copy a los idiomas del canal.',
             'scope' => 'both',
+            'section' => 'keys',
             'docs_url' => 'https://www.deepl.com/pro-api',
             'fields' => [
                 'api_key' => [

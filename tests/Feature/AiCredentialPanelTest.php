@@ -62,7 +62,7 @@ class AiCredentialPanelTest extends TestCase
                 ->has('ai.company_keys', 1)
                 ->where('ai.company_keys.0.label', 'De la empresa')
                 ->has('ai.providers', 3)
-                ->where('ai.max_slots', 5));
+                ->where('ai.max_slots', 2));
 
         $this->actingAs($this->employee)
             ->get('/settings/keys')
@@ -157,7 +157,7 @@ class AiCredentialPanelTest extends TestCase
             ->post('/ai/keys', [
                 'scope' => 'user',
                 'provider' => 'gemini',
-                'slot' => 6,
+                'slot' => 3,
                 'key' => 'AIzaSyTestKey1234567890abcdefghijklmn',
             ])
             ->assertSessionHasErrors('slot');
@@ -167,13 +167,13 @@ class AiCredentialPanelTest extends TestCase
 
     public function test_an_occupied_slot_cannot_be_reused(): void
     {
-        AiCredential::factory()->forUser($this->employee, 3)->create();
+        AiCredential::factory()->forUser($this->employee, 2)->create();
 
         $this->actingAs($this->employee)
             ->post('/ai/keys', [
                 'scope' => 'user',
                 'provider' => 'gemini',
-                'slot' => 3,
+                'slot' => 2,
                 'key' => 'AIzaSyTestKey1234567890abcdefghijklmn',
             ])
             ->assertSessionHasErrors('slot');

@@ -38,6 +38,13 @@ const statusMeta = {
 
 const status = computed(() => statusMeta[props.credential?.last_status] || statusMeta.untested)
 
+const slotName = computed(() => {
+    if (props.slot === 1) return 'Principal'
+    if (props.slot === 2) return 'Respaldo'
+
+    return `Clave ${props.slot}`
+})
+
 const placeholder = computed(() => (
     props.provider === 'gemini'
         ? 'AIza... (39 caracteres)'
@@ -110,6 +117,9 @@ function destroy() {
 
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                        {{ slotName }}
+                    </span>
                     <p class="font-medium text-gray-900 dark:text-white truncate">
                         {{ credential?.label || 'Sin etiqueta' }}
                     </p>
@@ -130,7 +140,7 @@ function destroy() {
                     <span v-if="credential.last_checked_at"> · Probada {{ timeAgo(credential.last_checked_at) }}</span>
                 </p>
                 <p v-else class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    Hueco libre para {{ providerLabel || provider }}.
+                    Hueco libre para {{ providerLabel || provider }} · {{ slotName }}.
                 </p>
 
                 <p v-if="credential?.last_error" class="mt-1 flex items-start gap-1 text-xs text-red-600 dark:text-red-400">
@@ -190,7 +200,7 @@ function destroy() {
         <ConfirmDelete
             :show="confirmOpen"
             title="Eliminar clave"
-            :message="credential ? `Se eliminará la clave ${credential.key_hint} del hueco ${slot}.` : null"
+            :message="credential ? `Se eliminará la clave ${credential.key_hint} del hueco ${slotName.toLowerCase()}.` : null"
             @close="confirmOpen = false"
             @confirm="destroy"
         />

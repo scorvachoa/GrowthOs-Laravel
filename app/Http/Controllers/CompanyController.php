@@ -11,6 +11,7 @@ use App\Models\PlatformSettings;
 use App\Models\User;
 use App\Models\WorkGroup;
 use App\Services\Facebook\AuthService;
+use App\Services\Integrations\IntegrationPanelPresenter;
 use App\Services\RoleProvisioningService;
 use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ use Inertia\Inertia;
 
 class CompanyController extends Controller
 {
-    public function index(AuthService $facebook)
+    public function index(AuthService $facebook, IntegrationPanelPresenter $integrations)
     {
         $user = Auth::user();
 
@@ -46,6 +47,8 @@ class CompanyController extends Controller
                 'work_groups' => [],
                 'group_users' => [],
                 'facebook' => null,
+                'social_integrations' => [],
+                'integration_organization_id' => null,
             ]);
         }
 
@@ -67,6 +70,8 @@ class CompanyController extends Controller
             'work_groups' => $this->groupsPayload($org?->id),
             'group_users' => $this->groupUsersPayload($org?->id),
             'facebook' => $org ? $facebook->pageInfo($org->id) : null,
+            'social_integrations' => $org ? $integrations->forSection($user, $org->id, 'company') : [],
+            'integration_organization_id' => null,
         ]);
     }
 
@@ -110,15 +115,25 @@ class CompanyController extends Controller
             ->with('success', "Empresa \"{$org->name}\" creada. Código admin: $code");
     }
 
-    public function show(Organization $company, AuthService $facebook)
+    public function show(Organization $company, AuthService $facebook, IntegrationPanelPresenter $integrations)
     {
         $this->authorize('view', $company);
+
+        $user = Auth::user();
+        $isSuperAdmin = $user->hasRole('Super Admin');
+        $activeOrganizationId = $user->activeOrganizationId();
+
+        // Un Super Admin con otra empresa activa no administra estas
+        // credenciales desde aquí: primero cambia de empresa.
+        $canManageSocial = ! $isSuperAdmin
+            || ! $activeOrganizationId
+            || (int) $activeOrganizationId === (int) $company->id;
 
         $channels = Channel::where('organization_id', $company->id)->orderBy('name')->get()->map(fn ($c) => $this->serializeChannel($c));
 
         return Inertia::render('Company/Index', [
             'companies' => null,
-            'isSuperAdmin' => Auth::user()->hasRole('Super Admin'),
+            'isSuperAdmin' => $isSuperAdmin,
             'organization' => [
                 'id' => $company->id,
                 'name' => $company->name,
@@ -131,6 +146,8 @@ class CompanyController extends Controller
             'work_groups' => $this->groupsPayload($company->id),
             'group_users' => $this->groupUsersPayload($company->id),
             'facebook' => $facebook->pageInfo($company->id),
+            'social_integrations' => $canManageSocial ? $integrations->forSection($user, $company->id, 'company') : [],
+            'integration_organization_id' => $isSuperAdmin && $canManageSocial ? $company->id : null,
         ]);
     }
 

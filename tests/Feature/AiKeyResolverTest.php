@@ -84,6 +84,19 @@ class AiKeyResolverTest extends TestCase
         $this->assertSame(['mine'], array_map(fn ($k) => $k->key, $keys));
     }
 
+    public function test_slots_above_the_limit_are_ignored(): void
+    {
+        AiCredential::factory()->forUser($this->employee, 1)->create(['key_encrypted' => 'principal']);
+        AiCredential::factory()->forUser($this->employee, 2)->create(['key_encrypted' => 'respaldo']);
+        // Residuo del panel anterior (5 huecos): sigue activo en la tabla pero
+        // queda fuera de la rotación.
+        AiCredential::factory()->forUser($this->employee, 3)->create(['key_encrypted' => 'vieja']);
+
+        $keys = app(AiKeyResolver::class)->keysFor('gemini', $this->employee);
+
+        $this->assertSame(['principal', 'respaldo'], array_map(fn ($k) => $k->key, $keys));
+    }
+
     public function test_credentials_with_undecryptable_key_are_skipped_and_flagged(): void
     {
         $credential = AiCredential::factory()->forUser($this->employee, 1)->create();

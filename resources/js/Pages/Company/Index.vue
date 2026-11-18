@@ -8,6 +8,7 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
+import IntegrationCard from '@/Components/Integrations/IntegrationCard.vue'
 import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers, Sparkles } from 'lucide-vue-next'
 
 const { can } = usePermissions()
@@ -20,6 +21,8 @@ const props = defineProps({
     work_groups: { type: Array, default: () => [] },
     group_users: { type: Array, default: () => [] },
     facebook: Object,
+    social_integrations: { type: Array, default: () => [] },
+    integration_organization_id: { type: Number, default: null },
 })
 
 const orgForm = ref({
@@ -662,7 +665,7 @@ function disconnectFacebook() {
                         </div>
                         <div>
                             <h2 class="text-xl font-bold text-gray-900 dark:text-white">Conexiones sociales</h2>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Conecta tu Página de Facebook para republicar contenido.</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Conecta tu Página de Facebook y configura las credenciales de las APIs.</p>
                         </div>
                     </div>
 
@@ -713,6 +716,19 @@ function disconnectFacebook() {
                             </button>
                         </div>
                     </div>
+
+                    <div v-if="social_integrations.length" class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 space-y-5">
+                        <div>
+                            <h3 class="font-semibold text-gray-900 dark:text-white">Credenciales de API</h3>
+                            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                YouTube y la app de Meta (Facebook / Instagram). Si no se guardan aquí, se usa el respaldo del .env.
+                            </p>
+                        </div>
+
+                        <IntegrationCard v-for="provider in social_integrations" :key="`social-${provider.id}`"
+                            :provider="provider" scope="company" :organization-id="integration_organization_id"
+                            endpoint="/company/social/credentials" embedded />
+                    </div>
                 </div>
 
                 <!-- AI keys -->
@@ -730,7 +746,7 @@ function disconnectFacebook() {
                     <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                         <p class="flex-1 text-sm text-gray-600 dark:text-gray-300">
                             Cada usuario puede usar sus propias claves. Las de la empresa cubren a quien no tenga una,
-                            y hoy se usan hasta <strong>5 claves</strong> por proveedor.
+                            con <strong>2 claves</strong> por proveedor (principal y respaldo).
                         </p>
                         <button @click="router.get('/settings/keys')"
                             class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center justify-center gap-2">

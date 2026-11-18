@@ -44,6 +44,12 @@ class StoreIntegrationCredentialRequest extends FormRequest
             'provider' => ['required', 'string', Rule::in(array_keys((array) config('integrations.providers')))],
         ];
 
+        // La empresa del panel de /company puede venir explícita cuando un
+        // Super Admin administra una empresa distinta de la activa.
+        if ($this->user()?->hasRole('Super Admin')) {
+            $rules['organization_id'] = ['nullable', 'integer', Rule::exists('organizations', 'id')];
+        }
+
         foreach ((array) ($config['fields'] ?? []) as $field => $meta) {
             $rules[$field] = array_merge(['nullable'], (array) ($meta['rules'] ?? ['string', 'max:255']));
         }
@@ -108,7 +114,7 @@ class StoreIntegrationCredentialRequest extends FormRequest
     private function hasEffectiveValue(string $provider, string $field): bool
     {
         $user = Auth::user();
-        $organizationId = $user?->activeOrganizationId();
+        $organizationId = $this->resolvedOrganizationId();
 
         if (! $user || ! $organizationId) {
             return false;
@@ -139,6 +145,37 @@ class StoreIntegrationCredentialRequest extends FormRequest
 
         return $resolver->envValue($provider, $field) !== null
             || $resolver->defaultValue($provider, $field) !== null;
+    }
+
+    /**
+     * Empresa objetivo: la indicada por un Super Admin o la activa. Un SA con
+     * empresa activa sólo puede escribir en ella (misma regla que las policies).
+     */
+    public function resolvedOrganizationId(): ?int
+    {
+        $user = $this->user();
+
+        if (! $user) {
+            return null;
+        }
+
+        $requested = $this->input('organization_id');
+
+        if ($requested === null || $requested === '') {
+            return $user->activeOrganizationId();
+        }
+
+        if (! $user->hasRole('Super Admin')) {
+            return $user->activeOrganizationId();
+        }
+
+        $active = $user->activeOrganizationId();
+
+        if ($active && (int) $active !== (int) $requested) {
+            return null;
+        }
+
+        return (int) $requested;
     }
 
     private function row(int $organizationId, string $provider, string $ownerType, int $ownerId): ?IntegrationCredential

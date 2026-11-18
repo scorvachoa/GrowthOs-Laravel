@@ -18,7 +18,7 @@ return [
 
     'default' => 'gemini',
 
-    'max_keys_per_provider' => 5,
+    'max_keys_per_provider' => 2,
 
     'providers' => [
         'gemini' => [

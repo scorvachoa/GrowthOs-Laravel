@@ -24,7 +24,7 @@ class IntegrationCredentialController extends Controller
     public function store(StoreIntegrationCredentialRequest $request)
     {
         $user = Auth::user();
-        $organizationId = $user->activeOrganizationId();
+        $organizationId = $request->resolvedOrganizationId();
         abort_if(! $organizationId, 403);
 
         $data = $request->validated();

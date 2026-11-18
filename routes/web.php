@@ -174,6 +174,17 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
 
     Route::post('/company/generate-invite', [CompanyController::class, 'generateInviteCode'])->middleware('can:edit empresa');
 
+    // Credenciales de YouTube y de la app de Meta (empresa → Conexiones sociales).
+    Route::post('/company/social/credentials', [IntegrationCredentialController::class, 'store'])
+        ->middleware(['permission.any:view empresa,configure youtube', 'throttle:10,1'])
+        ->name('company.social.credentials.store');
+    Route::delete('/company/social/credentials/{credential}', [IntegrationCredentialController::class, 'destroy'])
+        ->middleware(['permission.any:view empresa,configure youtube', 'throttle:10,1'])
+        ->name('company.social.credentials.destroy');
+    Route::post('/company/social/credentials/{credential}/test', [IntegrationCredentialController::class, 'test'])
+        ->middleware(['permission.any:view empresa,configure youtube', 'throttle:10,1'])
+        ->name('company.social.credentials.test');
+
     // Facebook (social connections)
     Route::get('/facebook', [FacebookController::class, 'index'])->middleware('can:view facebook')->name('facebook.index');
     Route::get('/facebook/comments', [FacebookController::class, 'comments'])->middleware('can:view facebook comments')->name('facebook.comments');
@@ -219,18 +230,19 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::post('/ai/copy-phrases', [PhrasesController::class, 'generateWithCopy'])->middleware(['can:generate ai', 'quota:ai.copy-phrases', 'throttle:10,1'])->name('ai.copy-phrases');
     Route::post('/ai/create-task', [AIController::class, 'createTask'])->middleware(['can:generate ai', 'quota:ai.create-task', 'throttle:10,1'])->name('ai.create-task');
 
-    // Panel unificado de claves de API: IA + integraciones externas.
+    // Panel unificado de claves: IA + ElevenLabs/DeepL. YouTube y Meta viven
+    // en empresa → Conexiones sociales.
     Route::get('/settings/keys', [ApiKeyController::class, 'index'])
-        ->middleware('permission.any:generate ai,edit empresa,configure youtube')
+        ->middleware('permission.any:generate ai,edit empresa')
         ->name('settings.keys');
     Route::post('/settings/keys/integrations', [IntegrationCredentialController::class, 'store'])
-        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.integrations.store');
     Route::delete('/settings/keys/integrations/{credential}', [IntegrationCredentialController::class, 'destroy'])
-        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.integrations.destroy');
     Route::post('/settings/keys/integrations/{credential}/test', [IntegrationCredentialController::class, 'test'])
-        ->middleware(['permission.any:generate ai,edit empresa,configure youtube', 'throttle:10,1'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.integrations.test');
 
     // Claves de IA: las escrituras siguen aquí; la lectura vive en /settings/keys.

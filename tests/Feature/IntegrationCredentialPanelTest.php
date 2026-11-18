@@ -13,11 +13,12 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * Panel unificado de claves (/settings/keys): seccion de integraciones.
+ * Credenciales de integraciones externas.
  *
- * Cubre permisos por proveedor, cifrado, que los secretos no salgan del
- * servidor, el upsert que conserva campos vacios y las pruebas contra el
- * proveedor.
+ * YouTube y Facebook/Instagram se administran en empresa → Conexiones
+ * sociales (/company) y ElevenLabs/DeepL en /settings/keys. Cubre permisos por
+ * proveedor, cifrado, que los secretos no salgan del servidor, el upsert que
+ * conserva campos vacíos y las pruebas contra el proveedor.
  */
 class IntegrationCredentialPanelTest extends TestCase
 {
@@ -48,7 +49,7 @@ class IntegrationCredentialPanelTest extends TestCase
 
         $this->youtubeOnly = User::factory()->create(['organization_id' => $this->org->id]);
         $this->youtubeOnly->assignRole('Employee');
-        $this->youtubeOnly->givePermissionTo('configure youtube');
+        $this->youtubeOnly->givePermissionTo(['configure youtube', 'view empresa']);
 
         config([
             'services.youtube.api_key' => null,
@@ -61,11 +62,11 @@ class IntegrationCredentialPanelTest extends TestCase
         ]);
     }
 
-    public function test_the_panel_lists_integrations_without_leaking_company_secrets(): void
+    public function test_the_keys_panel_lists_only_the_ai_providers_without_leaking_secrets(): void
     {
-        $key = 'AIzaSyCompanyKey1234567890abcdefghij';
+        $key = 'xi-company-key-1234567890abcdef';
 
-        IntegrationCredential::factory()->forOrganization($this->org, 'youtube', [
+        IntegrationCredential::factory()->forOrganization($this->org, 'elevenlabs', [
             'api_key' => $key,
         ])->create();
 
@@ -75,17 +76,44 @@ class IntegrationCredentialPanelTest extends TestCase
             ->assertDontSee($key)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Settings/Keys')
-                ->has('integrations', 4)
-                ->where('integrations.0.id', 'youtube')
+                ->has('integrations', 2)
+                ->where('integrations.0.id', 'elevenlabs')
                 ->where('integrations.0.can_manage_company', true)
-                ->where('integrations.0.can_manage_own', false)
-                ->where('integrations.0.own', null)
                 ->where('integrations.0.company.fields.0.name', 'api_key')
                 ->where('integrations.0.company.fields.0.secret', true)
                 ->where('integrations.0.company.fields.0.value', null)
                 ->where('integrations.0.company.fields.0.hint', IntegrationCredential::hintFor($key))
                 ->where('integrations.0.company.fields.0.source', 'company')
-                ->has('integrations.0.company.id'));
+                ->has('integrations.0.company.id')
+                ->where('integrations.1.id', 'deepl'));
+    }
+
+    public function test_the_company_page_lists_the_social_integrations_without_leaking_secrets(): void
+    {
+        $key = 'AIzaSyCompanyKey1234567890abcdefghij';
+
+        IntegrationCredential::factory()->forOrganization($this->org, 'youtube', [
+            'api_key' => $key,
+        ])->create();
+
+        $this->actingAs($this->admin)
+            ->get('/company')
+            ->assertOk()
+            ->assertDontSee($key)
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Company/Index')
+                ->has('social_integrations', 2)
+                ->where('social_integrations.0.id', 'youtube')
+                ->where('social_integrations.0.can_manage_company', true)
+                ->where('social_integrations.0.can_manage_own', false)
+                ->where('social_integrations.0.own', null)
+                ->where('social_integrations.0.company.fields.0.name', 'api_key')
+                ->where('social_integrations.0.company.fields.0.secret', true)
+                ->where('social_integrations.0.company.fields.0.value', null)
+                ->where('social_integrations.0.company.fields.0.hint', IntegrationCredential::hintFor($key))
+                ->where('social_integrations.0.company.fields.0.source', 'company')
+                ->has('social_integrations.0.company.id')
+                ->where('social_integrations.1.id', 'facebook'));
     }
 
     public function test_an_employee_sees_personal_providers_and_inherits_the_company_value(): void
@@ -102,25 +130,25 @@ class IntegrationCredentialPanelTest extends TestCase
             ->get('/settings/keys')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('integrations.2.id', 'elevenlabs')
-                ->where('integrations.2.can_manage_company', false)
-                ->where('integrations.2.company', null)
-                ->where('integrations.2.own.fields.0.name', 'api_key')
-                ->where('integrations.2.own.fields.0.source', 'user')
-                ->where('integrations.2.own.fields.0.hint', 'my-p…7890')
-                ->where('integrations.2.own.fields.1.name', 'voice_id')
-                ->where('integrations.2.own.fields.1.value', 'company-voice')
-                ->where('integrations.2.own.fields.1.source', 'company')
-                ->where('integrations.2.own.fields.2.name', 'model_id')
-                ->where('integrations.2.own.fields.2.source', 'default'));
+                ->where('integrations.0.id', 'elevenlabs')
+                ->where('integrations.0.can_manage_company', false)
+                ->where('integrations.0.company', null)
+                ->where('integrations.0.own.fields.0.name', 'api_key')
+                ->where('integrations.0.own.fields.0.source', 'user')
+                ->where('integrations.0.own.fields.0.hint', 'my-p…7890')
+                ->where('integrations.0.own.fields.1.name', 'voice_id')
+                ->where('integrations.0.own.fields.1.value', 'company-voice')
+                ->where('integrations.0.own.fields.1.source', 'company')
+                ->where('integrations.0.own.fields.2.name', 'model_id')
+                ->where('integrations.0.own.fields.2.source', 'default'));
     }
 
-    public function test_an_admin_an_store_company_credentials_encrypted(): void
+    public function test_an_admin_can_store_social_credentials_encrypted(): void
     {
         $key = 'AIzaSyPanelKey1234567890abcdefghij';
 
         $this->actingAs($this->admin)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'youtube',
                 'api_key' => $key,
@@ -143,10 +171,10 @@ class IntegrationCredentialPanelTest extends TestCase
         $this->assertStringContainsString('youtube', $logged);
     }
 
-    public function test_an_employee_cannot_manage_company_credentials(): void
+    public function test_an_employee_cannot_manage_social_credentials(): void
     {
         $this->actingAs($this->employee)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'youtube',
                 'api_key' => 'AIzaSyNotAllowed1234567890abcdefgh',
@@ -186,8 +214,8 @@ class IntegrationCredentialPanelTest extends TestCase
 
     public function test_company_only_providers_reject_the_personal_scope(): void
     {
-        $this->actingAs($this->employee)
-            ->post('/settings/keys/integrations', [
+        $this->actingAs($this->admin)
+            ->post('/company/social/credentials', [
                 'scope' => 'user',
                 'provider' => 'youtube',
                 'api_key' => 'AIzaSyPersonal1234567890abcdefghij',
@@ -198,17 +226,16 @@ class IntegrationCredentialPanelTest extends TestCase
     public function test_configure_youtube_can_manage_the_youtube_company_credential_only(): void
     {
         $this->actingAs($this->youtubeOnly)
-            ->get('/settings/keys')
+            ->get('/company')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('ai.enabled', false)
-                ->where('integrations.0.id', 'youtube')
-                ->where('integrations.0.can_manage_company', true)
-                ->where('integrations.1.id', 'facebook')
-                ->where('integrations.1.can_manage_company', false));
+                ->where('social_integrations.0.id', 'youtube')
+                ->where('social_integrations.0.can_manage_company', true)
+                ->where('social_integrations.1.id', 'facebook')
+                ->where('social_integrations.1.can_manage_company', false));
 
         $this->actingAs($this->youtubeOnly)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'youtube',
                 'api_key' => 'AIzaSyConfigureOnly1234567890abcdef',
@@ -217,7 +244,7 @@ class IntegrationCredentialPanelTest extends TestCase
             ->assertSessionHas('success');
 
         $this->actingAs($this->youtubeOnly)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'facebook',
                 'app_id' => '1234567890',
@@ -229,7 +256,7 @@ class IntegrationCredentialPanelTest extends TestCase
     public function test_updating_keeps_the_fields_left_blank(): void
     {
         $this->actingAs($this->admin)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'facebook',
                 'app_id' => '1234567890',
@@ -239,7 +266,7 @@ class IntegrationCredentialPanelTest extends TestCase
             ->assertSessionHas('success');
 
         $this->actingAs($this->admin)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'facebook',
                 'app_id' => '',
@@ -285,7 +312,7 @@ class IntegrationCredentialPanelTest extends TestCase
     public function test_the_required_fields_are_enforced_on_creation(): void
     {
         $this->actingAs($this->admin)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'facebook',
                 'app_id' => '1234567890',
@@ -298,12 +325,52 @@ class IntegrationCredentialPanelTest extends TestCase
     public function test_the_prefix_is_validated(): void
     {
         $this->actingAs($this->admin)
-            ->post('/settings/keys/integrations', [
+            ->post('/company/social/credentials', [
                 'scope' => 'company',
                 'provider' => 'youtube',
                 'api_key' => 'wrong-prefix-key-1234567890abcdef',
             ])
             ->assertSessionHasErrors('api_key');
+
+        $this->assertSame(0, IntegrationCredential::query()->withoutGlobalScope('organization')->count());
+    }
+
+    public function test_a_super_admin_without_an_active_company_can_save_for_the_requested_company(): void
+    {
+        $superAdmin = User::factory()->create(['organization_id' => null]);
+        $superAdmin->assignRole('Super Admin');
+
+        $this->actingAs($superAdmin)
+            ->post('/company/social/credentials', [
+                'scope' => 'company',
+                'provider' => 'youtube',
+                'organization_id' => $this->org->id,
+                'api_key' => 'AIzaSySuperAdmin1234567890abcdefgh',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $credential = IntegrationCredential::query()->withoutGlobalScope('organization')->firstOrFail();
+
+        $this->assertSame($this->org->id, (int) $credential->organization_id);
+    }
+
+    public function test_a_super_admin_with_another_active_company_cannot_write_for_a_different_one(): void
+    {
+        $otherOrg = Organization::factory()->create();
+
+        $superAdmin = User::factory()->create(['organization_id' => null]);
+        $superAdmin->assignRole('Super Admin');
+
+        $this->actingAs($superAdmin)
+            ->withSession(['active_company_id' => $otherOrg->id])
+            ->post('/company/social/credentials', [
+                'scope' => 'company',
+                'provider' => 'youtube',
+                'organization_id' => $this->org->id,
+                'api_key' => 'AIzaSySuperAdmin1234567890abcdefgh',
+            ])
+            ->assertForbidden();
 
         $this->assertSame(0, IntegrationCredential::query()->withoutGlobalScope('organization')->count());
     }
@@ -317,7 +384,7 @@ class IntegrationCredentialPanelTest extends TestCase
         Http::fake(['*' => Http::response(['items' => [['id' => 'dQw4w9WgXcQ']]])]);
 
         $this->actingAs($this->admin)
-            ->post("/settings/keys/integrations/{$credential->id}/test")
+            ->post("/company/social/credentials/{$credential->id}/test")
             ->assertRedirect()
             ->assertSessionHas('success');
 
@@ -338,7 +405,7 @@ class IntegrationCredentialPanelTest extends TestCase
         ], 400)]);
 
         $this->actingAs($this->admin)
-            ->post("/settings/keys/integrations/{$credential->id}/test")
+            ->post("/company/social/credentials/{$credential->id}/test")
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -356,7 +423,7 @@ class IntegrationCredentialPanelTest extends TestCase
         Http::fake(['*' => Http::response(['error' => ['message' => 'Quota exceeded']], 429)]);
 
         $this->actingAs($this->admin)
-            ->post("/settings/keys/integrations/{$credential->id}/test")
+            ->post("/company/social/credentials/{$credential->id}/test")
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -371,7 +438,7 @@ class IntegrationCredentialPanelTest extends TestCase
         Http::preventStrayRequests();
 
         $this->actingAs($this->admin)
-            ->post("/settings/keys/integrations/{$foreign->id}/test")
+            ->post("/company/social/credentials/{$foreign->id}/test")
             ->assertNotFound();
     }
 
@@ -397,7 +464,7 @@ class IntegrationCredentialPanelTest extends TestCase
         $mine = IntegrationCredential::factory()->forOrganization($this->org, 'youtube')->create();
 
         $this->actingAs($this->admin)
-            ->delete("/settings/keys/integrations/{$mine->id}")
+            ->delete("/company/social/credentials/{$mine->id}")
             ->assertRedirect()
             ->assertSessionHas('success');
 

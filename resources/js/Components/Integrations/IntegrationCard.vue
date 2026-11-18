@@ -9,6 +9,9 @@ import { Plug, ExternalLink, Play, Check, Trash2, Loader2, AlertTriangle } from 
 const props = defineProps({
     provider: { type: Object, required: true },
     scope: { type: String, default: null },
+    endpoint: { type: String, default: '/settings/keys/integrations' },
+    organizationId: { type: Number, default: null },
+    embedded: { type: Boolean, default: false },
 })
 
 const { timeAgo } = useTimeAgo()
@@ -30,6 +33,10 @@ const sourceMeta = {
 
 function buildForm(scope, block) {
     const payload = { scope, provider: props.provider.id }
+
+    if (props.organizationId) {
+        payload.organization_id = props.organizationId
+    }
 
     for (const field of block?.fields ?? []) {
         payload[field.name] = field.secret ? '' : (field.value ?? '')
@@ -103,14 +110,14 @@ function save(block) {
         },
     }
 
-    block.form.post('/settings/keys/integrations', options)
+    block.form.post(props.endpoint, options)
 }
 
 function testBlock(block) {
     if (!block.data?.id || testing.value) return
 
     testing.value = true
-    router.post(`/settings/keys/integrations/${block.data.id}/test`, {}, {
+    router.post(`${props.endpoint}/${block.data.id}/test`, {}, {
         preserveScroll: true,
         onFinish: () => {
             testing.value = false
@@ -121,7 +128,7 @@ function testBlock(block) {
 function destroy() {
     if (!confirmFor.value?.data?.id) return
 
-    router.delete(`/settings/keys/integrations/${confirmFor.value.data.id}`, {
+    router.delete(`${props.endpoint}/${confirmFor.value.data.id}`, {
         preserveScroll: true,
         onFinish: () => {
             confirmFor.value = null
@@ -131,7 +138,9 @@ function destroy() {
 </script>
 
 <template>
-    <section v-if="blocks.length" class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-4 sm:p-5 space-y-5">
+    <section v-if="blocks.length" :class="embedded
+        ? 'space-y-5'
+        : 'bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-4 sm:p-5 space-y-5'">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">

@@ -124,7 +124,7 @@ function goBack() {
                 <Info class="w-4 h-4 mt-0.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
                 <p class="text-sm text-indigo-900 dark:text-indigo-200">
                     Orden de uso: <strong>tu credencial</strong> → <strong>la de la empresa</strong> → respaldo del servidor.
-                    Todo se guarda cifrado y los secretos nunca se muestran completos.
+                    Cada proveedor de IA tiene dos huecos (principal y respaldo). Los secretos nunca se muestran completos.
                 </p>
             </div>
 
@@ -202,7 +202,7 @@ function goBack() {
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Integraciones</h2>
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            YouTube, Facebook, ElevenLabs y DeepL. {{ scopeDescription }} Si no guardas nada aquí, se usa el respaldo del .env.
+                            ElevenLabs y DeepL. {{ scopeDescription }} Si no guardas nada aquí, se usa el respaldo del .env.
                         </p>
                     </div>
 

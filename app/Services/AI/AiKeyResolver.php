@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Resuelve las claves de un proveedor de IA en orden de prioridad:
  *
- *   1. claves personales del usuario (slots 1..5)
- *   2. claves globales de su empresa (slots 1..5)
+ *   1. claves personales del usuario (slots 1..max)
+ *   2. claves globales de su empresa (slots 1..max)
  *   3. claves legadas del .env (config services.<provider>)
  *
  * El orden es lo que permite que cada usuario use su propia cuota sin
@@ -80,11 +80,14 @@ class AiKeyResolver
      */
     private function credentialsFor(string $provider, int $organizationId, ?User $user)
     {
+        $maxSlot = max(1, (int) config('ai.max_keys_per_provider', 2));
+
         return AiCredential::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organizationId)
             ->forProvider($provider)
             ->active()
+            ->where('slot', '<=', $maxSlot)
             ->where(function ($query) use ($user) {
                 if ($user) {
                     $query->orWhere(function ($own) use ($user) {
