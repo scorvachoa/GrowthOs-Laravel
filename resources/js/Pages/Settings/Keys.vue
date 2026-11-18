@@ -1,11 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import AiKeySlot from '@/Components/AI/AiKeySlot.vue'
 import IntegrationCard from '@/Components/Integrations/IntegrationCard.vue'
-import { KeyRound, ArrowLeft, ExternalLink, Info, Lock, Sparkles } from 'lucide-vue-next'
+import { KeyRound, ArrowLeft, ExternalLink, Info, Lock, Sparkles, User, Building2 } from 'lucide-vue-next'
 
 const props = defineProps({
     ai: { type: Object, default: () => ({}) },
@@ -67,6 +67,42 @@ function activeCount(keys, provider) {
     return keys.filter((key) => key.provider === provider && key.is_active).length
 }
 
+// Pestañas: sólo se muestran las que el usuario puede administrar.
+const tabs = computed(() => {
+    const list = []
+
+    if (ai.value.can_create_own || props.integrations.some((provider) => provider.can_manage_own)) {
+        list.push({ key: 'user', label: 'Personal', icon: User })
+    }
+
+    if (ai.value.can_manage_company || props.integrations.some((provider) => provider.can_manage_company)) {
+        list.push({ key: 'company', label: 'De la empresa', icon: Building2 })
+    }
+
+    return list
+})
+
+const activeTab = ref('user')
+const currentTab = computed(
+    () => tabs.value.find((tab) => tab.key === activeTab.value) || tabs.value[0] || null
+)
+
+const activeAiSection = computed(
+    () => aiSections.value.find((section) => section.key === currentTab.value?.key) || null
+)
+
+const visibleIntegrations = computed(() =>
+    props.integrations.filter((provider) =>
+        currentTab.value?.key === 'company' ? provider.can_manage_company : provider.can_manage_own
+    )
+)
+
+const scopeDescription = computed(() =>
+    currentTab.value?.key === 'company'
+        ? 'Las usa todo el equipo que no tenga credenciales propias.'
+        : 'Se usan antes que las de la empresa en las acciones que tú lanzas.'
+)
+
 function goBack() {
     router.get(props.back_url || '/settings')
 }
@@ -92,21 +128,31 @@ function goBack() {
                 </p>
             </div>
 
-            <section v-if="ai.enabled" class="space-y-5">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Claves de IA</h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Gemini, OpenAI y Claude. Se usan en el generador de guiones, copy y frases.
-                    </p>
-                </div>
+            <div v-if="tabs.length" role="tablist" aria-label="Alcance de las claves"
+                class="inline-flex w-full sm:w-auto p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <button v-for="tab in tabs" :key="`tab-${tab.key}`" type="button" role="tab"
+                    :aria-selected="currentTab?.key === tab.key" aria-controls="keys-panel"
+                    @click="activeTab = tab.key"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
+                    :class="currentTab?.key === tab.key
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'">
+                    <component :is="tab.icon" class="w-4 h-4" />
+                    {{ tab.label }}
+                </button>
+            </div>
 
-                <div v-for="section in aiSections" :key="`ai-${section.key}`" class="space-y-4">
+            <div v-if="currentTab && (activeAiSection || visibleIntegrations.length)" id="keys-panel"
+                role="tabpanel" class="space-y-8">
+                <section v-if="ai.enabled && activeAiSection" class="space-y-5">
                     <div>
-                        <h3 class="font-semibold text-gray-900 dark:text-white">{{ section.title }}</h3>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ section.description }}</p>
+                        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Claves de IA</h2>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            Gemini, OpenAI y Claude. {{ activeAiSection.description }}
+                        </p>
                     </div>
 
-                    <div v-for="provider in ai.providers" :key="`ai-${section.key}-${provider.id}`"
+                    <div v-for="provider in ai.providers" :key="`ai-${activeAiSection.key}-${provider.id}`"
                         class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-4 sm:p-5 space-y-4">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
@@ -117,7 +163,7 @@ function goBack() {
                                     <h4 class="font-semibold text-gray-900 dark:text-white truncate">{{ provider.label }}</h4>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">
                                         <span class="font-mono">{{ provider.model }}</span>
-                                        <span v-if="provider.enabled"> · {{ activeCount(section.keys, provider.id) }} de {{ ai.max_slots }} activas</span>
+                                        <span v-if="provider.enabled"> · {{ activeCount(activeAiSection.keys, provider.id) }} de {{ ai.max_slots }} activas</span>
                                     </p>
                                 </div>
                             </div>
@@ -145,24 +191,25 @@ function goBack() {
                         </p>
 
                         <div v-else class="space-y-2.5">
-                            <AiKeySlot v-for="slot in slots" :key="`ai-${section.key}-${provider.id}-${slot}`"
+                            <AiKeySlot v-for="slot in slots" :key="`ai-${activeAiSection.key}-${provider.id}-${slot}`"
                                 :provider="provider.id" :provider-label="provider.label" :slot="slot"
-                                :credential="credentialFor(section.keys, provider.id, slot)" :scope="section.scope" />
+                                :credential="credentialFor(activeAiSection.keys, provider.id, slot)" :scope="activeAiSection.scope" />
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <section v-if="integrations.length" class="space-y-5">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Integraciones</h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        YouTube, Facebook, ElevenLabs y DeepL. Si no guardas nada aquí, se usa el respaldo del .env.
-                    </p>
-                </div>
+                <section v-if="visibleIntegrations.length" class="space-y-5">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Integraciones</h2>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            YouTube, Facebook, ElevenLabs y DeepL. {{ scopeDescription }} Si no guardas nada aquí, se usa el respaldo del .env.
+                        </p>
+                    </div>
 
-                <IntegrationCard v-for="provider in integrations" :key="`integration-${provider.id}`" :provider="provider" />
-            </section>
+                    <IntegrationCard v-for="provider in visibleIntegrations" :key="`integration-${currentTab.key}-${provider.id}`"
+                        :provider="provider" :scope="currentTab.key" />
+                </section>
+            </div>
         </div>
     </AppLayout>
 </template>

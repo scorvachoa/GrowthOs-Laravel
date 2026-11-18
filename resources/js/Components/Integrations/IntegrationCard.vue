@@ -8,6 +8,7 @@ import { Plug, ExternalLink, Play, Check, Trash2, Loader2, AlertTriangle } from 
 
 const props = defineProps({
     provider: { type: Object, required: true },
+    scope: { type: String, default: null },
 })
 
 const { timeAgo } = useTimeAgo()
@@ -73,7 +74,7 @@ const blocks = computed(() => {
         })
     }
 
-    return list
+    return props.scope ? list.filter((block) => block.scope === props.scope) : list
 })
 
 function statusOf(block) {
@@ -130,7 +131,7 @@ function destroy() {
 </script>
 
 <template>
-    <section class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-4 sm:p-5 space-y-5">
+    <section v-if="blocks.length" class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-4 sm:p-5 space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -152,7 +153,7 @@ function destroy() {
         <div v-for="block in blocks" :key="`${provider.id}-${block.key}`"
             class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/40 p-4 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div v-if="!scope">
                     <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ block.title }}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ block.description }}</p>
                 </div>
