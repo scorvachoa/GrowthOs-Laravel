@@ -111,9 +111,9 @@ const sections = [
         content: [
             'Genera ideas, guiones, copy y frases clave con Gemini 2.5 Flash. El guion está pensado para videos cortos de 45 a 60 segundos; el copy incluye título, descripción, CTA, hashtags y tags SEO.',
             'Las locuciones se generan con ElevenLabs.',
-            'Claves de IA (/ai/keys): cada usuario puede guardar hasta 5 claves propias y la empresa otras 5. Se usan primero las tuyas, después las de la empresa y, si no hay ninguna, las de respaldo del servidor.',
-            'Las claves se guardan cifradas: el panel solo muestra una pista (por ejemplo AIza…F3k2). "Probar" comprueba la clave contra el proveedor sin gastar tokens y "Desactivar" la saca de la rotación sin borrarla.',
-            'Los administradores cargan las claves de la empresa desde Empresa → Claves de IA. Gemini rota entre todas las claves disponibles para evitar cortes por límite de uso.',
+            'Claves de API (/settings/keys): una sola página con las claves de IA y de las integraciones (YouTube, Facebook, ElevenLabs y DeepL). Cada usuario puede guardar hasta 5 claves de IA propias y credenciales personales de ElevenLabs y DeepL; la empresa administra las suyas. Se usan primero las tuyas, después las de la empresa y, si no hay ninguna, las de respaldo del servidor (.env).',
+            'Las claves se guardan cifradas: el panel solo muestra una pista (por ejemplo AIza…F3k2) y de dónde sale cada campo (tu clave, empresa, .env o predeterminado). "Probar" comprueba la credencial contra el proveedor y "Desactivar" saca la clave de IA de la rotación sin borrarla.',
+            'Los administradores cargan las credenciales de la empresa desde Configuración → Claves de API. Gemini rota entre todas las claves disponibles para evitar cortes por límite de uso; YouTube acepta el permiso "configure youtube".',
             'Puedes copiar cada resultado, exportar todo a TXT o enviarlo al planificador con "Usar en planificador".',
             'El historial de generaciones (/ai/history) guarda cada resultado y permite descargarlo, cargarlo de nuevo en el generador, usarlo en el planificador o eliminarlo.',
             'Los pasos del asistente se guardan por separado: puedes regenerar el copy sin repetir el guion.',
