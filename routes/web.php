@@ -245,7 +245,7 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
         ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.integrations.test');
     Route::put('/settings/keys/ai-model', [ApiKeyController::class, 'updateModel'])
-        ->middleware(['can:edit empresa', 'throttle:10,1'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.ai-model');
 
     // Claves de IA: las escrituras siguen aquí; la lectura vive en /settings/keys.

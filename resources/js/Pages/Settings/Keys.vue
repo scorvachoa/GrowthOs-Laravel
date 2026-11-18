@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
@@ -103,37 +103,74 @@ const scopeDescription = computed(() =>
         : 'Se usan antes que las de la empresa en las acciones que tú lanzas.'
 )
 
-// Modelo de IA por empresa: selección local por proveedor + guardado explícito.
+// Modelo de IA: selección local por alcance (personal / empresa) + guardado
+// explícito. La personal hereda el de la empresa si no se elige nada.
 const modelSelection = ref({})
 const savingModel = ref(null)
 
-watch(
-    () => ai.value.providers,
-    (providers) => {
-        for (const provider of providers) {
-            if (modelSelection.value[provider.id] === undefined) {
-                modelSelection.value[provider.id] = provider.model
-            }
-        }
-    },
-    { immediate: true }
-)
+function modelKey(provider) {
+    return `${activeAiSection.value?.scope || 'user'}:${provider.id}`
+}
+
+function selectedModel(provider) {
+    const key = modelKey(provider)
+
+    if (modelSelection.value[key] === undefined) {
+        const inherits = activeAiSection.value?.scope === 'company'
+        modelSelection.value[key] = inherits
+            ? (provider.company_model || provider.model)
+            : (provider.personal_model || '')
+    }
+
+    return modelSelection.value[key]
+}
+
+function setModel(provider, value) {
+    modelSelection.value[modelKey(provider)] = value
+}
+
+function canEditModel(provider) {
+    return activeAiSection.value?.scope === 'company'
+        ? !!provider.can_edit_model
+        : !!provider.can_edit_personal_model
+}
+
+function modelDirty(provider) {
+    const saved = activeAiSection.value?.scope === 'company'
+        ? (provider.company_model || provider.model || '')
+        : (provider.personal_model || '')
+
+    return selectedModel(provider) !== saved
+}
 
 function modelHelp(provider) {
-    const option = (provider.models || []).find((item) => item.value === modelSelection.value[provider.id])
+    const value = selectedModel(provider)
 
-    return option?.help || 'Modelo usado en las generaciones de la empresa.'
+    if (!value) {
+        return `Tus generaciones usan el modelo de la empresa: ${provider.company_model || provider.model}.`
+    }
+
+    const option = (provider.models || []).find((item) => item.value === value)
+
+    return activeAiSection.value?.scope === 'company'
+        ? `Modelo usado en las generaciones de la empresa. ${option?.help || ''}`.trim()
+        : `Modelo usado en las generaciones que tú lanzas. ${option?.help || ''}`.trim()
 }
 
 function saveModel(provider) {
-    const model = modelSelection.value[provider.id]
+    const scope = activeAiSection.value?.scope === 'company' ? 'company' : 'user'
 
-    if (!model || model === provider.model || savingModel.value) return
+    if (savingModel.value || !modelDirty(provider)) return
 
-    router.put('/settings/keys/ai-model', { provider: provider.id, model }, {
+    const model = selectedModel(provider)
+
+    router.put('/settings/keys/ai-model', { provider: provider.id, model, scope }, {
         preserveScroll: true,
         onStart: () => {
             savingModel.value = provider.id
+        },
+        onSuccess: () => {
+            delete modelSelection.value[modelKey(provider)]
         },
         onFinish: () => {
             savingModel.value = null
@@ -224,28 +261,35 @@ function goBack() {
                             </div>
                         </div>
 
-                        <div v-if="provider.can_edit_model && activeAiSection.scope === 'company'"
-                            class="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/40 p-3">
-                            <div class="min-w-[200px] flex-1 sm:max-w-xs">
-                                <label :for="`ai-model-${activeAiSection.key}-${provider.id}`"
-                                    class="block text-xs font-medium text-gray-700 dark:text-gray-300">Modelo</label>
-                                <select :id="`ai-model-${activeAiSection.key}-${provider.id}`"
-                                    v-model="modelSelection[provider.id]"
-                                    class="mt-1 w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500">
-                                    <option v-for="option in provider.models" :key="option.value" :value="option.value">
-                                        {{ option.label }}
-                                    </option>
-                                </select>
-                                <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{{ modelHelp(provider) }}</p>
+                        <div v-if="canEditModel(provider)"
+                            class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/40 p-3">
+                            <div class="flex flex-wrap items-end gap-3">
+                                <div class="min-w-[180px] flex-1 sm:max-w-xs">
+                                    <label :for="`ai-model-${activeAiSection.key}-${provider.id}`"
+                                        class="block text-xs font-medium text-gray-700 dark:text-gray-300">Modelo</label>
+                                    <select :id="`ai-model-${activeAiSection.key}-${provider.id}`"
+                                        :value="selectedModel(provider)"
+                                        @change="setModel(provider, $event.target.value)"
+                                        class="mt-1 w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500">
+                                        <option v-if="activeAiSection.scope !== 'company'" value="">
+                                            Heredar de la empresa ({{ provider.company_model || provider.model }})
+                                        </option>
+                                        <option v-for="option in provider.models" :key="option.value" :value="option.value">
+                                            {{ option.label }}
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <button type="button" @click="saveModel(provider)"
+                                    :disabled="savingModel === provider.id || !modelDirty(provider)"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                                    <Loader2 v-if="savingModel === provider.id" class="w-4 h-4 animate-spin" />
+                                    <Check v-else class="w-4 h-4" />
+                                    Guardar modelo
+                                </button>
                             </div>
 
-                            <button type="button" @click="saveModel(provider)"
-                                :disabled="savingModel === provider.id || modelSelection[provider.id] === provider.model"
-                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                                <Loader2 v-if="savingModel === provider.id" class="w-4 h-4 animate-spin" />
-                                <Check v-else class="w-4 h-4" />
-                                Guardar modelo
-                            </button>
+                            <p class="mt-2 text-[11px] text-gray-500 dark:text-gray-400">{{ modelHelp(provider) }}</p>
                         </div>
 
                         <p v-if="!provider.enabled" class="text-sm text-gray-500 dark:text-gray-400">

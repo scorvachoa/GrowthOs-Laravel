@@ -72,7 +72,77 @@ class AiModelSelectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('ai.providers.0.model', 'gemini-2.5-pro')
-                ->where('ai.providers.0.can_edit_model', false));
+                ->where('ai.providers.0.company_model', 'gemini-2.5-pro')
+                ->where('ai.providers.0.personal_model', null)
+                ->where('ai.providers.0.can_edit_model', false)
+                ->where('ai.providers.0.can_edit_personal_model', true));
+    }
+
+    public function test_an_employee_with_generate_ai_can_save_a_personal_model(): void
+    {
+        $this->org->update(['ai_models' => ['gemini' => 'gemini-2.5-pro']]);
+
+        $this->actingAs($this->employee)
+            ->put('/settings/keys/ai-model', [
+                'provider' => 'gemini',
+                'model' => 'gemini-2.5-flash-lite',
+                'scope' => 'user',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('gemini-2.5-flash-lite', $this->employee->fresh()->settings['ai_models']['gemini']);
+
+        // El modelo de la empresa no cambia.
+        $this->assertSame('gemini-2.5-pro', $this->org->fresh()->ai_models['gemini']);
+
+        $this->actingAs($this->employee->fresh())
+            ->get('/settings/keys')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('ai.providers.0.model', 'gemini-2.5-flash-lite')
+                ->where('ai.providers.0.personal_model', 'gemini-2.5-flash-lite')
+                ->where('ai.providers.0.company_model', 'gemini-2.5-pro'));
+    }
+
+    public function test_a_personal_model_can_be_cleared_to_inherit_the_company_one(): void
+    {
+        $this->employee->settings = ['ai_models' => ['gemini' => 'gemini-2.5-pro']];
+        $this->employee->save();
+
+        $this->actingAs($this->employee)
+            ->put('/settings/keys/ai-model', [
+                'provider' => 'gemini',
+                'model' => '',
+                'scope' => 'user',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertArrayNotHasKey('ai_models', $this->employee->fresh()->settings ?? []);
+    }
+
+    public function test_a_personal_model_outside_the_catalog_is_rejected(): void
+    {
+        $this->actingAs($this->employee)
+            ->put('/settings/keys/ai-model', [
+                'provider' => 'gemini',
+                'model' => 'gpt-4o',
+                'scope' => 'user',
+            ])
+            ->assertSessionHasErrors('model');
+
+        $this->assertArrayNotHasKey('ai_models', $this->employee->fresh()->settings ?? []);
+    }
+
+    public function test_an_employee_cannot_save_the_company_model_even_with_the_user_scope(): void
+    {
+        $this->actingAs($this->employee)
+            ->put('/settings/keys/ai-model', [
+                'provider' => 'gemini',
+                'model' => 'gemini-2.5-pro',
+                'scope' => 'company',
+            ])
+            ->assertForbidden();
     }
 
     public function test_an_admin_can_save_the_company_model(): void
@@ -146,6 +216,54 @@ class AiModelSelectionTest extends TestCase
         $this->org->update(['ai_models' => ['gemini' => 'gemini-2.5-pro']]);
 
         app(GeminiService::class)->generateContent('prompt');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/models/gemini-2.5-pro:generateContent'));
+    }
+
+    public function test_generation_prefers_the_personal_model_over_the_company_one(): void
+    {
+        AiCredential::factory()->forOrganization($this->org, 1)->create([
+            'key_encrypted' => 'company-key',
+            'created_by' => $this->admin->id,
+        ]);
+
+        $this->org->update(['ai_models' => ['gemini' => 'gemini-2.5-pro']]);
+        $this->employee->settings = ['ai_models' => ['gemini' => 'gemini-2.5-flash-lite']];
+        $this->employee->save();
+
+        Http::fake(['*' => Http::response([
+            'candidates' => [
+                ['content' => ['parts' => [['text' => 'ok']]]],
+            ],
+        ])]);
+
+        $this->actingAs($this->employee->fresh());
+
+        app(GeminiService::class)->generateContent('prompt');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/models/gemini-2.5-flash-lite:generateContent'));
+    }
+
+    public function test_generation_ignores_the_personal_model_in_console_context(): void
+    {
+        AiCredential::factory()->forOrganization($this->org, 1)->create([
+            'key_encrypted' => 'company-key',
+            'created_by' => $this->admin->id,
+        ]);
+
+        $this->org->update(['ai_models' => ['gemini' => 'gemini-2.5-pro']]);
+        $this->employee->settings = ['ai_models' => ['gemini' => 'gemini-2.5-flash-lite']];
+        $this->employee->save();
+
+        Http::fake(['*' => Http::response([
+            'candidates' => [
+                ['content' => ['parts' => [['text' => 'ok']]]],
+            ],
+        ])]);
+
+        $this->actingAs($this->employee->fresh());
+
+        app(GeminiService::class)->forOrganization($this->org->id)->generateContent('prompt');
 
         Http::assertSent(fn ($request) => str_contains($request->url(), '/models/gemini-2.5-pro:generateContent'));
     }

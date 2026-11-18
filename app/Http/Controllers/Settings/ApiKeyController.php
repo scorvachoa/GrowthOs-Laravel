@@ -52,19 +52,35 @@ class ApiKeyController extends Controller
     }
 
     /**
-     * Guarda el modelo de IA de la empresa (una entrada por proveedor).
-     * Sólo administradores con "editar empresa"; el modelo se valida contra
-     * el catálogo de config/ai.php.
+     * Guarda el modelo de IA en el alcance indicado (`company` por defecto).
+     *
+     * - `company`: una entrada por proveedor en organizations.ai_models;
+     *   requiere "editar empresa".
+     * - `user`: preferencia personal en users.settings.ai_models; requiere
+     *   "generate ai" y un modelo vacío limpia el valor (hereda el de la
+     *   empresa).
+     *
+     * El modelo se valida contra el catálogo de config/ai.php.
      */
     public function updateModel(Request $request)
     {
-        $organizationId = Auth::user()->activeOrganizationId();
+        $user = Auth::user();
+        $organizationId = $user->activeOrganizationId();
         abort_if(! $organizationId, 403);
 
         $data = $request->validate([
             'provider' => ['required', 'string'],
-            'model' => ['required', 'string', 'max:100'],
+            'model' => ['present', 'nullable', 'string', 'max:100'],
+            'scope' => ['nullable', 'string', 'in:user,company'],
         ]);
+
+        $scope = $data['scope'] ?? 'company';
+
+        if ($scope === 'user') {
+            abort_unless($user->can('createOwn', AiCredential::class), 403);
+        } else {
+            abort_unless($user->can('createCompany', AiCredential::class), 403);
+        }
 
         if ($this->models->options($data['provider']) === []) {
             throw ValidationException::withMessages([
@@ -72,19 +88,35 @@ class ApiKeyController extends Controller
             ]);
         }
 
-        if (! $this->models->isValid($data['provider'], $data['model'])) {
+        $model = $data['model'] ?? null;
+
+        if ($scope === 'user' && ($model === null || $model === '')) {
+            $this->models->storeForUser($user, $data['provider'], null);
+
+            return back()->with('success', 'Modelo personal actualizado.');
+        }
+
+        if (! is_string($model) || $model === '') {
+            throw ValidationException::withMessages([
+                'model' => 'Elige un modelo.',
+            ]);
+        }
+
+        if (! $this->models->isValid($data['provider'], $model)) {
             throw ValidationException::withMessages([
                 'model' => 'Ese modelo no está disponible.',
             ]);
         }
 
-        $organization = Organization::query()->find($organizationId);
-        abort_if(! $organization, 403);
+        if ($scope === 'user') {
+            $this->models->storeForUser($user, $data['provider'], $model);
 
-        $aiModels = $organization->ai_models ?? [];
-        $aiModels[$data['provider']] = $data['model'];
-        $organization->ai_models = $aiModels;
-        $organization->save();
+            return back()->with('success', 'Modelo personal actualizado.');
+        }
+
+        abort_if(! Organization::query()->whereKey($organizationId)->exists(), 403);
+
+        $this->models->storeForOrganization($organizationId, $data['provider'], $model);
 
         return back()->with('success', 'Modelo de IA actualizado.');
     }
@@ -103,7 +135,6 @@ class ApiKeyController extends Controller
                 'env_fallback' => [],
             ];
         }
-
         $credentials = AiCredential::query()
             ->where('organization_id', $organizationId)
             ->orderBy('provider')
@@ -130,14 +161,18 @@ class ApiKeyController extends Controller
                 : false;
         }
 
-        $providers = array_map(function (array $provider) use ($organizationId, $canManageCompany) {
+        $providers = array_map(function (array $provider) use ($organizationId, $canManageCompany, $user) {
             $options = $provider['enabled'] ? $this->models->options($provider['id']) : [];
+            $companyModel = $this->models->companyModelFor($provider['id'], $organizationId);
 
             return [
                 ...$provider,
-                'model' => $this->models->modelFor($provider['id'], $organizationId),
+                'model' => $this->models->modelFor($provider['id'], null, $user),
+                'company_model' => $companyModel,
+                'personal_model' => $this->models->personalModelFor($provider['id'], $user),
                 'models' => $options,
                 'can_edit_model' => $canManageCompany && $options !== [],
+                'can_edit_personal_model' => $user->can('createOwn', AiCredential::class) && $options !== [],
             ];
         }, $this->registry->catalog());
 
