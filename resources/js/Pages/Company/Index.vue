@@ -668,7 +668,7 @@ function disconnectFacebook() {
                                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-10"></th>
                                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[160px] sm:w-[200px]">Nombre</th>
                                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden md:table-cell">ID YouTube</th>
-                                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[70px]">Idioma</th>
+                                            <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[110px]">Idioma</th>
                                             <th class="text-left px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 hidden sm:table-cell w-[100px]">URL</th>
                                             <th class="text-right px-4 py-4 font-semibold text-gray-500 dark:text-gray-400 w-[80px] sm:w-[100px]">Acciones</th>
                                         </tr>
@@ -683,13 +683,9 @@ function disconnectFacebook() {
                                                 </td>
                                                 <td class="px-4 py-4 font-medium text-gray-900 dark:text-white truncate">{{ channel.name }}</td>
                                                 <td class="px-4 py-4 text-gray-500 font-mono text-xs truncate hidden md:table-cell">{{ channel.youtube_channel_id || '—' }}</td>
-                                                <td class="px-4 py-4">
-                                                    <span class="flex flex-wrap gap-1">
-                                                        <span v-for="loc in (channel.locales || ['es'])" :key="loc" :title="localeLabel(loc)"
-                                                            class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
-                                                            {{ loc.toUpperCase() }}
-                                                        </span>
-                                                    </span>
+                                                <td class="px-4 py-4 whitespace-nowrap text-xs font-semibold text-teal-700 dark:text-teal-300"
+                                                    :title="(channel.locales || ['es']).map(localeLabel).join(', ')">
+                                                    {{ (channel.locales?.length ? channel.locales : ['es']).map(l => l.toUpperCase()).join(' | ') }}
                                                 </td>
                                                 <td class="px-4 py-4 hidden sm:table-cell">
                                                     <a v-if="channel.channel_url" :href="channel.channel_url" target="_blank"
