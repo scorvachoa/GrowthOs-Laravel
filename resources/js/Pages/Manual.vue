@@ -225,6 +225,7 @@ const sections = [
         icon: Building2,
         title: 'Empresa',
         content: [
+            'La ficha se organiza en pestañas: General (datos e invitaciones), Canales, Equipos y Conexiones. La pestaña activa queda en la URL (?tab=...) para poder compartir el enlace.',
             'Datos de la empresa: nombre, color primario y logo (se usan en el panel y en los PDF).',
             'Canales: agrega canales con nombre, color, identificador y URL de YouTube, y los idiomas que admite cada uno.',
             'Invitaciones: genera códigos para que nuevos usuarios se registren en tu empresa. Puedes copiarlos o anularlos.',
