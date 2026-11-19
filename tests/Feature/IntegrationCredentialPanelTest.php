@@ -116,6 +116,80 @@ class IntegrationCredentialPanelTest extends TestCase
                 ->where('social_integrations.1.id', 'facebook'));
     }
 
+    public function test_integrations_ready_is_false_without_any_credentials(): void
+    {
+        $this->actingAs($this->admin)
+            ->get('/company')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Company/Index')
+                ->where('integrations_ready.youtube', false)
+                ->where('integrations_ready.facebook', false));
+    }
+
+    public function test_integrations_ready_uses_the_company_credentials(): void
+    {
+        IntegrationCredential::factory()->forOrganization($this->org, 'youtube', [
+            'api_key' => 'AIzaSyReadyYoutubeKey1234567890abcd',
+        ])->create();
+
+        IntegrationCredential::factory()->forOrganization($this->org, 'facebook', [
+            'app_id' => '1234567890',
+            'app_secret' => 'app-secret-1234567890',
+        ])->create();
+
+        $this->actingAs($this->admin)
+            ->get('/company')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('integrations_ready.youtube', true)
+                ->where('integrations_ready.facebook', true));
+    }
+
+    public function test_integrations_ready_falls_back_to_the_env_values(): void
+    {
+        config([
+            'services.youtube.api_key' => 'AIzaSyEnvYoutubeKey1234567890abcdef',
+            'services.facebook.client_id' => '9876543210',
+            'services.facebook.client_secret' => 'env-secret-0987654321',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/company')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('integrations_ready.youtube', true)
+                ->where('integrations_ready.facebook', true));
+    }
+
+    public function test_facebook_readiness_requires_both_the_app_id_and_the_secret(): void
+    {
+        IntegrationCredential::factory()->forOrganization($this->org, 'facebook', [
+            'app_id' => '1234567890',
+        ])->create();
+
+        $this->actingAs($this->admin)
+            ->get('/company')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('integrations_ready.youtube', false)
+                ->where('integrations_ready.facebook', false));
+    }
+
+    public function test_integrations_ready_is_false_in_platform_mode(): void
+    {
+        $superAdmin = User::factory()->create(['organization_id' => null]);
+        $superAdmin->assignRole('Super Admin');
+
+        $this->actingAs($superAdmin)
+            ->get('/company')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Company/Index')
+                ->where('integrations_ready.youtube', false)
+                ->where('integrations_ready.facebook', false));
+    }
+
     public function test_an_employee_sees_personal_providers_and_inherits_the_company_value(): void
     {
         IntegrationCredential::factory()->forOrganization($this->org, 'elevenlabs', [

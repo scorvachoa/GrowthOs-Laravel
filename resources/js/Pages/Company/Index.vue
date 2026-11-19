@@ -9,7 +9,7 @@ import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import TextInput from '@/Components/Forms/TextInput.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
 import IntegrationCard from '@/Components/Integrations/IntegrationCard.vue'
-import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers, Sparkles, Plug } from 'lucide-vue-next'
+import { Building2, Youtube, Plus, Trash2, Pencil, X, Check, ExternalLink, Upload, Key, Copy, Users, Eye, EyeOff, ArrowLeft, Facebook, Layers, Sparkles, Plug, Lock, AlertTriangle } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 
@@ -23,6 +23,7 @@ const props = defineProps({
     facebook: Object,
     social_integrations: { type: Array, default: () => [] },
     integration_organization_id: { type: Number, default: null },
+    integrations_ready: { type: Object, default: () => ({ youtube: false, facebook: false }) },
 })
 
 const orgForm = ref({
@@ -83,18 +84,53 @@ const deleteMessage = computed(() => {
     return `¿Eliminar ${label} "${t.data?.name}"?`
 })
 
-// Pestañas de la ficha de empresa: identidad, canales, personas y conexiones.
+// Pestañas de la ficha de empresa: identidad, equipos, conexiones y canales.
 // La pestaña activa vive en `?tab=` para que el enlace se pueda compartir y sobreviva a un refresh.
-const tabKeys = ['general', 'channels', 'teams', 'connections']
+const tabKeys = ['general', 'teams', 'connections', 'channels']
 const initialTab = new URLSearchParams(window.location.search).get('tab')
-const activeTab = ref(tabKeys.includes(initialTab) ? initialTab : 'general')
+
+// Una integración está lista cuando todos sus campos obligatorios están
+// resueltos (empresa, .env o valor por defecto). Lo calcula el backend.
+const youtubeReady = computed(() => !!props.integrations_ready?.youtube)
+const facebookReady = computed(() => !!props.integrations_ready?.facebook)
+const canOpenChannels = computed(() => youtubeReady.value)
+
+const fallbackTab = (key) => {
+    if (key === 'channels' && !canOpenChannels.value) return 'connections'
+    return key
+}
+
+const activeTab = ref(fallbackTab(tabKeys.includes(initialTab) ? initialTab : 'general'))
+
+// Un deep link a una pestaña bloqueada se normaliza en la URL para que un
+// refresh no vuelva a caer en el mismo enlace inválido.
+if (initialTab && initialTab !== activeTab.value) {
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', activeTab.value)
+    window.history.replaceState(window.history.state, '', url)
+}
+
 const tabs = computed(() => [
-    { key: 'general', label: 'General', icon: Building2, count: null },
-    { key: 'channels', label: 'Canales', icon: Youtube, count: props.channels?.length || 0 },
-    { key: 'teams', label: 'Equipos', icon: Layers, count: props.work_groups?.length || 0 },
-    { key: 'connections', label: 'Conexiones', icon: Plug, count: null },
+    { key: 'general', label: 'General', icon: Building2, count: null, disabled: false },
+    { key: 'teams', label: 'Equipos', icon: Layers, count: props.work_groups?.length || 0, disabled: false },
+    { key: 'connections', label: 'Conexiones', icon: Plug, count: null, disabled: false },
+    {
+        key: 'channels',
+        label: 'Canales',
+        icon: Youtube,
+        count: props.channels?.length || 0,
+        disabled: !canOpenChannels.value,
+        hint: 'Configura la API Key de YouTube en Conexiones para habilitar los canales.',
+    },
 ])
 const currentTab = computed(() => tabs.value.find((tab) => tab.key === activeTab.value) || tabs.value[0])
+
+// Si se guarda/elimina YouTube mientras la ficha está abierta, se reajusta la pestaña.
+watch(canOpenChannels, (ready) => {
+    if (!ready && activeTab.value === 'channels') {
+        activeTab.value = 'connections'
+    }
+})
 
 watch(activeTab, (key) => {
     const url = new URL(window.location.href)
@@ -106,6 +142,15 @@ watch(activeTab, (key) => {
     // Se conserva el estado de Inertia para no romper el historial.
     window.history.replaceState(window.history.state, '', url)
 })
+
+// Lleva al bloque de credenciales del proveedor cuando falta configurarlo.
+function goToCredentials(providerId) {
+    const target = document.getElementById(`credentials-${providerId}`)
+    if (!target) return
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    target.classList.add('ring-2', 'ring-indigo-500', 'rounded-2xl')
+    setTimeout(() => target.classList.remove('ring-2', 'ring-indigo-500', 'rounded-2xl'), 1600)
+}
 
 function handleLogoUpload(e) {
     const file = e.target.files?.[0]
@@ -412,24 +457,39 @@ function disconnectFacebook() {
                 </PageHeader>
 
                 <!-- Pestañas -->
-                <div role="tablist" aria-label="Secciones de la empresa" aria-orientation="horizontal"
-                    class="inline-flex max-w-full overflow-x-auto p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                    <button v-for="tab in tabs" :key="`tab-${tab.key}`" type="button" role="tab"
-                        :aria-selected="currentTab.key === tab.key" aria-controls="company-panel"
-                        @click="activeTab = tab.key"
-                        class="inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
-                        :class="currentTab.key === tab.key
-                            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'">
-                        <component :is="tab.icon" class="w-4 h-4" />
-                        {{ tab.label }}
-                        <span v-if="tab.count" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold"
-                            :class="currentTab.key === tab.key
-                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
-                            {{ tab.count }}
+                <div class="space-y-2">
+                    <div role="tablist" aria-label="Secciones de la empresa" aria-orientation="horizontal"
+                        class="inline-flex max-w-full overflow-x-auto p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                        <button v-for="tab in tabs" :key="`tab-${tab.key}`" type="button" role="tab"
+                            :aria-selected="currentTab.key === tab.key" aria-controls="company-panel"
+                            :disabled="tab.disabled"
+                            :title="tab.disabled ? tab.hint : null"
+                            @click="activeTab = tab.key"
+                            class="inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition disabled:cursor-not-allowed"
+                            :class="[
+                                currentTab.key === tab.key
+                                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white',
+                                tab.disabled ? 'opacity-45 hover:text-gray-600 dark:hover:text-gray-300' : '',
+                            ]">
+                            <component :is="tab.disabled ? Lock : tab.icon" class="w-4 h-4" />
+                            {{ tab.label }}
+                            <span v-if="tab.count" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold"
+                                :class="currentTab.key === tab.key
+                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                                    : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
+                                {{ tab.count }}
+                            </span>
+                        </button>
+                    </div>
+
+                    <p v-if="!youtubeReady" class="flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        <Lock class="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                        <span>
+                            <strong class="font-semibold text-gray-700 dark:text-gray-300">Canales está bloqueado</strong> hasta guardar la API Key de YouTube en
+                            <button type="button" @click="activeTab = 'connections'" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Conexiones</button>.
                         </span>
-                    </button>
+                    </p>
                 </div>
 
                 <div id="company-panel" role="tabpanel" :aria-label="currentTab.label">
@@ -871,11 +931,35 @@ function disconnectFacebook() {
                         </div>
                     </div>
 
-                    <!-- Conexiones: Facebook + credenciales + claves de IA -->
+                    <!-- Conexiones: credenciales primero, luego Facebook y claves de IA -->
                     <div v-else-if="currentTab.key === 'connections'" class="space-y-6">
                         <div>
                             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Conexiones</h2>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Página de Facebook y credenciales de las APIs que usa la empresa.</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Configura primero las credenciales de las APIs y después conecta la Página de Facebook.</p>
+                        </div>
+
+                        <!-- Credenciales de API -->
+                        <div v-if="social_integrations.length" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+                            <div class="flex items-center gap-3 mb-5">
+                                <div class="p-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/50">
+                                    <Plug class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-900 dark:text-white">Credenciales de API</h3>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                                        YouTube y la app de Meta (Facebook / Instagram). Si no se guardan aquí, se usa el respaldo del .env.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-5">
+                                <div v-for="provider in social_integrations" :key="`social-${provider.id}`"
+                                    :id="`credentials-${provider.id}`" class="transition-shadow">
+                                    <IntegrationCard :provider="provider" scope="company"
+                                        :organization-id="integration_organization_id"
+                                        endpoint="/company/social/credentials" embedded />
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Facebook -->
@@ -909,6 +993,22 @@ function disconnectFacebook() {
                                 </button>
                             </div>
 
+                            <!-- Sin App ID / App Secret: no se puede conectar todavía -->
+                            <div v-else-if="!facebookReady" class="flex flex-col sm:flex-row sm:items-start gap-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/60">
+                                <AlertTriangle class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-semibold text-amber-800 dark:text-amber-300">Primero configura tu app de Meta</p>
+                                    <p class="text-sm text-amber-700 dark:text-amber-400 mt-0.5">
+                                        Necesitamos el <strong>App ID</strong> y el <strong>App Secret</strong> de tu app de Meta para canjear el token
+                                        por uno de 60 días antes de conectar la Página.
+                                    </p>
+                                </div>
+                                <button type="button" @click="goToCredentials('facebook')"
+                                    class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition flex items-center justify-center gap-2">
+                                    <Key class="w-4 h-4" /> Configurar credenciales
+                                </button>
+                            </div>
+
                             <div v-else class="space-y-3">
                                 <p class="text-sm text-gray-500 dark:text-gray-400">
                                     Pega un <strong>User Access Token</strong> de Meta Graph Explorer (recomendado: dura 60 días y se renueva solo)
@@ -936,27 +1036,6 @@ function disconnectFacebook() {
                                         <Facebook class="w-4 h-4" /> Conectar
                                     </button>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Credenciales de API -->
-                        <div v-if="social_integrations.length" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-                            <div class="flex items-center gap-3 mb-5">
-                                <div class="p-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/50">
-                                    <Plug class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                                </div>
-                                <div>
-                                    <h3 class="font-semibold text-gray-900 dark:text-white">Credenciales de API</h3>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">
-                                        YouTube y la app de Meta (Facebook / Instagram). Si no se guardan aquí, se usa el respaldo del .env.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="space-y-5">
-                                <IntegrationCard v-for="provider in social_integrations" :key="`social-${provider.id}`"
-                                    :provider="provider" scope="company" :organization-id="integration_organization_id"
-                                    endpoint="/company/social/credentials" embedded />
                             </div>
                         </div>
 

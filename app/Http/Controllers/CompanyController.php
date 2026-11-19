@@ -11,6 +11,7 @@ use App\Models\PlatformSettings;
 use App\Models\User;
 use App\Models\WorkGroup;
 use App\Services\Facebook\AuthService;
+use App\Services\Integrations\IntegrationKeyResolver;
 use App\Services\Integrations\IntegrationPanelPresenter;
 use App\Services\RoleProvisioningService;
 use App\Services\SubscriptionService;
@@ -23,7 +24,7 @@ use Inertia\Inertia;
 
 class CompanyController extends Controller
 {
-    public function index(AuthService $facebook, IntegrationPanelPresenter $integrations)
+    public function index(AuthService $facebook, IntegrationPanelPresenter $integrations, IntegrationKeyResolver $keys)
     {
         $user = Auth::user();
 
@@ -49,6 +50,7 @@ class CompanyController extends Controller
                 'facebook' => null,
                 'social_integrations' => [],
                 'integration_organization_id' => null,
+                'integrations_ready' => $this->integrationReadiness($keys, null),
             ]);
         }
 
@@ -72,6 +74,7 @@ class CompanyController extends Controller
             'facebook' => $org ? $facebook->pageInfo($org->id) : null,
             'social_integrations' => $org ? $integrations->forSection($user, $org->id, 'company') : [],
             'integration_organization_id' => null,
+            'integrations_ready' => $this->integrationReadiness($keys, $org?->id),
         ]);
     }
 
@@ -115,7 +118,7 @@ class CompanyController extends Controller
             ->with('success', "Empresa \"{$org->name}\" creada. Código admin: $code");
     }
 
-    public function show(Organization $company, AuthService $facebook, IntegrationPanelPresenter $integrations)
+    public function show(Organization $company, AuthService $facebook, IntegrationPanelPresenter $integrations, IntegrationKeyResolver $keys)
     {
         $this->authorize('view', $company);
 
@@ -148,7 +151,30 @@ class CompanyController extends Controller
             'facebook' => $facebook->pageInfo($company->id),
             'social_integrations' => $canManageSocial ? $integrations->forSection($user, $company->id, 'company') : [],
             'integration_organization_id' => $isSuperAdmin && $canManageSocial ? $company->id : null,
+            'integrations_ready' => $this->integrationReadiness($keys, $company->id),
         ]);
+    }
+
+    /**
+     * Qué integraciones ya tienen todos sus campos obligatorios resueltos
+     * (empresa, .env o valor por defecto). Se usa para habilitar Canales sólo
+     * con YouTube configurado y para exigir la app de Meta antes de conectar
+     * la página de Facebook.
+     *
+     * @return array{youtube: bool, facebook: bool}
+     */
+    private function integrationReadiness(IntegrationKeyResolver $keys, ?int $organizationId): array
+    {
+        if (! $organizationId) {
+            return ['youtube' => false, 'facebook' => false];
+        }
+
+        $has = fn (string $provider, string $field) => $keys->value($provider, $field, null, $organizationId) !== null;
+
+        return [
+            'youtube' => $has('youtube', 'api_key'),
+            'facebook' => $has('facebook', 'app_id') && $has('facebook', 'app_secret'),
+        ];
     }
 
     public function edit(Organization $company)
