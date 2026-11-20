@@ -5,7 +5,7 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import AiKeySlot from '@/Components/AI/AiKeySlot.vue'
 import IntegrationCard from '@/Components/Integrations/IntegrationCard.vue'
-import { KeyRound, ArrowLeft, ExternalLink, Info, Lock, Sparkles, User, Building2, Check, Loader2 } from 'lucide-vue-next'
+import { KeyRound, ArrowLeft, ExternalLink, Lock, Sparkles, User, Building2, Check, Loader2 } from 'lucide-vue-next'
 
 const props = defineProps({
     ai: { type: Object, default: () => ({}) },
@@ -194,14 +194,6 @@ function goBack() {
                     </button>
                 </template>
             </PageHeader>
-
-            <div class="flex items-start gap-2.5 rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-indigo-50/60 dark:bg-indigo-500/5 px-4 py-3">
-                <Info class="w-4 h-4 mt-0.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
-                <p class="text-sm text-indigo-900 dark:text-indigo-200">
-                    Orden de uso: <strong>tu credencial</strong> → <strong>la de la empresa</strong> → respaldo del servidor.
-                    Cada proveedor de IA tiene dos huecos (principal y respaldo). Los secretos nunca se muestran completos.
-                </p>
-            </div>
 
             <div v-if="tabs.length" role="tablist" aria-label="Alcance de las claves"
                 class="inline-flex w-full sm:w-auto p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
