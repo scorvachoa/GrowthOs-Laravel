@@ -44,9 +44,56 @@ class AiProviderRegistry
     }
 
     /**
+     * Prefijos aceptados por un proveedor. Un proveedor puede publicar más de
+     * uno: Google emite claves "AIza" y, desde 2026, también "AQ.".
+     *
+     * @return array<int, string>
+     */
+    public static function keyPrefixes(string $provider): array
+    {
+        $prefixes = config("ai.providers.{$provider}.key_prefix", []);
+
+        return array_values(array_filter(
+            (array) $prefixes,
+            fn ($prefix) => is_string($prefix) && trim($prefix) !== ''
+        ));
+    }
+
+    /**
+     * ¿La clave empieza con alguno de los prefijos del proveedor?
+     * Sin prefijos configurados no se restringe el formato.
+     */
+    public static function acceptsKey(string $provider, string $key): bool
+    {
+        $prefixes = self::keyPrefixes($provider);
+
+        if ($prefixes === []) {
+            return true;
+        }
+
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($key, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Prefijos unidos para el mensaje de error ("AIza" o "AQ.").
+     */
+    public static function prefixHint(string $provider): string
+    {
+        $prefixes = self::keyPrefixes($provider);
+
+        return implode('" o "', $prefixes);
+    }
+
+    /**
      * Catálogo para la UI: incluye los proveedores aún no habilitados.
      *
-     * @return array<int, array{id: string, label: string, enabled: bool, model: string, key_prefix: string|null, docs_url: string|null}>
+     * @return array<int, array{id: string, label: string, enabled: bool, model: string, key_prefix: string|array<int, string>|null, docs_url: string|null}>
      */
     public function catalog(): array
     {

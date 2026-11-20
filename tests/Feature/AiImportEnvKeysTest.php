@@ -108,6 +108,18 @@ class AiImportEnvKeysTest extends TestCase
         $this->assertSame('AIzaSyEnvKeyOne1234567890abcdefghij', $credentials->first()->key_encrypted);
     }
 
+    public function test_it_imports_the_new_aq_prefixed_keys(): void
+    {
+        $key = 'AQ.Ab8RN6EnvKey1234567890abcdefghijkl';
+
+        config(['services.gemini.api_keys' => [$key]]);
+
+        $this->artisan('ai:import-env-keys', ['organization' => $this->org->id])
+            ->assertSuccessful();
+
+        $this->assertSame($key, AiCredential::query()->firstOrFail()->key_encrypted);
+    }
+
     public function test_it_fails_for_an_unknown_organization(): void
     {
         config(['services.gemini.api_keys' => ['AIzaSyEnvKeyOne1234567890abcdefghij']]);

@@ -205,6 +205,36 @@ class AiCredentialPanelTest extends TestCase
             ->assertSessionHasErrors('key');
     }
 
+    public function test_gemini_accepts_the_new_aq_prefix(): void
+    {
+        $key = 'AQ.Ab8RN6NewGoogleKey1234567890abcdefghij';
+
+        $this->actingAs($this->employee)
+            ->post('/ai/keys', [
+                'scope' => 'user',
+                'provider' => 'gemini',
+                'slot' => 1,
+                'key' => $key,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame($key, AiCredential::query()->firstOrFail()->key_encrypted);
+    }
+
+    public function test_gemini_accepts_the_aq_prefix_when_replacing_a_key(): void
+    {
+        $credential = AiCredential::factory()->forUser($this->employee, 1)->create();
+        $key = 'AQ.Ab8RN6ReplacementKey1234567890abcdefg';
+
+        $this->actingAs($this->employee)
+            ->put("/ai/keys/{$credential->id}", ['key' => $key])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($key, $credential->fresh()->key_encrypted);
+    }
+
     public function test_a_user_cannot_update_or_delete_someone_elses_key(): void
     {
         $mine = AiCredential::factory()->forUser($this->admin, 1)->create();

@@ -47,7 +47,7 @@ const slotName = computed(() => {
 
 const placeholder = computed(() => (
     props.provider === 'gemini'
-        ? 'AIza... (39 caracteres)'
+        ? 'AIza... o AQ...'
         : 'Pega aquí la clave de API'
 ))
 

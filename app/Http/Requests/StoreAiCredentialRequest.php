@@ -43,15 +43,17 @@ class StoreAiCredentialRequest extends FormRequest
             function ($validator) {
                 $provider = (string) $this->input('provider');
                 $key = (string) $this->input('key');
-                $prefix = config("ai.providers.{$provider}.key_prefix");
 
-                if ($prefix && $key !== '' && ! str_starts_with($key, $prefix)) {
-                    $label = config("ai.providers.{$provider}.label", $provider);
-                    $validator->errors()->add(
-                        'key',
-                        "La clave de {$label} debe empezar con \"{$prefix}\"."
-                    );
+                if ($key === '' || AiProviderRegistry::acceptsKey($provider, $key)) {
+                    return;
                 }
+
+                $label = config("ai.providers.{$provider}.label", $provider);
+                $hint = AiProviderRegistry::prefixHint($provider);
+                $validator->errors()->add(
+                    'key',
+                    "La clave de {$label} debe empezar con \"{$hint}\"."
+                );
             },
         ];
     }

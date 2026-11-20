@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AiCredential;
 use App\Models\Organization;
+use App\Services\AI\AiProviderRegistry;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class ImportEnvKeys extends Command
         }
 
         $maxSlots = (int) config('ai.max_keys_per_provider', 5);
-        $prefix = config("ai.providers.{$provider}.key_prefix");
+        $prefixHint = AiProviderRegistry::prefixHint($provider);
         $dryRun = (bool) $this->option('dry-run');
         $imported = 0;
         $skipped = 0;
@@ -65,8 +66,8 @@ class ImportEnvKeys extends Command
                 break;
             }
 
-            if ($prefix && ! str_starts_with($key, $prefix)) {
-                $this->warn("Hueco {$slot}: la clave no empieza con \"{$prefix}\", se omite.");
+            if (! AiProviderRegistry::acceptsKey($provider, $key)) {
+                $this->warn("Hueco {$slot}: la clave no empieza con \"{$prefixHint}\", se omite.");
                 $skipped++;
 
                 continue;

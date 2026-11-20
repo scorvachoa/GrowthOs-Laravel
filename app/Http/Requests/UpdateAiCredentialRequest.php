@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\AiCredential;
+use App\Services\AI\AiProviderRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateAiCredentialRequest extends FormRequest
@@ -40,15 +41,17 @@ class UpdateAiCredentialRequest extends FormRequest
 
                 $credential = $this->route('credential');
                 $provider = $credential instanceof AiCredential ? $credential->provider : null;
-                $prefix = $provider ? config("ai.providers.{$provider}.key_prefix") : null;
 
-                if ($prefix && ! str_starts_with($key, $prefix)) {
-                    $label = config("ai.providers.{$provider}.label", $provider);
-                    $validator->errors()->add(
-                        'key',
-                        "La clave de {$label} debe empezar con \"{$prefix}\"."
-                    );
+                if (! $provider || AiProviderRegistry::acceptsKey($provider, $key)) {
+                    return;
                 }
+
+                $label = config("ai.providers.{$provider}.label", $provider);
+                $hint = AiProviderRegistry::prefixHint($provider);
+                $validator->errors()->add(
+                    'key',
+                    "La clave de {$label} debe empezar con \"{$hint}\"."
+                );
             },
         ];
     }

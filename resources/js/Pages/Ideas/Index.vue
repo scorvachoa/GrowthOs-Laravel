@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
-import axios from 'axios'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useCopyFeedback } from '@/Composables/useCopyFeedback'
 import { useDebounce } from '@/Composables/useDebounce'
@@ -12,7 +11,7 @@ import Pagination from '@/Components/UI/Pagination.vue'
 import SkeletonLoader from '@/Components/UI/SkeletonLoader.vue'
 
 const { can } = usePermissions()
-import { Lightbulb, Search, Upload, Download, Plus, X, CheckCircle2, Circle, FileText, Pencil, Trash2, Copy, ArrowUpZA, ArrowDownAZ, ArrowUp, ArrowDown, Check, Square, CheckSquare, Sparkles, Loader2 } from 'lucide-vue-next'
+import { Lightbulb, Search, Upload, Download, Plus, X, CheckCircle2, Circle, FileText, Pencil, Trash2, Copy, ArrowUpZA, ArrowDownAZ, ArrowUp, ArrowDown, Check, Square, CheckSquare } from 'lucide-vue-next'
 
 const props = defineProps({
     channels: Array,
@@ -137,24 +136,6 @@ function exportTxt() {
     window.open(`/ideas/export?channel_id=${activeTab.value}`, '_blank')
 }
 
-const generatingIdeas = ref(false)
-const generateError = ref('')
-
-async function generateAiIdeas() {
-    if (!activeTab.value || generatingIdeas.value) return
-
-    generateError.value = ''
-    generatingIdeas.value = true
-    try {
-        await axios.post('/ideas/generate', { channel_id: activeTab.value, count: 10 })
-        nav()
-    } catch (error) {
-        generateError.value = error.response?.data?.error || 'No se pudieron generar ideas con IA. Inténtalo de nuevo.'
-    } finally {
-        generatingIdeas.value = false
-    }
-}
-
 useDebounce(searchQuery, () => {
     selectedIds.value = new Set()
     selectAll.value = false
@@ -236,16 +217,7 @@ const statusOptions = [
 <template>
     <AppLayout>
         <div class="ideas-scroll-wrapper flex flex-col min-h-0 overflow-hidden">
-            <PageHeader title="Ideas" subtitle="Gestión masiva de ideas por canal" :icon="Lightbulb" class="mb-6 flex-shrink-0">
-                <p v-if="generateError" class="text-sm text-red-500 max-w-xs text-right">{{ generateError }}</p>
-                <button v-if="can('create ideas') && can('generate ai')" @click="generateAiIdeas"
-                    :disabled="generatingIdeas || !activeTab"
-                    class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-medium transition flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    <Loader2 v-if="generatingIdeas" class="w-4 h-4 animate-spin" />
-                    <Sparkles v-else class="w-4 h-4" />
-                    {{ generatingIdeas ? 'Generando...' : 'Generar con IA' }}
-                </button>
-            </PageHeader>
+            <PageHeader title="Ideas" subtitle="Gestión masiva de ideas por canal" :icon="Lightbulb" class="mb-6 flex-shrink-0" />
 
             <div v-if="serverErrorList.length"
                 class="mb-4 flex-shrink-0 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3">

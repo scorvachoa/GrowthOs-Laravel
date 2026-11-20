@@ -36,8 +36,9 @@ return [
                 ['value' => 'gemini-2.0-flash', 'label' => 'Gemini 2.0 Flash', 'help' => 'Generación anterior'],
             ],
             'env_keys' => 'services.gemini.api_keys',
-            'key_prefix' => 'AIza',
-            'key_length' => 39,
+            // Google emite claves nuevas con "AQ." y mantiene las "AIza".
+            'key_prefix' => ['AIza', 'AQ.'],
+            'key_length' => null,
             'docs_url' => 'https://aistudio.google.com/app/apikey',
         ],
 
