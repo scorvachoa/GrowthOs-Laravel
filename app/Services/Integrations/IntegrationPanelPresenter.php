@@ -10,7 +10,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
  * Arma las props del panel de integraciones para una empresa y sección.
  *
  * Cada proveedor expone sus campos con el origen del valor efectivo
- * (usuario / empresa / .env / predeterminado). Los secretos nunca salen del
+ * (usuario / empresa / predeterminado). Los secretos nunca salen del
  * servidor: sólo se envía una pista y el indicador de si hay valor.
  */
 class IntegrationPanelPresenter
@@ -82,7 +82,6 @@ class IntegrationPanelPresenter
             $source = match (true) {
                 $value !== null => $row?->isOrganizationWide() ? 'company' : 'user',
                 $companyValue !== null => 'company',
-                $this->resolver->envValue($provider, $name) !== null => 'env',
                 $this->resolver->defaultValue($provider, $name) !== null => 'default',
                 default => null,
             };

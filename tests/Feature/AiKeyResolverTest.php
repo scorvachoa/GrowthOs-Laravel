@@ -32,18 +32,17 @@ class AiKeyResolverTest extends TestCase
         config(['services.gemini.api_keys' => []]);
     }
 
-    public function test_user_keys_take_precedence_over_company_and_env(): void
+    public function test_user_keys_take_precedence_over_company_keys(): void
     {
         AiCredential::factory()->forOrganization($this->org, 1)->create(['key_encrypted' => 'company-key']);
         AiCredential::factory()->forUser($this->employee, 1)->create(['key_encrypted' => 'user-key']);
-        config(['services.gemini.api_keys' => ['env-key']]);
+        config(['services.gemini.api_keys' => ['ignored-env-key']]);
 
         $keys = app(AiKeyResolver::class)->keysFor('gemini', $this->employee);
 
-        $this->assertSame(['user-key', 'company-key', 'env-key'], array_map(fn ($k) => $k->key, $keys));
-        $this->assertSame(['user', 'organization', 'env'], array_map(fn ($k) => $k->source, $keys));
-        $this->assertNull($keys[2]->credentialId);
-        $this->assertFalse($keys[2]->isFromPanel());
+        $this->assertSame(['user-key', 'company-key'], array_map(fn ($k) => $k->key, $keys));
+        $this->assertSame(['user', 'organization'], array_map(fn ($k) => $k->source, $keys));
+        $this->assertTrue($keys[1]->isFromPanel());
     }
 
     public function test_it_falls_back_to_company_keys_when_the_user_has_none(): void
@@ -56,14 +55,13 @@ class AiKeyResolverTest extends TestCase
         $this->assertSame(['company-1', 'company-2'], array_map(fn ($k) => $k->key, $keys));
     }
 
-    public function test_it_falls_back_to_env_keys(): void
+    public function test_the_env_is_not_used_as_a_fallback(): void
     {
         config(['services.gemini.api_keys' => ['env-key-1', 'env-key-2']]);
 
         $keys = app(AiKeyResolver::class)->keysFor('gemini', $this->employee);
 
-        $this->assertSame(['env-key-1', 'env-key-2'], array_map(fn ($k) => $k->key, $keys));
-        $this->assertSame(['env', 'env'], array_map(fn ($k) => $k->source, $keys));
+        $this->assertSame([], $keys);
     }
 
     public function test_inactive_and_foreign_credentials_are_ignored(): void

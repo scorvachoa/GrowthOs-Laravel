@@ -179,7 +179,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - Vinculación: columnas `video_tasks.translation_group_id` (agrupa la familia) y `translated_from_task_id` (origen). El detalle de tarea muestra **"Tareas vinculadas por traducción"** (`translation_history`) con badges Original/Actual.
 - La tabla `video_task_translations` fue eliminada; las traducciones existentes se explotaron a tareas nuevas en la migración (asignando sus sesiones a la tarea creada).
 - Columna `locales` en canales (`channels.locales`, JSON, default `["es"]`), columna `video_tasks.locale` (default `es`) e idioma heredado a las sesiones de trabajo.
-- Endpoints: `POST /tasks/translate` (rellena campos, `generate ai` + 10 req/min), `POST /tasks/{id}/translate` y `POST /tasks/{id}/translate-content` (con `create planning` + `generate ai` + throttle), `GET /tasks/translate-candidates` (`view planning`); requiere `DEEPL_API_KEY`.
+- Endpoints: `POST /tasks/translate` (rellena campos, `generate ai` + 10 req/min), `POST /tasks/{id}/translate` y `POST /tasks/{id}/translate-content` (con `create planning` + `generate ai` + throttle), `GET /tasks/translate-candidates` (`view planning`); requiere la clave de DeepL guardada en `/settings/keys`.
 - El canal destino debe soportar el idioma seleccionado (422 si no coincide); al guardar la tarea, `locale` debe pertenecer a `channel.locales`; se mantiene la regla global de bloque ocupado.
 
 ### Resumen semanal con IA (session-aware)
@@ -240,7 +240,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - **Historial de cambios en tareas**: cada tarea muestra un historial con las modificaciones realizadas, ordenado por fecha. Las entradas personalizadas muestran "Movido a pendiente" y "Restaurado desde pendiente". Haz clic en una entrada para ver los detalles completos.
 - **URLs generalizadas**: rutas unificadas bajo `/tasks/*` para tareas de video y `/tasks/extra/*` para tareas extra. Las URLs antiguas (`/video-tasks`, `/extra-tasks`) siguen funcionando como redirects. El historial de tareas se eliminó (duplicaba Planificación); el detalle vive en `/tasks/{id}`.
 - **Búsqueda en planificación**: campo de búsqueda en el header del calendario que filtra tareas por título, con resultados dropdown y navegación directa a la fecha de la tarea. Días con resultados resaltados con borde indigo.
-- **Gemini multi-key**: rotación automática de hasta 5 API keys (`GEMINI_API_KEY`, `GEMINI_KEY_1` a `GEMINI_KEY_4`), retry por key, manejo de rate-limit con delay progresivo.
+- **Gemini multi-key**: rotación automática de hasta 2 claves por proveedor guardadas en la base de datos (principal y respaldo, desde `/settings/keys`), retry por clave y manejo de rate-limit con delay progresivo.
 
 ---
 
@@ -424,9 +424,9 @@ INICIAR.txt                   # Instrucciones de uso del script de inicio
 - **Componentes Vue reutilizables** — DRY en formularios y UI
 - **Activity Log** — `spatie/laravel-activitylog` registra automáticamente cambios en `User`, `VideoTask` (incluyendo `script`, `copy`, `key_phrases`) y `WorkSession` (quién, qué, cuándo)
 - **PDF generation** — `barryvdh/laravel-dompdf` con plantilla Blade agrupada por días, logo empresa (base64), color corporativo, links en cursiva y footer con nombre del sistema. Incluye tareas extra con descripción detallada.
-- **AI Generator** — Módulo de generación de contenido con **Google Gemini 2.5 Flash** (rotación de hasta 5 API keys con retry automático y manejo de rate-limit) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `Prompts` (configurables por `.env`). Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
+- **AI Generator** — Módulo de generación de contenido con **Google Gemini 2.5 Flash** (rotación de las claves guardadas en el panel, con retry automático y manejo de rate-limit) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `Prompts` (configurables por `.env`). Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
 - **Permisos granulares** — cada acción CRUD tiene su propio permiso (41 permisos en 12 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
-- **Traducciones (DeepL)** — `DeepLService` con `DEEPL_API_KEY`; una tarea por idioma, tareas hermanas vinculadas vía `translation_group_id`/`translated_from_task_id`, historial de traducciones en el detalle y candidatas a traducir con búsqueda.
+- **Traducciones (DeepL)** — `DeepLService` con la clave de DeepL guardada en `/settings/keys`; una tarea por idioma, tareas hermanas vinculadas vía `translation_group_id`/`translated_from_task_id`, historial de traducciones en el detalle y candidatas a traducir con búsqueda.
 - **Resumen semanal session-aware** — `DashboardService::weeklySummaryContext()` calcula el estado efectivo de cada tarea contando sus sesiones completadas (`withCount`) y cachea el resultado con clave versionada `weekly_summary:v2:{empresa}:{semana}`.
 - **CSRF handling** — token refrescado cliente-side en cada navegación Inertia, recarga automática en error 419
 - **Blade 403** — página de error personalizada con Vite CSS en vez de CDN Tailwind
@@ -515,12 +515,6 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 | `DB_*` | Conexión MySQL |
 | `ADMIN_PASSWORD` | Contraseña del usuario admin al ejecutar seeders |
 | `VITE_APP_NAME` | Nombre mostrado en el frontend |
-| `YOUTUBE_API_KEY` | API Key de YouTube Data API v3 para estadisticas de canales |
-| `GEMINI_API_KEY` | API Key de Google Gemini. Soporta hasta 5 keys para rotación: `GEMINI_API_KEY`, `GEMINI_KEY_1` a `GEMINI_KEY_4` |
-| `DEEPL_API_KEY` | API Key de DeepL para traducir tareas (`POST /tasks/translate`) |
-| `ELEVENLABS_API_KEY` | API Key de ElevenLabs para generación de audio MP3 |
-| `ELEVENLABS_VOICE_ID` | Voice ID de ElevenLabs para narración |
-| `ELEVENLABS_MODEL_ID` | Modelo ElevenLabs (default: `eleven_multilingual_v2`) |
 | `APP_TIMEZONE` | Zona horaria de la aplicación (`America/Lima`) |
 | `APP_PREVIOUS_KEYS` | Claves de cifrado anteriores (rotación) |
 | `DB_CHARSET` | Charset de base de datos (`utf8mb4`) |
@@ -531,6 +525,8 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 | `DB_QUEUE_CONNECTION` | Conexión de cola (`database`) |
 | `DB_QUEUE_TABLE` | Tabla de cola (`jobs`) |
 | `APP_MAINTENANCE_STORE` | Almacén de mantenimiento (`file`) |
+
+> **Credenciales de servicios externos:** las claves de IA (Gemini), YouTube, la app de Meta, ElevenLabs y DeepL se configuran **desde el panel** (`/settings/keys` y Empresa → Conexiones sociales) y se guardan cifradas en la base de datos. El `.env` **no** es respaldo en runtime: `YOUTUBE_API_KEY`, `GEMINI_API_KEY`/`GEMINI_KEY_1..4`, `FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET`, `ELEVENLABS_*` y `DEEPL_API_KEY` sólo se leen con el comando puntual `php artisan ai:import-env-keys {organization}` (importación de claves de IA a la BD).
 
 ---
 

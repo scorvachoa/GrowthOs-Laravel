@@ -21,7 +21,6 @@ const ai = computed(() => ({
     company_keys: [],
     can_create_own: false,
     can_manage_company: false,
-    env_fallback: {},
     ...(props.ai || {}),
 }))
 
@@ -186,7 +185,7 @@ function goBack() {
 <template>
     <AppLayout>
         <div class="space-y-6">
-            <PageHeader title="Claves de API" subtitle="Administra las claves de IA y de las integraciones sin tocar el .env" :icon="KeyRound">
+            <PageHeader title="Claves de API" subtitle="Administra las claves de IA y de las integraciones desde un solo panel" :icon="KeyRound">
                 <template #leading>
                     <button @click="goBack" aria-label="Volver a configuración"
                         class="shrink-0 p-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition shadow-sm">
@@ -240,10 +239,6 @@ function goBack() {
                                     class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                                     <Lock class="w-3 h-3" />
                                     Próximamente
-                                </span>
-                                <span v-if="ai.env_fallback[provider.id]"
-                                    class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                                    Respaldo en .env
                                 </span>
                                 <a v-if="provider.docs_url" :href="provider.docs_url" target="_blank" rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
@@ -300,7 +295,7 @@ function goBack() {
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Integraciones</h2>
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            ElevenLabs y DeepL. {{ scopeDescription }} Si no guardas nada aquí, se usa el respaldo del .env.
+                            ElevenLabs y DeepL. {{ scopeDescription }}
                         </p>
                     </div>
 

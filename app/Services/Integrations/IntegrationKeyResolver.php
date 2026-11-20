@@ -6,7 +6,6 @@ use App\Models\IntegrationCredential;
 use App\Models\User;
 use App\Services\AI\AiRequestContext;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -14,9 +13,9 @@ use Illuminate\Support\Facades\Auth;
  *
  *   1. credenciales personales del usuario (sólo si el proveedor es "both")
  *   2. credenciales de la empresa
- *   3. respaldo del .env (config integrations.providers.*.fields.*.env)
- *   4. valor por defecto del catálogo
+ *   3. valor por defecto del catálogo
  *
+ * La base de datos es la única fuente: no hay respaldo en el .env.
  * En consola no hay usuario: se usa la empresa del AiRequestContext (la misma
  * que fija el cron de ideas) y sólo se ven las credenciales de la empresa.
  */
@@ -40,14 +39,13 @@ class IntegrationKeyResolver
 
         $value = $this->safeValue($rows['user'], $field)
             ?? $this->safeValue($rows['company'], $field)
-            ?? $this->envValue($provider, $field)
             ?? $this->defaultValue($provider, $field);
 
         return $this->memo[$memoKey] = $value;
     }
 
     /**
-     * De dónde sale cada campo: user, company, env, default o null.
+     * De dónde sale cada campo: user, company, default o null.
      *
      * @return array<string, string|null>
      */
@@ -61,8 +59,7 @@ class IntegrationKeyResolver
         foreach (IntegrationCredential::fieldsFor($provider) as $field => $meta) {
             $sources[$field] = $this->safeValue($rows['user'], $field) !== null ? 'user'
                 : ($this->safeValue($rows['company'], $field) !== null ? 'company'
-                    : ($this->envValue($provider, $field) !== null ? 'env'
-                        : ($this->defaultValue($provider, $field) !== null ? 'default' : null)));
+                    : ($this->defaultValue($provider, $field) !== null ? 'default' : null));
         }
 
         return $sources;
@@ -82,27 +79,6 @@ class IntegrationKeyResolver
         }
 
         return $values;
-    }
-
-    public function envValue(string $provider, string $field): ?string
-    {
-        $path = config("integrations.providers.{$provider}.fields.{$field}.env");
-
-        if (! $path) {
-            return null;
-        }
-
-        $raw = Arr::wrap(config($path));
-
-        foreach ($raw as $candidate) {
-            $candidate = trim((string) $candidate);
-
-            if ($candidate !== '') {
-                return $candidate;
-            }
-        }
-
-        return null;
     }
 
     public function defaultValue(string $provider, string $field): ?string

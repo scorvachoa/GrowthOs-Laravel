@@ -11,8 +11,10 @@ return [
     | la UI permite guardar claves: los que están en false aparecen como
     | "Próximamente" sin necesidad de tocar código.
     |
-    | `env_keys` apunta a la ruta de configuración con las claves legadas del
-    | .env; se usan sólo como respaldo cuando no hay claves en la base de datos.
+    | `env_keys` apunta a la ruta de configuración que usa el comando
+    | `ai:import-env-keys` para copiar claves existentes del .env a la base de
+    | datos. En tiempo de ejecución el .env NO es respaldo: sólo se usan las
+    | claves guardadas en el panel.
     |
     | `models` es el catálogo de modelos que el panel deja elegir a cada
     | empresa; `model` es el default efectivo cuando la empresa no eligió uno

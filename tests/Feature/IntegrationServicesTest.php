@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Los servicios externos deben leer primero las credenciales del panel y, si
- * no hay, caer al .env. Nada de esto puede requerir tocar el archivo .env.
+ * Los servicios externos deben leer sus credenciales del panel (base de
+ * datos). El .env no es respaldo: sin fila guardada la función falla.
  */
 class IntegrationServicesTest extends TestCase
 {
@@ -150,16 +150,17 @@ class IntegrationServicesTest extends TestCase
             && str_contains($request->url(), 'api-free.deepl.com'));
     }
 
-    public function test_the_env_is_still_the_fallback_for_services(): void
+    public function test_the_env_is_not_used_for_services(): void
     {
         config(['services.deepl.api_key' => 'env-deepl-key']);
 
-        Http::fake(['*' => Http::response(['translations' => [['text' => 'hello']]])]);
+        Http::preventStrayRequests();
 
         $this->actingAs($this->admin);
 
-        app(DeepLService::class)->translate(['hola'], 'en');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Claves de API');
 
-        Http::assertSent(fn ($request) => $request->header('Authorization')[0] === 'DeepL-Auth-Key env-deepl-key');
+        app(DeepLService::class)->translate(['hola'], 'en');
     }
 }

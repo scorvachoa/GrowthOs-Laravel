@@ -87,18 +87,18 @@ class GeminiKeyRotationTest extends TestCase
         $this->assertSame(AiCredential::STATUS_OK, $company->fresh()->last_status);
     }
 
-    public function test_env_keys_are_still_used_as_fallback(): void
+    public function test_env_keys_are_ignored(): void
     {
         config(['services.gemini.api_keys' => ['legacy-env-key']]);
 
-        Http::fake([
-            '*' => Http::response($this->okResponse('desde el env')),
-        ]);
+        Http::preventStrayRequests();
 
-        $result = $this->actingAs($this->admin)->resolveGemini()->generateContent('prompt');
+        $this->actingAs($this->admin);
 
-        $this->assertSame('desde el env', $result);
-        Http::assertSent(fn ($request) => $request->header('x-goog-api-key')[0] === 'legacy-env-key');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('No hay claves de Gemini configuradas');
+
+        $this->resolveGemini()->generateContent('prompt');
     }
 
     public function test_it_ignores_keys_from_other_users(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AiCredential;
 use App\Models\GeneratedVideo;
 use App\Models\Organization;
 use App\Models\User;
@@ -22,20 +23,22 @@ class AiErrorLeakTest extends TestCase
 
     private User $admin;
 
+    private Organization $org;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->artisan('db:seed', ['--class' => 'RolesAndPermissionsSeeder']);
 
-        $org = Organization::factory()->create();
-        $this->admin = User::factory()->create(['organization_id' => $org->id]);
+        $this->org = Organization::factory()->create();
+        $this->admin = User::factory()->create(['organization_id' => $this->org->id]);
         $this->admin->assignRole('Admin');
     }
 
     public function test_gemini_exception_does_not_include_the_api_response_body(): void
     {
-        config(['services.gemini.api_keys' => ['test-key']]);
+        AiCredential::factory()->forOrganization($this->org, 1)->create(['key_encrypted' => 'test-key']);
 
         Http::fake([
             '*' => Http::response([

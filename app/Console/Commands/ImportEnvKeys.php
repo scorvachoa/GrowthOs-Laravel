@@ -16,7 +16,7 @@ class ImportEnvKeys extends Command
         {--provider=gemini : Proveedor a importar}
         {--dry-run : Muestra lo que se importaría sin guardar nada}';
 
-    protected $description = 'Copia las claves del .env a los huecos de la empresa (respaldo opcional)';
+    protected $description = 'Copia las claves del .env a los huecos de la empresa (importación puntual; en runtime sólo cuenta la base de datos)';
 
     public function handle(): int
     {
@@ -34,7 +34,7 @@ class ImportEnvKeys extends Command
         $path = config("ai.providers.{$provider}.env_keys");
 
         if (! $path) {
-            $this->error("El proveedor \"{$provider}\" no tiene claves de respaldo configuradas.");
+            $this->error("El proveedor \"{$provider}\" no tiene una ruta de .env configurada para importar.");
 
             return Command::FAILURE;
         }

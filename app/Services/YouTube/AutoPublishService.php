@@ -36,7 +36,7 @@ class AutoPublishService
         $published = 0;
 
         // Cada empresa puede tener su propia clave de YouTube: se resuelve por
-        // grupo con el contexto de consola en vez de la clave global del .env.
+        // grupo con el contexto de consola en vez de una clave global.
         foreach ($tasksByOrganization as $organizationId => $taskIdsByVideo) {
             $this->context->set((int) $organizationId);
 

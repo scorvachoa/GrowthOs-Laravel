@@ -82,7 +82,7 @@ class AiCredentialPanelTest extends TestCase
             ->assertRedirect('/settings/keys');
     }
 
-    public function test_disabled_providers_do_not_advertise_an_env_fallback(): void
+    public function test_the_panel_no_longer_exposes_an_env_fallback(): void
     {
         config([
             'services.gemini.api_keys' => ['AIzaSyEnvFallback1234567890abcdefgh'],
@@ -93,9 +93,8 @@ class AiCredentialPanelTest extends TestCase
             ->get('/settings/keys')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('ai.env_fallback.gemini', true)
-                ->where('ai.env_fallback.openai', false)
-                ->where('ai.env_fallback.anthropic', false));
+                ->where('ai.enabled', true)
+                ->missing('ai.env_fallback'));
     }
 
     public function test_a_user_can_store_their_own_key_encrypted(): void

@@ -132,7 +132,6 @@ class ApiKeyController extends Controller
                 'company_keys' => [],
                 'can_create_own' => false,
                 'can_manage_company' => false,
-                'env_fallback' => [],
             ];
         }
         $credentials = AiCredential::query()
@@ -152,14 +151,6 @@ class ApiKeyController extends Controller
         $companyKeys = $canManageCompany
             ? $credentials->where('owner_type', AiCredential::OWNER_ORGANIZATION)->values()->map->toPanelArray()
             : [];
-
-        $envFallback = [];
-        foreach ($this->registry->catalog() as $provider) {
-            $path = config("ai.providers.{$provider['id']}.env_keys");
-            $envFallback[$provider['id']] = $provider['enabled'] && $path
-                ? ! empty(config($path))
-                : false;
-        }
 
         $providers = array_map(function (array $provider) use ($organizationId, $canManageCompany, $user) {
             $options = $provider['enabled'] ? $this->models->options($provider['id']) : [];
@@ -184,7 +175,6 @@ class ApiKeyController extends Controller
             'company_keys' => $companyKeys,
             'can_create_own' => $user->can('createOwn', AiCredential::class),
             'can_manage_company' => $canManageCompany,
-            'env_fallback' => $envFallback,
         ];
     }
 }

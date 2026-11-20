@@ -90,7 +90,7 @@ const tabKeys = ['general', 'teams', 'connections', 'channels']
 const initialTab = new URLSearchParams(window.location.search).get('tab')
 
 // Una integración está lista cuando todos sus campos obligatorios están
-// resueltos (empresa, .env o valor por defecto). Lo calcula el backend.
+// resueltos (empresa o valor por defecto). Lo calcula el backend.
 const youtubeReady = computed(() => !!props.integrations_ready?.youtube)
 const facebookReady = computed(() => !!props.integrations_ready?.facebook)
 const canOpenChannels = computed(() => youtubeReady.value)
@@ -943,7 +943,7 @@ function disconnectFacebook() {
                                 <div>
                                     <h3 class="font-semibold text-gray-900 dark:text-white">Credenciales de API</h3>
                                     <p class="text-sm text-gray-500 dark:text-gray-400">
-                                        YouTube y la app de Meta (Facebook / Instagram). Si no se guardan aquí, se usa el respaldo del .env.
+                                        YouTube y la app de Meta (Facebook / Instagram). Se guardan cifradas y son la única fuente: sin ellas estas integraciones quedan deshabilitadas.
                                     </p>
                                 </div>
                             </div>

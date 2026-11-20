@@ -5,8 +5,8 @@ namespace App\Services\AI;
 /**
  * Clave resuelta lista para usarse.
  *
- * `credentialId` es null cuando la clave viene del .env (modo legado); en ese
- * caso no hay fila que actualizar cuando falla o se usa.
+ * Toda clave proviene de una fila de `ai_credentials`; `credentialId` queda
+ * nullable sólo como salvaguarda para futuros orígenes sin fila.
  */
 final class KeyRef
 {

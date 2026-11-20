@@ -5,7 +5,6 @@ namespace App\Services\AI;
 use App\Models\AiCredential;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,10 +13,10 @@ use Illuminate\Support\Facades\Auth;
  *
  *   1. claves personales del usuario (slots 1..max)
  *   2. claves globales de su empresa (slots 1..max)
- *   3. claves legadas del .env (config services.<provider>)
  *
- * El orden es lo que permite que cada usuario use su propia cuota sin
- * configurar nada: si no tiene clave propia, hereda la de la empresa.
+ * La base de datos es la única fuente: no hay respaldo en el .env. El orden
+ * permite que cada usuario use su propia cuota sin configurar nada: si no
+ * tiene clave propia, hereda la de la empresa.
  */
 class AiKeyResolver
 {
@@ -50,10 +49,6 @@ class AiKeyResolver
 
                 $keys[] = new KeyRef($plain, $credential->owner_type, $credential->getKey());
             }
-        }
-
-        foreach ($this->envKeys($provider) as $envKey) {
-            $keys[] = new KeyRef($envKey, AiCredential::SOURCE_ENV);
         }
 
         return $this->memo[$memoKey] = $keys;
@@ -135,26 +130,5 @@ class AiKeyResolver
                 'last_checked_at' => now(),
                 'updated_at' => now(),
             ]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function envKeys(string $provider): array
-    {
-        $path = config("ai.providers.{$provider}.env_keys");
-
-        if (! $path) {
-            return [];
-        }
-
-        $value = config($path);
-
-        return collect(Arr::wrap($value))
-            ->map(fn ($key) => trim((string) $key))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
     }
 }

@@ -157,7 +157,7 @@ class CompanyController extends Controller
 
     /**
      * Qué integraciones ya tienen todos sus campos obligatorios resueltos
-     * (empresa, .env o valor por defecto). Se usa para habilitar Canales sólo
+     * (empresa o valor por defecto). Se usa para habilitar Canales sólo
      * con YouTube configurado y para exigir la app de Meta antes de conectar
      * la página de Facebook.
      *

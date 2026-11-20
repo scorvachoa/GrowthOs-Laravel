@@ -12,14 +12,13 @@ return [
     | `section` decide dónde se administra: "keys" (/settings/keys) o "company"
     | (empresa → Conexiones sociales).
     |
-    | Orden de resolución de cada campo: usuario → empresa → .env. El .env es
-    | siempre el respaldo, nunca se elimina.
+    | Orden de resolución de cada campo: usuario → empresa → default. La base de
+    | datos es la única fuente; el .env no se usa como respaldo.
     |
     | Cada campo:
     | - secret: no se devuelve al frontend (sólo una pista "AIza…F3k2").
     | - required: obligatorio al guardar por primera vez.
-    | - env: ruta de configuración usada como respaldo.
-    | - default: valor por defecto cuando no hay nada guardado ni en el .env.
+    | - default: valor por defecto cuando no hay nada guardado.
     | - prefix: prefijo esperado, se valida al guardar.
     | - rules: reglas de validación adicionales.
     |
@@ -40,7 +39,6 @@ return [
                     'required' => true,
                     'prefix' => 'AIza',
                     'placeholder' => 'AIza...',
-                    'env' => 'services.youtube.api_key',
                     'rules' => ['string', 'min:20', 'max:200'],
                     'help' => 'Se usa para leer estadísticas y comentarios; no publica nada.',
                 ],
@@ -59,7 +57,6 @@ return [
                     'secret' => false,
                     'required' => true,
                     'placeholder' => '1234567890',
-                    'env' => 'services.facebook.client_id',
                     'rules' => ['string', 'max:60'],
                 ],
                 'app_secret' => [
@@ -67,7 +64,6 @@ return [
                     'secret' => true,
                     'required' => true,
                     'placeholder' => 'App Secret',
-                    'env' => 'services.facebook.client_secret',
                     'rules' => ['string', 'min:16', 'max:200'],
                     'help' => 'Sin esto, el token pegado dura ~1 hora y no se renueva.',
                 ],
@@ -86,7 +82,6 @@ return [
                     'secret' => true,
                     'required' => true,
                     'placeholder' => 'xi-api-key',
-                    'env' => 'services.elevenlabs.api_key',
                     'rules' => ['string', 'min:20', 'max:200'],
                 ],
                 'voice_id' => [
@@ -94,7 +89,6 @@ return [
                     'secret' => false,
                     'required' => true,
                     'placeholder' => '21m00Tcm4TlvDq8ikWAM',
-                    'env' => 'services.elevenlabs.voice_id',
                     'default' => '21m00Tcm4TlvDq8ikWAM',
                     'rules' => ['string', 'max:80'],
                 ],
@@ -103,7 +97,6 @@ return [
                     'secret' => false,
                     'required' => false,
                     'placeholder' => 'eleven_multilingual_v2',
-                    'env' => 'services.elevenlabs.model_id',
                     'default' => 'eleven_multilingual_v2',
                     'rules' => ['string', 'max:80'],
                 ],
@@ -122,7 +115,6 @@ return [
                     'secret' => true,
                     'required' => true,
                     'placeholder' => 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx',
-                    'env' => 'services.deepl.api_key',
                     'rules' => ['string', 'min:10', 'max:200'],
                     'help' => 'Las claves del plan gratuito terminan en :fx.',
                 ],

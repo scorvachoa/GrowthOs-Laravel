@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Jerarquía de credenciales de integraciones: usuario -> empresa -> .env,
+ * Jerarquía de credenciales de integraciones: usuario -> empresa -> default,
  * más el contexto de consola y las credenciales de otra empresa.
  */
 class IntegrationKeyResolverTest extends TestCase
@@ -46,10 +46,8 @@ class IntegrationKeyResolverTest extends TestCase
         $this->resolver = app(IntegrationKeyResolver::class);
     }
 
-    public function test_the_company_credential_wins_over_the_env(): void
+    public function test_the_company_credential_is_used(): void
     {
-        config(['services.youtube.api_key' => 'env-key']);
-
         IntegrationCredential::factory()->forOrganization($this->org, 'youtube', [
             'api_key' => 'company-key',
         ])->create();
@@ -89,14 +87,15 @@ class IntegrationKeyResolverTest extends TestCase
         $this->assertNull($this->resolver->value('youtube', 'api_key'));
     }
 
-    public function test_it_falls_back_to_the_env_and_then_to_the_default(): void
+    public function test_it_falls_back_to_the_catalog_defaults(): void
     {
-        config(['services.elevenlabs.api_key' => 'env-eleven']);
+        config(['services.elevenlabs.api_key' => 'ignored-env-eleven']);
 
         $this->actingAs($this->user);
 
-        $this->assertSame('env-eleven', $this->resolver->value('elevenlabs', 'api_key'));
-        // Sin clave ni voice_id configurados queda el valor por defecto del catálogo.
+        // Sin fila guardada el .env no cuenta: la clave queda vacía.
+        $this->assertNull($this->resolver->value('elevenlabs', 'api_key'));
+        // voice_id y model_id tienen default no secreto en el catálogo.
         $this->assertSame('21m00Tcm4TlvDq8ikWAM', $this->resolver->value('elevenlabs', 'voice_id'));
         $this->assertSame('eleven_multilingual_v2', $this->resolver->value('elevenlabs', 'model_id'));
         $this->assertNull($this->resolver->value('deepl', 'api_key'));
@@ -148,8 +147,6 @@ class IntegrationKeyResolverTest extends TestCase
 
     public function test_sources_report_where_each_field_comes_from(): void
     {
-        config(['services.elevenlabs.api_key' => 'env-eleven']);
-
         IntegrationCredential::factory()->forOrganization($this->org, 'elevenlabs', [
             'voice_id' => 'company-voice',
         ])->create();

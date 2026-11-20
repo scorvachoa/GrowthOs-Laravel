@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Channel;
+use App\Models\IntegrationCredential;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\VideoTask;
@@ -192,7 +193,9 @@ class VideoTaskWorkGroupTest extends TestCase
 
     public function test_translation_inherits_the_source_task_group(): void
     {
-        config(['services.deepl.api_key' => 'test-key']);
+        IntegrationCredential::factory()->forOrganization($this->org, 'deepl', [
+            'api_key' => 'test-key',
+        ])->create();
         Http::fake(['*api.deepl.com*' => Http::response([
             'translations' => [
                 ['text' => 'Translated title'],

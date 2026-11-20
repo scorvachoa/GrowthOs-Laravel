@@ -33,8 +33,6 @@ class AiCredential extends Model
 
     public const STATUS_ERROR = 'error';
 
-    public const SOURCE_ENV = 'env';
-
     protected $fillable = [
         'organization_id',
         'owner_type',

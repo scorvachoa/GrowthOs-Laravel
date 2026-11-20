@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
  *
  * Jerarquía: modelo personal (users.settings.ai_models) → modelo de la empresa
  * (organizations.ai_models) → default de config/ai.php. Viaja junto a las
- * claves de IA, que siguen el mismo orden (usuario → empresa → .env), así que
+ * claves de IA, que siguen el mismo orden (usuario → empresa), así que
  * cada usuario puede elegir un modelo distinto sin tocar el de la empresa.
  *
  * Un valor ausente, de un proveedor sin catálogo o fuera del catálogo cae al

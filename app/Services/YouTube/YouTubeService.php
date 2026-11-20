@@ -35,7 +35,7 @@ class YouTubeService
 
     /**
      * Cliente construido en diferido: la clave puede venir de la empresa activa
-     * (panel), del .env o del contexto de consola.
+     * (panel) o del contexto de consola.
      */
     protected function youtube(): ?YouTube
     {

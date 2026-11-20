@@ -146,7 +146,7 @@ class IntegrationCredentialPanelTest extends TestCase
                 ->where('integrations_ready.facebook', true));
     }
 
-    public function test_integrations_ready_falls_back_to_the_env_values(): void
+    public function test_integrations_ready_ignores_the_env_values(): void
     {
         config([
             'services.youtube.api_key' => 'AIzaSyEnvYoutubeKey1234567890abcdef',
@@ -158,8 +158,8 @@ class IntegrationCredentialPanelTest extends TestCase
             ->get('/company')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('integrations_ready.youtube', true)
-                ->where('integrations_ready.facebook', true));
+                ->where('integrations_ready.youtube', false)
+                ->where('integrations_ready.facebook', false));
     }
 
     public function test_facebook_readiness_requires_both_the_app_id_and_the_secret(): void

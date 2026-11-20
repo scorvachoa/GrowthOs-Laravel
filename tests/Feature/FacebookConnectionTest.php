@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\IntegrationCredential;
 use App\Models\Organization;
 use App\Models\SocialConnection;
 use App\Models\User;
 use App\Services\Facebook\AuthService;
+use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -28,6 +30,19 @@ class FacebookConnectionTest extends TestCase
         $this->org = Organization::factory()->create();
         $this->admin = User::factory()->create(['organization_id' => $this->org->id]);
         $this->admin->assignRole('Admin');
+    }
+
+    /**
+     * App ID y App Secret guardados en la base de datos (única fuente).
+     */
+    private function withAppCredentials(): void
+    {
+        IntegrationCredential::factory()->forOrganization($this->org, 'facebook', [
+            'app_id' => '123456',
+            'app_secret' => 'app-secret',
+        ])->create();
+
+        app(IntegrationKeyResolver::class)->flush();
     }
 
     private function createConnection(array $overrides = []): SocialConnection
@@ -107,8 +122,7 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connect_exchanges_user_token_and_stores_long_lived_tokens(): void
     {
-        config()->set('services.facebook.client_id', '123456');
-        config()->set('services.facebook.client_secret', 'app-secret');
+        $this->withAppCredentials();
 
         Http::fake(function ($request) {
             if (str_contains($request->url(), 'oauth/access_token')) {
@@ -159,9 +173,6 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connect_without_app_credentials_stores_token_as_is(): void
     {
-        config()->set('services.facebook.client_id', null);
-        config()->set('services.facebook.client_secret', null);
-
         $sent = [];
         Http::fake(function ($request) use (&$sent) {
             $sent[] = $request->url();
@@ -194,8 +205,7 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connect_falls_back_when_exchange_is_rejected(): void
     {
-        config()->set('services.facebook.client_id', '123456');
-        config()->set('services.facebook.client_secret', 'app-secret');
+        $this->withAppCredentials();
 
         Http::fake(function ($request) {
             $url = $request->url();
@@ -233,8 +243,7 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connection_refreshes_long_lived_token_when_due(): void
     {
-        config()->set('services.facebook.client_id', '123456');
-        config()->set('services.facebook.client_secret', 'app-secret');
+        $this->withAppCredentials();
 
         $this->createConnection([
             'user_token' => 'OLD-LLT',
@@ -276,8 +285,7 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connection_skips_refresh_when_far_from_expiry(): void
     {
-        config()->set('services.facebook.client_id', '123456');
-        config()->set('services.facebook.client_secret', 'app-secret');
+        $this->withAppCredentials();
 
         $this->createConnection([
             'user_token' => 'LLT',
@@ -294,8 +302,7 @@ class FacebookConnectionTest extends TestCase
 
     public function test_connect_prefers_already_connected_page_on_reconnect(): void
     {
-        config()->set('services.facebook.client_id', '123456');
-        config()->set('services.facebook.client_secret', 'app-secret');
+        $this->withAppCredentials();
 
         $this->createConnection(['page_id' => '350791751457036', 'page_name' => 'Machupicchu Terra']);
 

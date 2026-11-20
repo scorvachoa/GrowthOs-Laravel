@@ -10,9 +10,9 @@ use Throwable;
 /**
  * Prueba una credencial guardada contra el proveedor real.
  *
- * Los valores que faltan en la fila se completan con el respaldo del .env y
- * los defaults del catálogo, para que "Probar" funcione también cuando sólo
- * se guardó una parte (p. ej. el Voice ID con la clave en el .env).
+ * Los valores que faltan en la fila se completan con los defaults del catálogo,
+ * para que "Probar" funcione también cuando sólo se guardó una parte (p. ej. el
+ * Voice ID con la clave en otra fila).
  */
 class IntegrationCredentialTester
 {
@@ -73,7 +73,6 @@ class IntegrationCredentialTester
 
         foreach (array_keys(IntegrationCredential::fieldsFor($credential->provider)) as $field) {
             $values[$field] = $credential->value($field)
-                ?? $this->resolver->envValue($credential->provider, $field)
                 ?? $this->resolver->defaultValue($credential->provider, $field);
         }
 

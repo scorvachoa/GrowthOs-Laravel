@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
  * devuelven, así que dejar el input en blanco significa "no lo cambies").
  *
  * Un campo `required` sólo es obligatorio si no hay valor efectivo en ninguna
- * fuente: fila propia, fila de la empresa, respaldo del .env o default.
+ * fuente: fila propia, fila de la empresa o default del catálogo.
  */
 class StoreIntegrationCredentialRequest extends FormRequest
 {
@@ -109,7 +109,7 @@ class StoreIntegrationCredentialRequest extends FormRequest
 
     /**
      * ¿El campo ya tiene un valor utilizable en la fila propia, la de la
-     * empresa, el .env o el catálogo?
+     * empresa o el catálogo?
      */
     private function hasEffectiveValue(string $provider, string $field): bool
     {
@@ -143,8 +143,7 @@ class StoreIntegrationCredentialRequest extends FormRequest
 
         $resolver = app(IntegrationKeyResolver::class);
 
-        return $resolver->envValue($provider, $field) !== null
-            || $resolver->defaultValue($provider, $field) !== null;
+        return $resolver->defaultValue($provider, $field) !== null;
     }
 
     /**

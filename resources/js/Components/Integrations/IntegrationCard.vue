@@ -27,7 +27,6 @@ const statusMeta = {
 const sourceMeta = {
     user: { label: 'Tu clave', class: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' },
     company: { label: 'Empresa', class: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
-    env: { label: '.env', class: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
     default: { label: 'Predeterminado', class: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' },
 }
 

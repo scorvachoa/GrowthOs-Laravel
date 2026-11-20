@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Channel;
+use App\Models\IntegrationCredential;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\VideoTask;
@@ -37,7 +38,9 @@ class VideoTaskTranslateTest extends TestCase
         $this->esChannel = Channel::factory()->create(['organization_id' => $this->org->id, 'locales' => ['es']]);
         $this->enChannel = Channel::factory()->create(['organization_id' => $this->org->id, 'locales' => ['en']]);
 
-        config(['services.deepl.api_key' => 'test-key']);
+        IntegrationCredential::factory()->forOrganization($this->org, 'deepl', [
+            'api_key' => 'test-key',
+        ])->create();
     }
 
     private function monday(): string
