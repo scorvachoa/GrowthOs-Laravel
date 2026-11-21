@@ -136,6 +136,14 @@ class GeminiService
                 return $provider->generate($prompt, $key, $timeout, $model);
             } catch (\Throwable $e) {
                 $lastError = $e;
+
+                // El modelo no sirve (retirado o saturado): reintentar con la
+                // misma clave no aporta. Cortamos para dejar presupuesto al
+                // modelo de respaldo.
+                if ($e instanceof ModelUnavailableException) {
+                    break;
+                }
+
                 if ($retry < self::MAX_RETRIES_PER_KEY - 1) {
                     $sleepMicros = 300000 * ($retry + 1);
                     if (microtime(true) + $sleepMicros / 1_000_000 >= $deadline) {
