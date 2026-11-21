@@ -58,9 +58,10 @@ class AiModelSelectionTest extends TestCase
                 ->where('ai.providers.0.id', 'gemini')
                 ->where('ai.providers.0.model', 'gemini-2.5-pro')
                 ->where('ai.providers.0.can_edit_model', true)
-                ->where('ai.providers.0.models.0.value', 'gemini-2.5-flash')
-                ->where('ai.providers.0.models.1.value', 'gemini-2.5-pro')
-                ->where('ai.providers.0.models.3.value', 'gemini-2.0-flash'));
+                ->where('ai.providers.0.models.0.value', 'gemini-3.8-flash')
+                ->where('ai.providers.0.models.1.value', 'gemini-flash-latest')
+                ->where('ai.providers.0.models.3.value', 'gemini-3.1-pro-preview')
+                ->where('ai.providers.0.models.5.value', 'gemini-2.5-flash'));
     }
 
     public function test_an_employee_sees_the_company_model_but_cannot_edit_it(): void

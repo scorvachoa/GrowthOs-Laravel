@@ -3,6 +3,7 @@
 namespace App\Services\AI\Providers;
 
 use App\Services\AI\Contracts\AiProvider;
+use App\Services\AI\ModelUnavailableException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -22,7 +23,7 @@ class GeminiProvider implements AiProvider
 
     public function model(): string
     {
-        return (string) config('ai.providers.gemini.model', 'gemini-2.5-flash');
+        return (string) config('ai.providers.gemini.model', 'gemini-3.8-flash');
     }
 
     public function generate(string $prompt, string $apiKey, int $timeout, ?string $model = null): string
@@ -54,6 +55,17 @@ class GeminiProvider implements AiProvider
                 'model' => $model,
                 'body' => mb_substr($response->body(), 0, 2000),
             ]);
+
+            // 404: el modelo ya no existe para esta clave. 503: el modelo está
+            // saturado. En ambos casos GeminiService prueba el modelo de respaldo.
+            if (in_array($response->status(), [404, 503], true)) {
+                throw new ModelUnavailableException(
+                    $model,
+                    $response->status() === 404
+                        ? "El modelo de Gemini «{$model}» ya no está disponible. Elige otro modelo en Claves de API (/settings/keys)."
+                        : "El modelo de Gemini «{$model}» está saturado en este momento (503)."
+                );
+            }
 
             throw new \RuntimeException('Gemini API error ('.$response->status().')');
         }

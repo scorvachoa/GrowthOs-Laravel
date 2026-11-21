@@ -87,6 +87,26 @@ class GeminiKeyRotationTest extends TestCase
         $this->assertSame(AiCredential::STATUS_OK, $company->fresh()->last_status);
     }
 
+    public function test_it_uses_the_backup_model_when_the_chosen_one_is_retired(): void
+    {
+        AiCredential::factory()->forOrganization($this->org, 1)->create(['key_encrypted' => 'company-key']);
+
+        config(['ai.providers.gemini.model' => 'gemini-2.5-flash']);
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/models/gemini-2.5-flash:generateContent')) {
+                return Http::response(['error' => ['code' => 404, 'message' => 'no longer available']], 404);
+            }
+
+            return Http::response($this->okResponse('desde el respaldo'));
+        });
+
+        $result = $this->actingAs($this->admin)->resolveGemini()->generateContent('prompt');
+
+        $this->assertSame('desde el respaldo', $result);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/models/gemini-flash-lite-latest:generateContent'));
+    }
+
     public function test_env_keys_are_ignored(): void
     {
         config(['services.gemini.api_keys' => ['legacy-env-key']]);

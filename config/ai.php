@@ -30,12 +30,17 @@ return [
         'gemini' => [
             'label' => 'Google Gemini',
             'enabled' => true,
-            'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+            'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
+            // Se usa si el modelo elegido deja de existir (404) o está saturado (503).
+            'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest'),
             'models' => [
-                ['value' => 'gemini-2.5-flash', 'label' => 'Gemini 2.5 Flash', 'help' => 'Equilibrado (recomendado)'],
-                ['value' => 'gemini-2.5-pro', 'label' => 'Gemini 2.5 Pro', 'help' => 'Mayor calidad, más lento'],
-                ['value' => 'gemini-2.5-flash-lite', 'label' => 'Gemini 2.5 Flash Lite', 'help' => 'Más rápido y económico'],
-                ['value' => 'gemini-2.0-flash', 'label' => 'Gemini 2.0 Flash', 'help' => 'Generación anterior'],
+                ['value' => 'gemini-3.8-flash', 'label' => 'Gemini 3.8 Flash', 'help' => 'Recomendado'],
+                ['value' => 'gemini-flash-latest', 'label' => 'Gemini Flash (última)', 'help' => 'Siempre apunta al último Flash'],
+                ['value' => 'gemini-flash-lite-latest', 'label' => 'Gemini Flash Lite (última)', 'help' => 'Más rápido y económico'],
+                ['value' => 'gemini-3.1-pro-preview', 'label' => 'Gemini 3.1 Pro (preview)', 'help' => 'Mayor calidad, más lento'],
+                ['value' => 'gemini-2.5-pro', 'label' => 'Gemini 2.5 Pro', 'help' => 'Solo claves antiguas'],
+                ['value' => 'gemini-2.5-flash', 'label' => 'Gemini 2.5 Flash', 'help' => 'Solo claves antiguas'],
+                ['value' => 'gemini-2.5-flash-lite', 'label' => 'Gemini 2.5 Flash Lite', 'help' => 'Solo claves antiguas'],
             ],
             'env_keys' => 'services.gemini.api_keys',
             // Google emite claves nuevas con "AQ." y mantiene las "AIza".

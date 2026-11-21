@@ -67,9 +67,37 @@ class GeminiService
                 $this->registerSuccess($keyRef);
 
                 return $content;
+            } catch (ModelUnavailableException $e) {
+                $this->registerFailure($keyRef, $e);
+                Log::warning("Gemini model unavailable: {$e->getMessage()}");
+
+                $fallback = $this->fallbackModel($model);
+
+                if ($fallback === null || microtime(true) >= $deadline) {
+                    $errors[] = 'key #'.($index + 1).': '.$e->getMessage();
+
+                    continue;
+                }
+
+                // El modelo elegido no sirve para esta clave (retirado o
+                // saturado): pasamos al modelo de respaldo y lo mantenemos
+                // para el resto de claves.
+                $model = $fallback;
+
+                try {
+                    $content = $this->callWithRetry($provider, $prompt, $keyRef->key, $deadline, $model);
+                    $this->registerSuccess($keyRef);
+
+                    return $content;
+                } catch (\Throwable $fallbackError) {
+                    $errors[] = 'key #'.($index + 1).' (respaldo): '.$this->describe($fallbackError);
+                    $this->registerFailure($keyRef, $fallbackError);
+                    Log::warning("Gemini key failed with fallback model: {$fallbackError->getMessage()}");
+
+                    continue;
+                }
             } catch (\Throwable $e) {
-                $errorType = AiErrorClassifier::isRateLimit($e) ? 'rate-limit' : get_class($e);
-                $errors[] = 'key #'.($index + 1).": {$errorType}";
+                $errors[] = 'key #'.($index + 1).': '.$this->describe($e);
                 $this->registerFailure($keyRef, $e);
                 Log::warning("Gemini key failed: {$e->getMessage()}");
 
@@ -78,7 +106,11 @@ class GeminiService
         }
 
         $details = implode('; ', array_slice($errors, -6));
-        throw new \RuntimeException("No fue posible generar contenido con las API keys disponibles. {$details}");
+
+        throw new \RuntimeException(
+            "No fue posible generar contenido con las API keys disponibles. {$details}. "
+            .'Revisa las claves y el modelo en Claves de API (/settings/keys).'
+        );
     }
 
     private function callWithRetry(
@@ -117,6 +149,26 @@ class GeminiService
         throw $lastError ?? new \RuntimeException(
             'Gemini: tiempo agotado ('.self::TOTAL_DEADLINE.'s).'
         );
+    }
+
+    /**
+     * Modelo de respaldo cuando el elegido ya no existe (404) o está saturado
+     * (503). Se configura en config/ai.php y se valida contra el catálogo.
+     */
+    private function fallbackModel(string $current): ?string
+    {
+        $fallback = trim((string) config('ai.providers.gemini.fallback_model', ''));
+
+        return ($fallback !== '' && $fallback !== $current) ? $fallback : null;
+    }
+
+    private function describe(\Throwable $e): string
+    {
+        if ($e instanceof ModelUnavailableException) {
+            return $e->getMessage();
+        }
+
+        return AiErrorClassifier::isRateLimit($e) ? 'rate-limit' : get_class($e);
     }
 
     /**
