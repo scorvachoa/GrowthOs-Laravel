@@ -20,13 +20,16 @@
 # Local / accidental artifacts
 /composer-setup.php
 /composer.phar
-/growthos
-/-p/
-name('tasks.history.show')
+/tmp
+/storage/app/tmp_*
+*.bak
+*.orig
+*.tmp
 
 # Backups (nunca deben subirse al repo publico)
 *.sql
 *.tar.gz
+*.zip
 
 # IDE
 /.fleet
@@ -35,15 +38,25 @@ name('tasks.history.show')
 /.vscode
 /.zed
 .phpactor.json
+*.swp
+*~
+
+# AI tooling
+/.claude
+/.cursor
+/.aider*
 
 # Testing
 /.phpunit.cache
 .phpunit.result.cache
+/coverage
+/.php-cs-fixer.cache
 
 # Logs
 *.log
-npm-debug.log
-yarn-error.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Knowledge graph (regenerable: `graphify extract . --code-only` + `graphify label .`)
 /graphify-out

@@ -57,7 +57,7 @@ const features = [
     {
         icon: Sparkles,
         title: 'IA de contenido',
-        description: 'Ideas, guiones, copy y frases clave con Gemini 2.5 Flash, más locuciones con ElevenLabs. Historial de generaciones y medición de uso por empresa.',
+        description: 'Ideas, guiones, copy y frases clave con Gemini 3.8 Flash, más locuciones con ElevenLabs. Historial de generaciones y medición de uso por empresa.',
         color: 'emerald',
     },
     {
@@ -153,7 +153,7 @@ const workflow = [
 
 const workflowCards = [
     { icon: CalendarDays, color: 'indigo', title: 'Lunes 15', subtitle: '3 tareas programadas' },
-    { icon: Sparkles, color: 'emerald', title: 'Guion generado', subtitle: 'Gemini 2.5 Flash' },
+    { icon: Sparkles, color: 'emerald', title: 'Guion generado', subtitle: 'Gemini 3.8 Flash' },
     { icon: Languages, color: 'orange', title: 'Traducción lista', subtitle: 'DeepL · ES → EN' },
     { icon: Youtube, color: 'rose', title: 'Video publicado', subtitle: 'YouTube · Canal Principal' },
     { icon: Instagram, color: 'blue', title: 'Comentario respondido', subtitle: 'Instagram · bandeja unificada' },
@@ -193,7 +193,7 @@ const stack = [
         icon: Brain,
         color: 'emerald',
         title: 'IA con rotación de claves',
-        description: 'Gemini 2.5 Flash con varias API keys, ElevenLabs para locuciones y DeepL para traducciones.',
+        description: 'Gemini 3.8 Flash con varias API keys guardadas y cifradas en la base de datos, respaldo automático de modelo y ElevenLabs para locuciones y DeepL para traducciones.',
     },
     {
         icon: Shield,

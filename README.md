@@ -240,7 +240,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - **Historial de cambios en tareas**: cada tarea muestra un historial con las modificaciones realizadas, ordenado por fecha. Las entradas personalizadas muestran "Movido a pendiente" y "Restaurado desde pendiente". Haz clic en una entrada para ver los detalles completos.
 - **URLs generalizadas**: rutas unificadas bajo `/tasks/*` para tareas de video y `/tasks/extra/*` para tareas extra. Las URLs antiguas (`/video-tasks`, `/extra-tasks`) siguen funcionando como redirects. El historial de tareas se eliminó (duplicaba Planificación); el detalle vive en `/tasks/{id}`.
 - **Búsqueda en planificación**: campo de búsqueda en el header del calendario que filtra tareas por título, con resultados dropdown y navegación directa a la fecha de la tarea. Días con resultados resaltados con borde indigo.
-- **Gemini multi-key**: rotación automática de hasta 2 claves por proveedor guardadas en la base de datos (principal y respaldo, desde `/settings/keys`), retry por clave y manejo de rate-limit con delay progresivo.
+- **Gemini multi-key**: rotación automática de hasta 2 claves por proveedor guardadas y cifradas en la base de datos (principal y respaldo, desde `/settings/keys`), retry por clave, manejo de rate-limit con delay progresivo y respaldo automático de modelo (`gemini-flash-lite-latest`) si el elegido se retira o se satura. El `.env` no se usa como respaldo en runtime.
 
 ---
 
@@ -338,6 +338,15 @@ npm run dev
 | Email | `admin@growthos.com` |
 | Password | `password` |
 
+### 7. Credenciales de servicios externos
+
+Las claves de IA (Gemini) y las integraciones (YouTube, app de Meta, ElevenLabs y DeepL) **no se leen del `.env`**: se cargan desde el panel y se guardan cifradas en la base de datos.
+
+- IA (Gemini) y ElevenLabs/DeepL: Configuración → Claves de API (`/settings/keys`), en la pestaña **Personal** o **De la empresa**. También se elige el modelo de IA.
+- YouTube y Facebook/Instagram: Empresa → Conexiones sociales.
+- Si ya tenías claves de Gemini en el `.env`, puedes importarlas una sola vez con `php artisan ai:import-env-keys {organization}`.
+- Sin credenciales, las funciones que dependen de cada proveedor quedan deshabilitadas y muestran el acceso directo para configurarlas.
+
 ---
 
 ## Estructura del proyecto
@@ -403,6 +412,7 @@ resources/js/
     ├── Reports/             # History.vue (historial de reportes PDF)
     ├── Roles/               # Index + Create + Edit + RoleForm
     ├── Settings/            # Index (horario laboral, YouTube, dashboard, empresa + canales inline)
+    │                        # Keys (claves de IA por usuario/empresa, modelo y credenciales de ElevenLabs y DeepL)
     ├── Users/               # Index + Create + Edit
     ├── VideoTasks/          # Create, Edit, Show (historial + sesiones + compartir + traducciones vinculadas + modal Traducir),
     │                        # Components/VideoTaskForm (selector de idioma + traducir desde una tarea existente)
@@ -445,6 +455,8 @@ php artisan db:seed
 php artisan optimize:clear
 php artisan permission:cache-reset
 php artisan subscriptions:sync-expired   # Marca trials vencidos como expirados (también programado a diario)
+php artisan tasks:publish-scheduled      # Auto-publica tareas programadas cuyo video ya está en YouTube
+php artisan ai:import-env-keys {organization}  # Importación puntual: copia GEMINI_* del .env a la BD (--provider=gemini --dry-run)
 php artisan tinker
 ```
 
@@ -525,6 +537,8 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 | `DB_QUEUE_CONNECTION` | Conexión de cola (`database`) |
 | `DB_QUEUE_TABLE` | Tabla de cola (`jobs`) |
 | `APP_MAINTENANCE_STORE` | Almacén de mantenimiento (`file`) |
+| `GEMINI_MODEL` | Modelo de Gemini por defecto si ni el usuario ni la empresa eligieron uno (`gemini-3.8-flash`) |
+| `GEMINI_FALLBACK_MODEL` | Modelo al que se cae si el elegido devuelve 404 o 503 (`gemini-flash-lite-latest`) |
 
 > **Credenciales de servicios externos:** las claves de IA (Gemini), YouTube, la app de Meta, ElevenLabs y DeepL se configuran **desde el panel** (`/settings/keys` y Empresa → Conexiones sociales) y se guardan cifradas en la base de datos. El `.env` **no** es respaldo en runtime: `YOUTUBE_API_KEY`, `GEMINI_API_KEY`/`GEMINI_KEY_1..4`, `FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET`, `ELEVENLABS_*` y `DEEPL_API_KEY` sólo se leen con el comando puntual `php artisan ai:import-env-keys {organization}` (importación de claves de IA a la BD).
 
@@ -558,7 +572,7 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] VideoTaskForm: auto-selección del primer bloque libre (salta ocupados al cargar)
 - [x] Show: layout 3 columnas (guion, copy, video) + YouTube/TikTok embed
 - [x] PDF mejorado: line-height 1.6, escalado proporcional, footer, color en links
-- [x] AI Generator con Gemini 2.5 Flash (guion, copy, frases, audio ElevenLabs)
+- [x] AI Generator con Gemini 3.8 Flash (guion, copy, frases, audio ElevenLabs), con respaldo automático de modelo y claves solo en la base de datos
 - [x] Historial de generaciones AI (descarga TXT, envío a planificador, cargar en editor, filtro usado en planner)
 - [x] Dark theme en Welcome, Login, Register y Forgot Password
 - [x] Permisos granulares (32 permisos en 10 grupos, reemplazando `manage users`, `manage tasks`, `view ai`)
@@ -659,6 +673,9 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Grupos de trabajo por empresa (áreas) con asignación de miembros y grupo por tarea (`work_groups`, `users.work_group_id`, `video_tasks.work_group_id`, `extra_tasks.work_group_id`)
 - [x] Alcances del calendario `mine | group | global`: propio, por grupo de trabajo o toda la empresa (sólo managers acceden a grupo/global)
 - [x] Selector de grupo en el formulario de tareas (sólo managers) y en el modal de tareas extra
+- [x] Credenciales de IA e integraciones solo en la base de datos (cifradas, por usuario y por empresa), sin respaldo `.env` en runtime; `ai:import-env-keys` queda como importación puntual
+- [x] Modelo de Gemini por usuario y por empresa con respaldo automático: si el modelo elegido devuelve 404 (retirado) o 503 (saturado) se usa `gemini-flash-lite-latest` sin cortar la generación
+- [x] Catálogo de Gemini actualizado a la familia 3.x (`gemini-3.8-flash` por defecto, alias `gemini-flash-latest` / `gemini-flash-lite-latest`) y claves nuevas con prefijo `AQ.`
 
 ### Pendiente
 - [ ] 2FA (autenticación de dos factores)
