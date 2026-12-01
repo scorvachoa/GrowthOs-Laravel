@@ -4,7 +4,7 @@ import ExportPdfModal from '@/Components/ExportPdfModal.vue'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
 import AlertModal from '@/Components/Modals/AlertModal.vue'
 import SkeletonLoader from '@/Components/UI/SkeletonLoader.vue'
-import { ChevronLeft, ChevronRight, FileDown, Clock, Search, SearchX, Calendar, Filter, X } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, FileDown, Clock, Search, SearchX, Calendar, CalendarRange, Filter, X } from 'lucide-vue-next'
 
 import CalendarMonth from './Components/CalendarMonth.vue'
 import CalendarWeek from './Components/CalendarWeek.vue'
@@ -59,6 +59,11 @@ const searchContainer = ref(null)
 
 const scopeKey = computed(() => filters.value.scope === 'group' ? `group:${filters.value.group_id}` : filters.value.scope)
 
+// Filtros que limpia el botón "Limpiar" (el alcance es un modo, no un filtro).
+const activeFilterCount = computed(() =>
+    [filters.value.channel_id, filters.value.status, filters.value.owner].filter(Boolean).length
+)
+
 function onScopeChange(event) {
     const value = event.target.value
     if (value.startsWith('group:')) {
@@ -99,156 +104,190 @@ onUnmounted(() => {
             </template>
 
             <div v-else class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
-                    <div class="flex items-center gap-2 sm:gap-3">
-                        <div class="flex rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700">
+                <!-- Barra superior: vistas · periodo · búsqueda/acción.
+                     En pantallas grandes una rejilla de 3 columnas deja el
+                     periodo exactamente al centro y la búsqueda a la derecha. -->
+                <div class="flex flex-col gap-3 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-center xl:gap-4 pb-4 border-b border-gray-100 dark:border-gray-700">
+                    <div class="flex flex-wrap items-center gap-2 order-2 xl:order-none">
+                        <div class="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-900 p-1">
                             <button @click="setView('month')"
-                                class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition"
+                                class="h-9 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
                                 :aria-pressed="viewMode === 'month'"
-                                :class="viewMode === 'month' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                                :class="viewMode === 'month' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
+                                <Calendar class="w-4 h-4" />
                                 Mes
                             </button>
                             <button @click="setView('week')"
-                                class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition"
+                                class="h-9 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
                                 :aria-pressed="viewMode === 'week'"
-                                :class="viewMode === 'week' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                                :class="viewMode === 'week' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
+                                <CalendarRange class="w-4 h-4" />
                                 Semana
                             </button>
                             <button @click="setView('pending')"
-                                class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition flex items-center gap-1.5"
+                                class="h-9 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
                                 :aria-pressed="viewMode === 'pending'"
-                                :class="viewMode === 'pending' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                                :class="viewMode === 'pending' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
                                 <Clock class="w-4 h-4" />
                                 Pendientes
                             </button>
                         </div>
                         <button @click="goToday"
-                            class="px-3 sm:px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                            class="h-9 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900">
                             Hoy
                         </button>
                     </div>
 
-                    <div class="flex items-center justify-center gap-2 sm:gap-4 order-first sm:order-none">
+                    <div class="flex items-center justify-center gap-1 order-1 xl:order-none">
                         <button @click="viewMode === 'month' ? prevMonth() : prevWeek()"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0"
+                            class="h-9 w-9 grid place-items-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                             aria-label="Periodo anterior">
-                            <ChevronLeft class="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                            <ChevronLeft class="w-5 h-5" />
                         </button>
-                        <h2 class="text-sm sm:text-lg font-bold text-gray-900 dark:text-white capitalize text-center truncate max-w-[160px] sm:max-w-none">
+                        <!-- Sólo la primera letra en mayúscula: "Diciembre de 2026"
+                             (capitalize pondría "De" en medio de la frase) -->
+                        <h2 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white first-letter:uppercase text-center px-1 min-w-[9rem] sm:min-w-[13rem] max-w-[70vw] truncate">
                             {{ viewMode === 'month' ? monthName : weekName }}
                         </h2>
                         <button @click="viewMode === 'month' ? nextMonth() : nextWeek()"
-                            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0"
+                            class="h-9 w-9 grid place-items-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                             aria-label="Periodo siguiente">
-                            <ChevronRight class="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                            <ChevronRight class="w-5 h-5" />
                         </button>
                     </div>
 
-                    <!-- Search -->
-                    <div v-if="viewMode !== 'pending'" class="relative" ref="searchContainer">
-                        <div class="relative">
-                            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input v-model="searchQuery" type="text" placeholder="Buscar tarea..."
-                                @focus="showSearchResults = searchQuery.length > 0"
-                                @keydown.escape="clearSearch"
-                                class="w-full sm:w-64 pl-9 pr-8 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition" />
-                            <button v-if="searchQuery" @click="clearSearch"
-                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                                aria-label="Limpiar búsqueda">
-                                <SearchX class="w-4 h-4" />
-                            </button>
-                        </div>
-                        <transition name="fade">
-                            <div v-if="showSearchResults"
-                                class="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 max-h-80 overflow-y-auto">
-                                <div v-if="searching" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
-                                    Buscando...
-                                </div>
-                                <div v-else-if="searchQuery.trim().length < 2" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
-                                    Escribe al menos 2 caracteres
-                                </div>
-                                <div v-else-if="searchResults.length === 0" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
-                                    Sin resultados para "{{ searchQuery.trim() }}"
-                                </div>
-                                <template v-else>
-                                    <div v-for="result in searchResults" :key="`${result.type}-${result.date}-${result.id}`"
-                                        @click="goToSearchResult(result)"
-                                        class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer transition border-b border-gray-100 dark:border-gray-700 last:border-0">
-                                        <div class="p-1.5 bg-indigo-100 dark:bg-indigo-900/50 rounded-lg shrink-0">
-                                            <Calendar class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ result.title }}</p>
-                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ result.date }} · {{ result.time_range }}</p>
-                                        </div>
-                                        <span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
-                                            :class="statusColors[result.status] || 'bg-gray-100 text-gray-600'">
-                                            {{ statusLabels[result.status] || result.status }}
-                                        </span>
-                                    </div>
-                                </template>
+                    <!-- Búsqueda + exportación -->
+                    <div class="flex items-center gap-2 order-3 xl:order-none xl:justify-self-end w-full xl:w-auto">
+                        <div v-if="viewMode !== 'pending'" class="relative flex-1 xl:flex-none min-w-0" ref="searchContainer">
+                            <div class="relative">
+                                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                <input v-model="searchQuery" type="text" placeholder="Buscar tarea..."
+                                    aria-label="Buscar tarea"
+                                    @focus="showSearchResults = searchQuery.length > 0"
+                                    @keydown.escape="clearSearch"
+                                    class="w-full sm:w-56 lg:w-64 h-9 pl-9 pr-8 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition" />
+                                <button v-if="searchQuery" @click="clearSearch"
+                                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                                    aria-label="Limpiar búsqueda">
+                                    <SearchX class="w-4 h-4" />
+                                </button>
                             </div>
-                        </transition>
+                            <transition name="fade">
+                                <div v-if="showSearchResults"
+                                    class="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 max-h-80 overflow-y-auto">
+                                    <div v-if="searching" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
+                                        Buscando...
+                                    </div>
+                                    <div v-else-if="searchQuery.trim().length < 2" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
+                                        Escribe al menos 2 caracteres
+                                    </div>
+                                    <div v-else-if="searchResults.length === 0" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
+                                        Sin resultados para "{{ searchQuery.trim() }}"
+                                    </div>
+                                    <template v-else>
+                                        <div v-for="result in searchResults" :key="`${result.type}-${result.date}-${result.id}`"
+                                            @click="goToSearchResult(result)"
+                                            class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer transition border-b border-gray-100 dark:border-gray-700 last:border-0">
+                                            <div class="p-1.5 bg-indigo-100 dark:bg-indigo-900/50 rounded-lg shrink-0">
+                                                <Calendar class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ result.title }}</p>
+                                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ result.date }} · {{ result.time_range }}</p>
+                                            </div>
+                                            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+                                                :class="statusColors[result.status] || 'bg-gray-100 text-gray-600'">
+                                                {{ statusLabels[result.status] || result.status }}
+                                            </span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </transition>
+                        </div>
+
+                        <button v-if="can('export planning')" @click="showPdfModal = true"
+                            class="h-9 px-3.5 shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-800">
+                            <FileDown class="w-4 h-4" />
+                            <span class="hidden sm:inline">Exportar PDF</span>
+                        </button>
                     </div>
-                    <button v-if="can('export planning')" @click="showPdfModal = true"
-                        class="px-4 sm:px-5 py-2 sm:py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition flex items-center gap-2 text-sm">
-                        <FileDown class="w-4 h-4" />
-                        <span class="hidden sm:inline">Exportar PDF</span>
-                    </button>
                 </div>
 
-                <!-- Filtros -->
-                <div class="flex flex-wrap items-center gap-2 mb-4 sm:mb-6">
+                <!-- Filtros: barra agrupada, controles de la misma altura y
+                     estado activo resaltado (borde + texto indigo) -->
+                <div class="mt-4 mb-4 sm:mb-6 flex flex-wrap items-center gap-2">
+                    <span class="hidden sm:flex items-center gap-1.5 mr-1 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                        <Filter class="w-3.5 h-3.5" />
+                        Filtros
+                        <span v-if="activeFilterCount"
+                            class="inline-flex items-center justify-center h-[18px] min-w-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold leading-none">
+                            {{ activeFilterCount }}
+                        </span>
+                    </span>
+
                     <template v-if="props.can_view_all_calendars">
-                        <Calendar class="w-4 h-4 text-gray-400 shrink-0" />
-                        <select :value="scopeKey" @change="onScopeChange"
-                            class="px-3 py-1.5 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
-                            <option value="mine">Mi calendario</option>
-                            <option v-for="group in props.work_groups" :key="group.id" :value="`group:${group.id}`">
-                                Grupo: {{ group.name }}
-                            </option>
-                            <option value="global">Toda la empresa</option>
-                        </select>
+                        <div class="relative">
+                            <Calendar class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                            <select :value="scopeKey" @change="onScopeChange" aria-label="Alcance del calendario"
+                                class="h-9 pl-8 pr-8 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                                <option value="mine">Mi calendario</option>
+                                <option v-for="group in props.work_groups" :key="group.id" :value="`group:${group.id}`">
+                                    Grupo: {{ group.name }}
+                                </option>
+                                <option value="global">Toda la empresa</option>
+                            </select>
+                        </div>
                     </template>
-                    <span v-else class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                    <span v-else class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                         <Calendar class="w-3.5 h-3.5" /> Mi calendario
                     </span>
 
-                    <span class="w-px h-5 bg-gray-200 dark:bg-gray-700"></span>
-                    <Filter class="w-4 h-4 text-gray-400 shrink-0" />
+                    <span class="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1"></span>
 
-                    <select :value="filters.channel_id || ''" @change="setFilter('channel_id', $event.target.value ? Number($event.target.value) : null)"
-                        class="px-3 py-1.5 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                    <select :value="filters.channel_id || ''"
+                        @change="setFilter('channel_id', $event.target.value ? Number($event.target.value) : null)"
+                        aria-label="Filtrar por canal"
+                        class="h-9 pl-3 pr-8 text-sm rounded-xl border bg-white dark:bg-gray-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                        :class="filters.channel_id
+                            ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-medium'
+                            : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300'">
                         <option value="">Todos los canales</option>
                         <option v-for="ch in props.channels" :key="ch.id" :value="ch.id">{{ ch.name }}</option>
                     </select>
 
                     <select :value="filters.status || ''" @change="setFilter('status', $event.target.value || null)"
-                        class="px-3 py-1.5 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                        aria-label="Filtrar por estado"
+                        class="h-9 pl-3 pr-8 text-sm rounded-xl border bg-white dark:bg-gray-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                        :class="filters.status
+                            ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-medium'
+                            : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300'">
                         <option value="">Todos los estados</option>
                         <option v-for="s in snapshot.statuses || []" :key="s.value" :value="s.value">{{ s.label }}</option>
                     </select>
 
-                    <div class="flex rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700">
+                    <div class="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-900 p-1" role="group" aria-label="Filtrar por propiedad">
                         <button @click="setFilter('owner', null)"
-                            class="px-3 py-1.5 text-xs font-medium transition"
-                            :class="!filters.owner ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                            class="h-7 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
+                            :aria-pressed="!filters.owner"
+                            :class="!filters.owner ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
                             Todas
                         </button>
                         <button @click="setFilter('owner', 'mine')"
-                            class="px-3 py-1.5 text-xs font-medium transition border-l border-gray-300 dark:border-gray-700"
-                            :class="filters.owner === 'mine' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                            class="h-7 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
+                            :aria-pressed="filters.owner === 'mine'"
+                            :class="filters.owner === 'mine' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
                             Mías
                         </button>
                         <button @click="setFilter('owner', 'shared')"
-                            class="px-3 py-1.5 text-xs font-medium transition border-l border-gray-300 dark:border-gray-700"
-                            :class="filters.owner === 'shared' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'">
+                            class="h-7 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900"
+                            :aria-pressed="filters.owner === 'shared'"
+                            :class="filters.owner === 'shared' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200'">
                             Compartidas
                         </button>
                     </div>
 
                     <button v-if="hasActiveFilters" @click="clearFilters"
-                        class="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-xl transition">
+                        class="inline-flex items-center gap-1 h-9 px-3 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
                         <X class="w-3.5 h-3.5" />
                         Limpiar
                     </button>

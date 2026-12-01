@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Channel;
 use App\Models\ExtraTask;
 use App\Models\Organization;
 use App\Models\TaskShare;
 use App\Models\User;
 use App\Models\VideoTask;
 use App\Models\WorkGroup;
+use App\Models\WorkSession;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -313,5 +315,117 @@ class PlanningScopeTest extends TestCase
             ->json();
 
         $this->assertCount(2, $global);
+    }
+
+    /**
+     * DaySidebar filtra en cliente (`filteredDayTasks`) por alcance, canal y
+     * propiedad. Las sesiones se serializan aparte y deben llevar los mismos
+     * campos que una tarea o el cliente las descartaba (con `scope=mine`
+     * no aparecía ninguna sesión en "Tareas de video").
+     */
+    public function test_day_endpoint_sessions_include_owner_and_channel(): void
+    {
+        $channel = Channel::factory()->create(['organization_id' => $this->org->id]);
+        $sessionDate = Carbon::today()->format('Y-m-d');
+
+        $task = VideoTask::factory()->create([
+            'organization_id' => $this->org->id,
+            'created_by' => $this->admin->id,
+            'channel_id' => $channel->id,
+            'task_date' => Carbon::today()->subDays(2),
+        ]);
+
+        $session = WorkSession::factory()->create([
+            'video_task_id' => $task->id,
+            'organization_id' => $this->org->id,
+            'date' => Carbon::today(),
+            'time_range' => '14:00-16:00',
+            'status' => 'in_progress',
+        ]);
+
+        $rows = $this->actingAs($this->admin)
+            ->getJson('/planning/tasks?fecha='.$sessionDate.'&scope=mine')
+            ->assertOk()
+            ->json();
+
+        $row = collect($rows)->firstWhere('session_id', $session->id);
+
+        $this->assertNotNull($row, 'La sesión del día no llegó al sidebar');
+        $this->assertTrue($row['is_session']);
+        $this->assertSame($this->admin->id, $row['created_by']);
+        $this->assertSame($channel->id, $row['channel_id']);
+        $this->assertArrayHasKey('work_group_id', $row);
+    }
+
+    /**
+     * El sidebar pinta la lista en el orden en que llega: tareas y sesiones del
+     * día deben ir intercaladas por bloque horario, no las sesiones al final.
+     */
+    public function test_day_endpoint_interleaves_sessions_and_tasks_by_time_range(): void
+    {
+        $sessionDate = Carbon::today()->format('Y-m-d');
+
+        $earlier = VideoTask::factory()->create([
+            'organization_id' => $this->org->id,
+            'created_by' => $this->admin->id,
+            'task_date' => Carbon::today()->subDays(3),
+        ]);
+
+        $later = VideoTask::factory()->create([
+            'organization_id' => $this->org->id,
+            'created_by' => $this->admin->id,
+            'task_date' => Carbon::today()->subDays(3),
+        ]);
+
+        // Sesiones del día, una sin bloque horario.
+        WorkSession::factory()->create([
+            'video_task_id' => $earlier->id,
+            'organization_id' => $this->org->id,
+            'date' => Carbon::today(),
+            'time_range' => '09:00-11:00',
+            'status' => 'in_progress',
+        ]);
+        WorkSession::factory()->create([
+            'video_task_id' => $earlier->id,
+            'organization_id' => $this->org->id,
+            'date' => Carbon::today(),
+            'time_range' => '14:00-16:00',
+            'status' => 'completed',
+        ]);
+        WorkSession::factory()->create([
+            'video_task_id' => $later->id,
+            'organization_id' => $this->org->id,
+            'date' => Carbon::today(),
+            'time_range' => null,
+            'status' => 'in_progress',
+        ]);
+
+        // Tareas del propio día, entre medias de las sesiones.
+        VideoTask::factory()->create([
+            'organization_id' => $this->org->id,
+            'created_by' => $this->admin->id,
+            'task_date' => Carbon::today(),
+            'time_range' => '11:00-13:00',
+        ]);
+        VideoTask::factory()->create([
+            'organization_id' => $this->org->id,
+            'created_by' => $this->admin->id,
+            'task_date' => Carbon::today(),
+            'time_range' => '16:00-18:00',
+        ]);
+
+        $rows = $this->actingAs($this->admin)
+            ->getJson('/planning/tasks?fecha='.$sessionDate.'&scope=mine')
+            ->assertOk()
+            ->json();
+
+        $this->assertSame(
+            ['09:00-11:00', '11:00-13:00', '14:00-16:00', '16:00-18:00', null],
+            array_column($rows, 'time_range')
+        );
+        $this->assertSame(
+            [true, false, true, false, true],
+            array_map(fn (array $row) => $row['is_session'] ?? false, $rows)
+        );
     }
 }

@@ -409,7 +409,7 @@ class PlanningCalendarService
             ->all();
 
         $sessionEntries = WorkSession::whereDate('date', $date)
-            ->with('videoTask.channel')
+            ->with(['videoTask.channel', 'videoTask.shares.sharedByUser'])
             ->whereHas('videoTask', function ($q) use ($orgId, $filters) {
                 $q->visibleTo();
 
@@ -425,12 +425,40 @@ class PlanningCalendarService
             ->values()
             ->all();
 
-        return array_merge($tasks, $sessionEntries);
+        // Tareas y sesiones del día se mezclan en orden de bloque horario:
+        // el sidebar pinta la lista tal cual la recibe.
+        $entries = array_merge($tasks, $sessionEntries);
+
+        usort($entries, function ($a, $b) {
+            $aRange = $a['time_range'] ?? null;
+            $bRange = $b['time_range'] ?? null;
+
+            if ($aRange === $bRange) {
+                return 0;
+            }
+
+            // Sin bloque horario (sesión sin hora): al final.
+            if ($aRange === null) {
+                return 1;
+            }
+
+            if ($bRange === null) {
+                return -1;
+            }
+
+            // Sólo el inicio del bloque ('HH:MM-HH:MM'); con el mismo inicio se
+            // conserva el orden original (usort es estable en PHP 8).
+            return strcmp(substr($aRange, 0, 5), substr($bRange, 0, 5));
+        });
+
+        return $entries;
     }
 
     private function serializeDetailFromSession(WorkSession $session): array
     {
         $task = $session->videoTask;
+        $currentUserId = Auth::id();
+        $myShare = $task->shares->firstWhere('shared_with_user_id', $currentUserId);
 
         return [
             'id' => $task->id,
@@ -444,12 +472,19 @@ class PlanningCalendarService
             'key_phrases' => $task->key_phrases,
             'youtube_url' => $task->youtube_url,
             'status' => $session->status,
+            // Mismos campos que serializeDetail(): DaySidebar filtra en cliente
+            // (alcance mine/group, canal y propiedad) y sin estos la tarjeta de la
+            // sesión se descartaba siempre.
+            'created_by' => $task->created_by,
+            'channel_id' => $task->channel_id,
             'locale' => $session->locale ?: ($task->locale ?: 'es'),
             'is_session' => true,
             'work_group_id' => $task->work_group_id,
             'channel' => $task->channel
-                ? ['name' => $task->channel->name, 'color' => $task->channel->color]
+                ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color]
                 : null,
+            'shared_by_user_name' => $myShare?->sharedByUser?->name,
+            'share_role' => $myShare?->role,
         ];
     }
 

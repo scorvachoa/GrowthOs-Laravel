@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2 } from 'lucide-vue-next'
+import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2, RefreshCw, Video as VideoIcon, Pencil, Trash2 } from 'lucide-vue-next'
 import ShareModal from '@/Components/Modals/ShareModal.vue'
 import CompleteVideoUrlModal from '@/Pages/Planning/Components/CompleteVideoUrlModal.vue'
 import axios from 'axios'
@@ -405,6 +405,18 @@ const embedUrl = computed(() => {
     return null
 })
 
+const previewNonce = ref(0)
+
+function refreshPreview() {
+    previewNonce.value++
+}
+
+const previewKey = computed(() => `${embedUrl.value?.src || 'none'}-${previewNonce.value}`)
+
+watch(() => props.task.youtube_url, () => {
+    previewNonce.value++
+})
+
 function exportTxt() {
     const lines = []
     lines.push(`TAREA: ${props.task.title}`)
@@ -440,19 +452,22 @@ function exportTxt() {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                     <Link href="/planning"
                         class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400">
                         <ArrowLeft class="w-5 h-5" />
                     </Link>
-                    <div class="flex min-w-0 items-center gap-2">
+                    <div class="flex min-w-0 flex-1 items-center gap-2">
                         <button v-if="prev_task" @click="router.visit(`/tasks/${prev_task.id}`)"
                             class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
                             :title="prev_task.title">
                             <ChevronLeft class="w-5 h-5" />
                         </button>
-                        <h1 class="truncate text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{{ task.title }}</h1>
+                        <h1 class="min-w-0 flex-1 truncate text-xl sm:text-2xl font-bold text-gray-900 dark:text-white"
+                            :title="task.title">
+                            {{ task.title }}
+                        </h1>
                         <button v-if="next_task" @click="router.visit(`/tasks/${next_task.id}`)"
                             class="shrink-0 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-500 dark:text-gray-400"
                             :title="next_task.title">
@@ -463,41 +478,27 @@ function exportTxt() {
                         {{ statusLabel(task.status) }}
                     </span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div class="flex flex-shrink-0 flex-wrap items-center gap-2 sm:gap-3 lg:justify-end">
                     <button @click="exportTxt"
                         class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2">
                         <Download class="w-4 h-4" />
                         TXT
                     </button>
-                    <button v-if="canTranslateTask" @click="openTranslateModal"
-                        class="px-4 py-2 rounded-xl border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-sm font-medium hover:bg-teal-50 dark:hover:bg-teal-900/30 transition flex items-center gap-2">
-                        <Languages class="w-4 h-4" />
-                        Traducir
-                    </button>
-                    <button v-if="!task.shared_by_user_name" @click="showShareModal = true"
-                        class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-2">
-                        <Share2 class="w-4 h-4" />
-                        Compartir
-                    </button>
-                    <button v-if="can('edit planning')" @click="openPublishModal" :disabled="is_blocked"
-                        :title="is_blocked ? 'Tarea bloqueada por sus dependencias' : 'Marcar como publicada'"
-                        class="px-4 py-2 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-sm font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-                        <Check class="w-4 h-4" />
-                        Publicado
-                    </button>
                     <Link v-if="can('edit planning')" :href="`/tasks/${task.id}/edit`"
-                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center gap-2">
+                        <Pencil class="w-4 h-4" />
                         Editar
                     </Link>
                     <button v-if="canDeleteTask" @click="showDeleteModal = true"
-                        class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 text-sm font-medium transition">
+                        class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 text-sm font-medium transition flex items-center gap-2">
+                        <Trash2 class="w-4 h-4" />
                         Eliminar
                     </button>
                 </div>
             </div>
 
             <!-- Meta info -->
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
                 <span class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
                     {{ task.task_date }}
@@ -506,6 +507,18 @@ function exportTxt() {
                 <span v-if="task.channel" class="flex items-center gap-1.5">
                     <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: task.channel.color }"></span>
                     {{ task.channel.name }}
+                </span>
+                <span class="ml-auto flex flex-wrap items-center gap-2">
+                    <button v-if="canTranslateTask" @click="openTranslateModal"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-xs font-medium hover:bg-teal-50 dark:hover:bg-teal-900/30 transition">
+                        <Languages class="w-3.5 h-3.5" />
+                        Traducir
+                    </button>
+                    <button v-if="!task.shared_by_user_name" @click="showShareModal = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                        <Share2 class="w-3.5 h-3.5" />
+                        Compartir
+                    </button>
                 </span>
             </div>
 
@@ -636,32 +649,74 @@ function exportTxt() {
 
                 <!-- Video -->
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 flex flex-col">
-                    <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center justify-between mb-3 gap-2">
                         <h2 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Video</h2>
-                        <button v-if="task.youtube_url" @click="copyText(task.youtube_url, 'url')"
-                            class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
-                            <Check v-if="copiedKey === 'url'" class="w-4 h-4 text-green-500" />
-                            <Copy v-else class="w-4 h-4" />
+                        <div class="flex items-center gap-1">
+                            <button v-if="can('edit planning')" @click="openPublishModal" :disabled="is_blocked"
+                                :title="is_blocked ? 'Tarea bloqueada por sus dependencias' : 'Marcar como publicada'"
+                                class="mr-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-xs font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                                <Check class="w-3.5 h-3.5" />
+                                Publicar
+                            </button>
+                            <button v-if="embedUrl" @click="refreshPreview"
+                                class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                                title="Actualizar vista previa">
+                                <RefreshCw class="w-4 h-4" />
+                            </button>
+                            <button v-if="task.youtube_url" @click="copyText(task.youtube_url, 'url')"
+                                class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                                title="Copiar enlace">
+                                <Check v-if="copiedKey === 'url'" class="w-4 h-4 text-green-500" />
+                                <Copy v-else class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- URL como enlace destacado (arriba del preview) -->
+                    <a v-if="task.youtube_url" :href="task.youtube_url" target="_blank" rel="noopener noreferrer"
+                        class="mb-3 flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-400 hover:border-indigo-300 dark:hover:border-indigo-700 hover:text-indigo-600 dark:hover:text-indigo-400 transition group/link">
+                        <ExternalLink class="w-3.5 h-3.5 shrink-0" />
+                        <span class="truncate flex-1 min-w-0">{{ task.youtube_url }}</span>
+                        <span
+                            class="text-[10px] font-semibold uppercase tracking-wide text-indigo-500 dark:text-indigo-400 opacity-0 group-hover/link:opacity-100 transition shrink-0">
+                            Abrir
+                        </span>
+                    </a>
+
+                    <!-- Preview interactivo: a sangre (más ancho que el contenido) y sin recortes -->
+                    <div v-if="embedUrl"
+                        class="overflow-hidden bg-black"
+                        :class="embedUrl.shorts
+                            ? 'mx-auto w-full max-w-[360px] aspect-[9/16] rounded-xl'
+                            : '-mx-5 aspect-video'">
+                        <iframe :key="previewKey" :src="embedUrl.src"
+                            class="w-full h-full border-0"
+                            frameborder="0"
+                            :allow="embedUrl.type === 'youtube'
+                                ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+                                : 'autoplay; fullscreen; encrypted-media'"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allowfullscreen>
+                        </iframe>
+                    </div>
+
+                    <!-- Sin URL: CTA para añadir enlace -->
+                    <div v-if="!task.youtube_url" class="flex flex-col items-center justify-center gap-3 py-10 mt-auto">
+                        <div class="p-3 rounded-2xl bg-gray-100 dark:bg-gray-700/50">
+                            <VideoIcon class="w-6 h-6 text-gray-400 dark:text-gray-500" />
+                        </div>
+                        <p class="text-sm text-gray-400 dark:text-gray-500 italic">Sin enlace de video</p>
+                        <button v-if="can('edit planning')" type="button" @click="openPublishModal"
+                            class="text-xs px-3 py-1.5 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition">
+                            Añadir enlace
                         </button>
                     </div>
-                    <iframe v-if="embedUrl && embedUrl.type === 'youtube' && !embedUrl.shorts" :src="embedUrl.src"
-                        class="w-full aspect-video rounded-xl"
-                        frameborder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        referrerpolicy="strict-origin-when-cross-origin"
-                        allowfullscreen>
-                    </iframe>
-                    <iframe v-else-if="embedUrl" :src="embedUrl.src"
-                        class="rounded-xl mx-auto w-full max-w-[325px] aspect-[9/16]"
-                        frameborder="0"
-                        allowfullscreen>
-                    </iframe>
-                    <a v-if="task.youtube_url" :href="task.youtube_url" target="_blank"
-                        class="mt-2 text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 truncate inline-flex items-center gap-1">
-                        <ExternalLink class="w-3 h-3 flex-shrink-0" />
-                        {{ task.youtube_url }}
-                    </a>
-                    <p v-if="!task.youtube_url" class="text-gray-400 dark:text-gray-500 text-sm italic text-center py-10 mt-auto">Sin enlace de video</p>
+
+                    <!-- URL sin embed soportado -->
+                    <p v-else-if="task.youtube_url && !embedUrl"
+                        class="text-xs text-gray-400 dark:text-gray-500 text-center py-4">
+                        La vista previa no está disponible para este enlace. Ábrelo desde la URL superior.
+                    </p>
                 </div>
             </div>
 
