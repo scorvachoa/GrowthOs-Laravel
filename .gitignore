@@ -25,6 +25,7 @@
 *.bak
 *.orig
 *.tmp
+*.pid
 
 # Backups (nunca deben subirse al repo publico)
 *.sql
@@ -38,6 +39,9 @@
 /.vscode
 /.zed
 .phpactor.json
+/_ide_helper.php
+/_ide_helper_models.php
+/.phpstorm.meta.php
 *.swp
 *~
 
@@ -51,6 +55,9 @@
 .phpunit.result.cache
 /coverage
 /.php-cs-fixer.cache
+/.eslintcache
+/.stylelintcache
+/.vite
 
 # Logs
 *.log
@@ -76,3 +83,5 @@ Homestead.yaml
 # OS
 .DS_Store
 Thumbs.db
+ehthumbs.db
+desktop.ini

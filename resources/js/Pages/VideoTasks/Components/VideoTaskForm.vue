@@ -10,7 +10,7 @@ import { usePermissions } from '@/Composables/usePermissions'
 import { useCopyFeedback } from '@/Composables/useCopyFeedback'
 import { localeLabel } from '@/config/localeLabels'
 import { useDebounce } from '@/Composables/useDebounce'
-import { Sparkles, Loader2, Plus, X, Users, Languages, Link2 } from 'lucide-vue-next'
+import { Sparkles, Loader2, Plus, X, Users, Languages, Link2, Music2, Youtube, ChevronDown } from 'lucide-vue-next'
 
 const page = usePage()
 const userSettings = computed(() => page.props.auth?.user?.settings ?? {})
@@ -59,10 +59,6 @@ onMounted(async () => {
             shareRoles.value[uid] = form.shared_roles[idx] || 'editor'
         })
     }
-
-    if (!props.taskId) {
-        fetchSourceCandidates()
-    }
 })
 
 watch(selectedUsers, (val) => {
@@ -79,6 +75,10 @@ const filteredAvailableTasks = computed(() => {
     const q = dependencySearch.value.trim().toLowerCase()
     return (props.availableTasks || []).filter(task => {
         if (selectedDependencies.value.includes(task.id)) return false
+        // Sólo tareas del mismo canal e idioma que la tarea que se está creando/
+        // editando: tiene sentido encadenar producción dentro del mismo idioma.
+        if (form.channel_id && task.channel_id !== form.channel_id) return false
+        if (form.locale && task.locale !== form.locale) return false
         if (!q) return true
         return (task.title || '').toLowerCase().includes(q)
     })
@@ -94,6 +94,13 @@ watch(selectedDependencies, (val) => {
 
 const taskChannelLocale = computed(() => form.locale || 'es')
 
+// Programar o publicar exige el enlace del video (YouTube/TikTok).
+const urlRequired = computed(() => ['scheduled', 'published'].includes(form.status))
+
+watch(() => form.status, (status) => {
+    if (!['scheduled', 'published'].includes(status)) form.clearErrors('youtube_url')
+})
+
 const availableLocales = computed(() => {
     const channel = (props.channels || []).find(c => c.id === form.channel_id)
     const list = channel
@@ -101,6 +108,10 @@ const availableLocales = computed(() => {
         : [...new Set((props.channels || []).flatMap(c => c.locales || []))]
     return list.length ? list : ['es']
 })
+
+const selectedChannelName = computed(() =>
+    (props.channels || []).find(c => c.id === form.channel_id)?.name || ''
+)
 
 watch(() => form.channel_id, (id) => {
     const channel = (props.channels || []).find(c => c.id === id)
@@ -229,6 +240,7 @@ const translatingSource = ref(false)
 const translateFromError = ref('')
 
 const canUseTranslateFrom = computed(() => canGenerateAi && !props.taskId)
+const showTranslateFrom = ref(false)
 
 async function fetchSourceCandidates() {
     if (!canUseTranslateFrom.value) return
@@ -249,6 +261,13 @@ async function fetchSourceCandidates() {
 useDebounce(sourceSearch, fetchSourceCandidates)
 
 watch(sourceChannelFilter, fetchSourceCandidates)
+
+// El panel de traducción arranca oculto: sólo se consulta al abrirlo.
+watch(showTranslateFrom, (open) => {
+    if (open && canUseTranslateFrom.value && !sourceLoading.value && !sourceResults.value.length) {
+        fetchSourceCandidates()
+    }
+})
 
 function selectSource(task) {
     selectedSource.value = task
@@ -337,6 +356,21 @@ const embedUrl = computed(() => {
     return null
 })
 
+// Vertical (9:16) para TikTok y Shorts; apaisado (16:9) para YouTube normal.
+const previewPortrait = computed(() => {
+    const embed = embedUrl.value
+    if (!embed) return false
+    return embed.type === 'tiktok' || !!embed.shorts
+})
+
+// Badge de plataforma, igual que en el detalle de la tarea.
+const previewBadge = computed(() => {
+    const embed = embedUrl.value
+    if (!embed) return null
+    if (embed.type === 'tiktok') return { icon: Music2, label: 'TikTok', color: 'bg-purple-600' }
+    return { icon: Youtube, label: embed.shorts ? 'YouTube Shorts' : 'YouTube', color: 'bg-red-600' }
+})
+
 function parseTimeRange(range) {
     if (!range) return { start: '08:00', end: '09:00' }
     const parts = range.split('-')
@@ -379,6 +413,8 @@ const showAddSession = ref(false)
 const newSessionDate = ref('')
 const newSessionTimeRange = ref(null)
 const newSessionCompleted = ref(false)
+const newSessionUrl = ref('')
+const newSessionUrlError = ref('')
 const savingSession = ref(false)
 const newSessionOccupied = ref([])
 
@@ -386,12 +422,23 @@ const editingSession = ref(null)
 const editSessionDate = ref('')
 const editSessionTimeRange = ref(null)
 const editSessionCompleted = ref(false)
+const editSessionUrl = ref('')
+const editSessionUrlError = ref('')
 const savingEditSession = ref(false)
 const editSessionOccupied = ref([])
 
 const confirmDeleteSession = ref(null)
 const deletingSession = ref(false)
 const sessionError = ref(null)
+
+const SESSION_URL_HINT = 'Añade la URL del video (YouTube o TikTok) para marcar la sesión como completada.'
+
+/** Extrae el mensaje de validación de youtube_url de un 422 de Laravel. */
+function urlErrorFrom(e) {
+    const data = e?.response?.data
+    const server = data?.errors?.youtube_url?.[0] || (typeof data?.error === 'string' ? data.error : '')
+    return server || SESSION_URL_HINT
+}
 
 watch(newSessionDate, async (date) => {
     if (!date || !useBlocks.value) { newSessionOccupied.value = []; return }
@@ -412,6 +459,13 @@ watch(editSessionDate, async (date) => {
 function sessionBlockDisabled(block, occupied) {
     return occupied.includes(block)
 }
+
+// Al abrir el modal de nueva sesión se precarga la URL que la tarea ya tenga.
+watch(showAddSession, (open) => {
+    if (!open) return
+    newSessionUrl.value = form.youtube_url || ''
+    newSessionUrlError.value = ''
+})
 
 watch(() => props.sessions, (sessions) => {
     localSessions.value = buildSessionList(sessions)
@@ -442,20 +496,28 @@ function buildSessionList(sessions) {
 
 async function saveSession() {
     if (!newSessionDate.value || !props.taskId) return
+    newSessionUrlError.value = ''
+    const url = newSessionUrl.value.trim()
+    if (newSessionCompleted.value && !url) {
+        newSessionUrlError.value = SESSION_URL_HINT
+        return
+    }
     savingSession.value = true
     try {
         const res = await axios.post(`/tasks/${props.taskId}/sessions`, {
             date: newSessionDate.value,
             time_range: newSessionTimeRange.value,
             status: newSessionCompleted.value ? 'completed' : 'in_progress',
+            youtube_url: url,
         })
         localSessions.value = buildSessionList([...(props.sessions || []), res.data.session])
         showAddSession.value = false
         newSessionDate.value = ''
         newSessionTimeRange.value = null
         newSessionCompleted.value = false
-    } catch {
-        sessionError.value = 'Error al guardar la sesión'
+        newSessionUrl.value = form.youtube_url || ''
+    } catch (e) {
+        newSessionUrlError.value = urlErrorFrom(e)
     } finally {
         savingSession.value = false
     }
@@ -481,24 +543,33 @@ function startEditSession(session) {
     editSessionDate.value = session.date
     editSessionTimeRange.value = session.time_range
     editSessionCompleted.value = session.status === 'completed'
+    editSessionUrl.value = form.youtube_url || ''
+    editSessionUrlError.value = ''
 }
 
 async function saveEditSession() {
     if (!editingSession.value?.id || !props.taskId) return
+    editSessionUrlError.value = ''
+    const url = editSessionUrl.value.trim()
+    if (editSessionCompleted.value && !url) {
+        editSessionUrlError.value = SESSION_URL_HINT
+        return
+    }
     savingEditSession.value = true
     try {
         const res = await axios.patch(`/tasks/${props.taskId}/sessions/${editingSession.value.id}`, {
             date: editSessionDate.value,
             time_range: editSessionTimeRange.value,
             status: editSessionCompleted.value ? 'completed' : 'in_progress',
+            youtube_url: url,
         })
         const updated = (props.sessions || []).map(s =>
             s.id === editingSession.value.id ? res.data.session : s
         )
         localSessions.value = buildSessionList(updated)
         editingSession.value = null
-    } catch {
-        sessionError.value = 'Error al actualizar la sesión'
+    } catch (e) {
+        editSessionUrlError.value = urlErrorFrom(e)
     } finally {
         savingEditSession.value = false
     }
@@ -517,6 +588,76 @@ function onSubmit() {
 
 <template>
     <form @submit.prevent="onSubmit" class="space-y-6">
+        <div v-if="canUseTranslateFrom" class="space-y-3">
+            <button type="button" @click="showTranslateFrom = !showTranslateFrom"
+                :aria-expanded="showTranslateFrom"
+                class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-900/20 text-left hover:bg-teal-50 dark:hover:bg-teal-900/30 transition">
+                <span class="flex items-center gap-2 min-w-0">
+                    <Languages class="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                    <span class="text-sm font-medium text-teal-800 dark:text-teal-200 truncate">Traducir desde una tarea existente</span>
+                </span>
+                <ChevronDown class="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400 transition-transform"
+                    :class="{ 'rotate-180': showTranslateFrom }" />
+            </button>
+
+            <div v-if="showTranslateFrom" class="border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-900/10 rounded-xl p-4 space-y-3">
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                    Busca la tarea origen, selecciónala y pulsa Traducir. El título, guion y copy se traducirán con DeepL al idioma seleccionado y la nueva tarea quedará vinculada.
+                </p>
+
+                <div class="text-xs text-gray-500 dark:text-gray-400">
+                    Idioma destino: <span class="font-semibold text-teal-700 dark:text-teal-300">{{ localeLabel(taskChannelLocale) }}</span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <SearchInput v-model="sourceSearch" placeholder="Buscar por título o guion..." class="flex-1 !w-full" />
+                    <select v-model="sourceChannelFilter"
+                        class="rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                        <option :value="null">Todos los canales</option>
+                        <option v-for="ch in channels" :key="ch.id" :value="ch.id">{{ ch.name }}</option>
+                    </select>
+                </div>
+
+                <div v-if="!selectedSource" class="max-h-52 overflow-y-auto space-y-1">
+                    <div v-if="sourceLoading" class="text-xs text-gray-400 py-2">Buscando...</div>
+                    <button v-for="task in sourceResults" :key="task.id" type="button" @click="selectSource(task)"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-teal-400 dark:hover:border-teal-600 transition text-gray-700 dark:text-gray-300 flex items-center justify-between gap-2">
+                        <span class="truncate">{{ task.title }}</span>
+                        <span class="text-xs text-gray-400 shrink-0 flex items-center gap-1.5">
+                            <span v-if="task.channel" class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800">{{ task.channel.name }}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 font-medium">{{ localeLabel(task.locale) }}</span>
+                            {{ task.task_date }}
+                        </span>
+                    </button>
+                    <p v-if="!sourceLoading && sourceResults.length === 0" class="text-xs text-gray-400 py-2">Sin resultados.</p>
+                </div>
+
+                <div v-else class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-teal-100 dark:bg-teal-900/30 text-sm">
+                    <span class="text-teal-800 dark:text-teal-200 truncate">
+                        Origen: <strong>{{ selectedSource.title }}</strong>
+                        <span class="text-teal-600 dark:text-teal-400">({{ localeLabel(selectedSource.locale) }} · {{ selectedSource.task_date }})</span>
+                    </span>
+                    <button type="button" @click="clearSource" class="text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-100 text-xs font-medium shrink-0">
+                        Cambiar
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button type="button" @click="translateFromSource"
+                        :disabled="!selectedSource || !form.channel_id || translatingSource"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                        <Loader2 v-if="translatingSource" class="w-3 h-3 animate-spin" />
+                        <Languages v-else class="w-3 h-3" />
+                        {{ translatingSource ? 'Traduciendo...' : 'Traducir' }}
+                    </button>
+                    <span v-if="form.translated_from_task_id" class="text-xs text-teal-700 dark:text-teal-300 font-medium">
+                        Vinculada a la tarea #{{ form.translated_from_task_id }}
+                    </span>
+                </div>
+                <p v-if="translateFromError" class="text-sm text-red-500">{{ translateFromError }}</p>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <div class="space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -627,19 +768,36 @@ function onSubmit() {
                 </div>
 
                 <div>
-                    <TextInput v-model="form.youtube_url" label="URL de YouTube / TikTok" type="url" :error="form.errors.youtube_url" />
-                    <div v-if="embedUrl" class="mt-2">
-                        <iframe v-if="embedUrl.type === 'youtube' && !embedUrl.shorts" :src="embedUrl.src"
-                            class="w-full aspect-video rounded-xl"
-                            frameborder="0"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowfullscreen>
-                        </iframe>
-                        <iframe v-else :src="embedUrl.src"
-                            class="rounded-xl mx-auto w-full max-w-[325px] aspect-[9/16]"
-                            frameborder="0"
-                            allowfullscreen>
-                        </iframe>
+                    <TextInput v-model="form.youtube_url"
+                        :label="urlRequired ? 'URL de YouTube / TikTok *' : 'URL de YouTube / TikTok'"
+                        type="url" :error="form.errors.youtube_url" :required="urlRequired" />
+                    <p v-if="urlRequired" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                        Obligatoria para Programado o Publicado.
+                    </p>
+                    <div v-if="embedUrl" class="mt-2 flex flex-col items-center gap-1.5">
+                        <span v-if="previewBadge"
+                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap"
+                            :class="previewBadge.color">
+                            <component :is="previewBadge.icon" class="w-3 h-3" />
+                            {{ previewBadge.label }}
+                        </span>
+                        <!-- Marco común (mismo ancho que en el detalle, sin borde de color) -->
+                        <div class="w-full max-w-[360px] overflow-hidden rounded-2xl bg-black shadow-sm">
+                            <div
+                                :class="previewPortrait
+                                    ? 'aspect-[9/16] overflow-hidden bg-black'
+                                    : 'aspect-video overflow-hidden bg-black'">
+                                <iframe :src="embedUrl.src"
+                                    class="w-full h-full border-0"
+                                    frameborder="0"
+                                    :allow="embedUrl.type === 'youtube'
+                                        ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+                                        : 'autoplay; fullscreen; encrypted-media'"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                    allowfullscreen>
+                                </iframe>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -693,6 +851,9 @@ function onSubmit() {
                     </div>
                     <p class="text-xs text-gray-400 dark:text-gray-500 mb-3">
                         La tarea queda bloqueada hasta que estas tareas estén publicadas o canceladas.
+                        <span v-if="form.channel_id" class="block mt-1">
+                            Mostrando tareas de <strong>{{ selectedChannelName }}</strong> · <strong>{{ localeLabel(form.locale) }}</strong>
+                        </span>
                     </p>
 
                     <div v-if="selectedDependencies.length" class="space-y-2 mb-3">
@@ -723,7 +884,7 @@ function onSubmit() {
                             <span class="text-[11px] text-gray-400 shrink-0">{{ task.task_date || '—' }}</span>
                         </label>
                         <p v-if="filteredAvailableTasks.length === 0" class="text-xs text-gray-400 dark:text-gray-500 text-center py-2">
-                            {{ dependencySearch ? 'Sin resultados' : 'No hay otras tareas disponibles' }}
+                            {{ dependencySearch ? 'Sin resultados' : 'No hay tareas de este canal e idioma' }}
                         </p>
                     </div>
                     <div v-if="form.errors.depends_on_ids" class="mt-2 text-sm text-red-500">{{ form.errors.depends_on_ids }}</div>
@@ -764,67 +925,6 @@ function onSubmit() {
                 </div>
 
             </div>
-        </div>
-
-        <div v-if="canUseTranslateFrom" class="border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-900/10 rounded-xl p-4 space-y-3">
-            <div class="flex items-center gap-2">
-                <Languages class="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Traducir desde una tarea existente</h3>
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-                Busca la tarea origen, selecciónala y pulsa Traducir. El título, guion y copy se traducirán con DeepL al idioma seleccionado y la nueva tarea quedará vinculada.
-            </p>
-
-            <div class="text-xs text-gray-500 dark:text-gray-400">
-                Idioma destino: <span class="font-semibold text-teal-700 dark:text-teal-300">{{ localeLabel(taskChannelLocale) }}</span>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2">
-                <SearchInput v-model="sourceSearch" placeholder="Buscar por título o guion..." class="flex-1 !w-full" />
-                <select v-model="sourceChannelFilter"
-                    class="rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500 text-sm">
-                    <option :value="null">Todos los canales</option>
-                    <option v-for="ch in channels" :key="ch.id" :value="ch.id">{{ ch.name }}</option>
-                </select>
-            </div>
-
-            <div v-if="!selectedSource" class="max-h-52 overflow-y-auto space-y-1">
-                <div v-if="sourceLoading" class="text-xs text-gray-400 py-2">Buscando...</div>
-                <button v-for="task in sourceResults" :key="task.id" type="button" @click="selectSource(task)"
-                    class="w-full text-left px-3 py-2 rounded-lg text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-teal-400 dark:hover:border-teal-600 transition text-gray-700 dark:text-gray-300 flex items-center justify-between gap-2">
-                    <span class="truncate">{{ task.title }}</span>
-                    <span class="text-xs text-gray-400 shrink-0 flex items-center gap-1.5">
-                        <span v-if="task.channel" class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800">{{ task.channel.name }}</span>
-                        <span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 font-medium">{{ localeLabel(task.locale) }}</span>
-                        {{ task.task_date }}
-                    </span>
-                </button>
-                <p v-if="!sourceLoading && sourceResults.length === 0" class="text-xs text-gray-400 py-2">Sin resultados.</p>
-            </div>
-
-            <div v-else class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-teal-100 dark:bg-teal-900/30 text-sm">
-                <span class="text-teal-800 dark:text-teal-200 truncate">
-                    Origen: <strong>{{ selectedSource.title }}</strong>
-                    <span class="text-teal-600 dark:text-teal-400">({{ localeLabel(selectedSource.locale) }} · {{ selectedSource.task_date }})</span>
-                </span>
-                <button type="button" @click="clearSource" class="text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-100 text-xs font-medium shrink-0">
-                    Cambiar
-                </button>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <button type="button" @click="translateFromSource"
-                    :disabled="!selectedSource || !form.channel_id || translatingSource"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                    <Loader2 v-if="translatingSource" class="w-3 h-3 animate-spin" />
-                    <Languages v-else class="w-3 h-3" />
-                    {{ translatingSource ? 'Traduciendo...' : 'Traducir' }}
-                </button>
-                <span v-if="form.translated_from_task_id" class="text-xs text-teal-700 dark:text-teal-300 font-medium">
-                    Vinculada a la tarea #{{ form.translated_from_task_id }}
-                </span>
-            </div>
-            <p v-if="translateFromError" class="text-sm text-red-500">{{ translateFromError }}</p>
         </div>
 
         <div v-if="taskId" class="border-t border-gray-200 dark:border-gray-700 pt-6">
@@ -874,8 +974,8 @@ function onSubmit() {
         </div>
 
         <Teleport to="body">
-        <div v-if="showAddSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40" @click.self="showAddSession = false">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+        <div v-if="showAddSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" @click.self="showAddSession = false">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Nueva sesión de trabajo</h3>
                 <div class="space-y-4">
                     <div>
@@ -898,6 +998,20 @@ function onSubmit() {
                             class="rounded border-gray-300 dark:border-gray-700 text-indigo-600 focus:ring-indigo-500" />
                         <label for="session-completed" class="text-sm text-gray-700 dark:text-gray-300">Marcar como completado</label>
                     </div>
+                    <div v-if="newSessionCompleted">
+                        <label for="new-session-url" class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                            URL del video <span class="text-red-500">*</span>
+                        </label>
+                        <input v-model="newSessionUrl" id="new-session-url" type="url"
+                            placeholder="https://youtube.com/... o https://tiktok.com/..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
+                            :class="{ 'border-red-400 dark:border-red-500': newSessionUrlError }"
+                            @input="newSessionUrlError = ''" />
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Obligatoria para completar la sesión. Se guarda en la tarea.
+                        </p>
+                        <p v-if="newSessionUrlError" class="mt-1 text-xs text-red-500">{{ newSessionUrlError }}</p>
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 mt-6">
                     <button type="button" @click="showAddSession = false"
@@ -913,8 +1027,8 @@ function onSubmit() {
             </div>
         </div>
 
-        <div v-if="editingSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="editingSession = null">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
+        <div v-if="editingSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="editingSession = null">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
                 <div class="space-y-4">
                     <div>
@@ -937,6 +1051,20 @@ function onSubmit() {
                             class="rounded border-gray-300 dark:border-gray-700 text-indigo-600 focus:ring-indigo-500" />
                         <label for="edit-session-completed" class="text-sm text-gray-700 dark:text-gray-300">Marcar como completado</label>
                     </div>
+                    <div v-if="editSessionCompleted">
+                        <label for="edit-session-url" class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                            URL del video <span class="text-red-500">*</span>
+                        </label>
+                        <input v-model="editSessionUrl" id="edit-session-url" type="url"
+                            placeholder="https://youtube.com/... o https://tiktok.com/..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
+                            :class="{ 'border-red-400 dark:border-red-500': editSessionUrlError }"
+                            @input="editSessionUrlError = ''" />
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Obligatoria para completar la sesión. Se guarda en la tarea.
+                        </p>
+                        <p v-if="editSessionUrlError" class="mt-1 text-xs text-red-500">{{ editSessionUrlError }}</p>
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 mt-6">
                     <button type="button" @click="editingSession = null"
@@ -952,8 +1080,8 @@ function onSubmit() {
             </div>
         </div>
 
-        <div v-if="confirmDeleteSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="confirmDeleteSession = null">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
+        <div v-if="confirmDeleteSession" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="confirmDeleteSession = null">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="p-3 rounded-xl bg-red-100 dark:bg-red-900">
                         <X class="w-5 h-5 text-red-600 dark:text-red-400" />

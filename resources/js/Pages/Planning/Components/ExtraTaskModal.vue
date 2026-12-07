@@ -145,8 +145,8 @@ function submit() {
 <template>
     <Teleport to="body">
         <transition name="fade">
-            <div v-if="show" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="emit('close')">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 mx-4 max-h-[90vh] overflow-y-auto">
+            <div v-if="show" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="emit('close')">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between mb-6">
                     <h2 class="text-xl font-bold text-gray-900 dark:text-white">
                         {{ editingExtra ? 'Editar tarea extra' : 'Nueva tarea extra' }}

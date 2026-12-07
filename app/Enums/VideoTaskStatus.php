@@ -57,4 +57,13 @@ enum VideoTaskStatus: string
     {
         return in_array($status, self::values(), true);
     }
+
+    /**
+     * Estados que exigen el enlace del video (YouTube/TikTok): una tarea no se
+     * puede marcar como programada ni publicada sin la URL.
+     */
+    public static function requiresUrl(string $status): bool
+    {
+        return in_array($status, [self::Scheduled->value, self::Published->value], true);
+    }
 }

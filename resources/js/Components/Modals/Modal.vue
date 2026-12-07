@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useModalA11y } from '@/Composables/useModalA11y'
 
 const props = defineProps({
@@ -10,6 +10,29 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close'])
+
+// Tolera tanto "max-w-lg" como "lg": sin esto, un valor suelto no es una
+// clase Tailwind válida y el panel se quedaba con `w-full` (ancho completo).
+// Se mantienen las clases literales para que Tailwind las incluya al compilar.
+const MODAL_WIDTHS = {
+    sm: 'max-w-sm',
+    md: 'max-w-md',
+    lg: 'max-w-lg',
+    xl: 'max-w-xl',
+    '2xl': 'max-w-2xl',
+    '3xl': 'max-w-3xl',
+    '4xl': 'max-w-4xl',
+    '5xl': 'max-w-5xl',
+    '6xl': 'max-w-6xl',
+    '7xl': 'max-w-7xl',
+}
+
+const resolvedMaxWidth = computed(() => {
+    const value = (props.maxWidth || '').trim()
+    if (!value) return 'max-w-md'
+    if (value.startsWith('max-w-')) return value
+    return MODAL_WIDTHS[value] || 'max-w-md'
+})
 
 const dialogRef = ref(null)
 
@@ -31,7 +54,7 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
                     :aria-label="title"
                     tabindex="-1"
                     class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-h-[90vh] overflow-y-auto p-6 outline-none"
-                    :class="maxWidth"
+                    :class="resolvedMaxWidth"
                 >
                     <slot />
                 </div>

@@ -29,7 +29,7 @@ useModalA11y(dialogRef, () => props.show, () => emit('close'))
                     aria-modal="true"
                     :aria-label="title"
                     tabindex="-1"
-                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md p-6 outline-none"
+                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md max-h-[90vh] overflow-y-auto p-6 outline-none"
                 >
                     <div class="flex items-center gap-3 mb-4">
                         <div class="p-3 rounded-xl" :class="type === 'error' ? 'bg-red-100 dark:bg-red-500/10' : 'bg-indigo-100 dark:bg-indigo-500/10'">

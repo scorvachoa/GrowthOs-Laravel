@@ -443,8 +443,8 @@ onUnmounted(() => {
         />
 
         <Teleport to="body">
-            <div v-if="showQuickSessionModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="closeQuickSession">
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+            <div v-if="showQuickSessionModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="closeQuickSession">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Nueva sesión de trabajo</h3>
                     <p v-if="quickSessionTask" class="text-xs text-gray-500 dark:text-gray-400 mb-4 truncate">
                         {{ quickSessionTask.title }}

@@ -228,7 +228,10 @@ class TaskDependencyTest extends TestCase
         TaskDependency::create(['task_id' => $task->id, 'depends_on_task_id' => $cancelled->id, 'created_by' => $this->owner->id]);
 
         $this->actingAs($this->owner)
-            ->patchJson("/tasks/{$task->id}/status", ['status' => 'published'])
+            ->patchJson("/tasks/{$task->id}/status", [
+                'status' => 'published',
+                'youtube_url' => 'https://www.youtube.com/watch?v=abcd1234',
+            ])
             ->assertOk()
             ->assertJsonPath('status', 'published');
 
@@ -251,6 +254,7 @@ class TaskDependencyTest extends TestCase
                 'task_date' => '2026-11-06',
                 'time_range' => '11:00-13:00',
                 'status' => 'published',
+                'youtube_url' => 'https://www.youtube.com/watch?v=abcd1234',
             ]))
             ->assertSessionHasErrors('status');
 

@@ -29,6 +29,14 @@ use Inertia\Inertia;
 
 class VideoTaskController extends Controller
 {
+    /**
+     * Regla de negocio: completar una sesión o publicar la tarea sin el enlace
+     * del video (YouTube o TikTok) no está permitido.
+     */
+    private const SESSION_URL_REQUIRED = 'Añade la URL del video (YouTube o TikTok) para marcar la sesión como completada.';
+
+    private const TASK_URL_REQUIRED = 'Añade la URL del video (YouTube o TikTok) para programar o publicar la tarea.';
+
     public function __construct(
         protected PlanningValidator $planningValidator,
         protected AIContentService $ai,
@@ -646,12 +654,21 @@ class VideoTaskController extends Controller
             'youtube_url' => ['nullable', 'url'],
         ]);
 
+        $urlProvided = $request->has('youtube_url');
+        $videoUrl = $urlProvided ? ($validated['youtube_url'] ?? null) : $videoTask->youtube_url;
+
         $data = ['status' => $validated['status']];
-        if ($request->has('youtube_url')) {
+        if ($urlProvided) {
             $data['youtube_url'] = $validated['youtube_url'] ?: null;
         }
 
         $this->dependencies->assertCanPublish($videoTask, $validated['status']);
+
+        // Regla de negocio: programar o publicar exige el enlace del video
+        // (YouTube o TikTok), ya venga del modal o de la API.
+        if (VideoTaskStatus::requiresUrl($validated['status']) && ! $videoUrl) {
+            throw ValidationException::withMessages(['youtube_url' => self::TASK_URL_REQUIRED]);
+        }
 
         $videoTask->update($data);
         PlanningCalendarService::bustCache();
@@ -714,6 +731,7 @@ class VideoTaskController extends Controller
             'date' => ['required', 'date', 'after_or_equal:'.$videoTask->task_date->format('Y-m-d')],
             'time_range' => ['nullable', 'string', 'max:30'],
             'status' => ['nullable', Rule::in(['in_progress', 'completed'])],
+            'youtube_url' => ['nullable', 'url'],
             'locale' => ['nullable', 'string', Rule::in($this->sessionLocales())],
         ]);
 
@@ -723,6 +741,18 @@ class VideoTaskController extends Controller
                 $validated['time_range'],
                 $videoTask->id
             );
+        }
+
+        $videoUrl = $validated['youtube_url'] ?? null;
+
+        // Regla de negocio: nada se marca "completado" sin el enlace del video
+        // (YouTube o TikTok). Si la tarea ya tiene URL, no hace falta repetirla.
+        if (($validated['status'] ?? 'in_progress') === 'completed' && ! ($videoUrl ?: $videoTask->youtube_url)) {
+            throw ValidationException::withMessages(['youtube_url' => self::SESSION_URL_REQUIRED]);
+        }
+
+        if ($videoUrl) {
+            $videoTask->update(['youtube_url' => $videoUrl]);
         }
 
         $session = $videoTask->sessions()->create([
@@ -774,6 +804,18 @@ class VideoTaskController extends Controller
             );
         }
 
+        // URL efectiva: la enviada en la petición, o la que la tarea ya tenía.
+        $urlProvided = $request->has('youtube_url');
+        $videoUrl = $urlProvided ? ($validated['youtube_url'] ?? null) : $videoTask->youtube_url;
+        $becomingCompleted = $validated['status'] === 'completed' && $session->status !== 'completed';
+
+        // Regla de negocio: nada pasa a "completado" sin el enlace del video
+        // (YouTube o TikTok). Sólo se exige en la transición, para que mover
+        // una sesión ya completada (drag & drop) no la des-complete.
+        if ($becomingCompleted && ! $videoUrl) {
+            throw ValidationException::withMessages(['youtube_url' => self::SESSION_URL_REQUIRED]);
+        }
+
         $session->update([
             'date' => $validated['date'] ?? $session->date,
             'time_range' => $validated['time_range'] ?? $session->time_range,
@@ -781,7 +823,7 @@ class VideoTaskController extends Controller
             'locale' => $validated['locale'] ?? $session->locale,
         ]);
 
-        if ($request->has('youtube_url')) {
+        if ($urlProvided) {
             $videoTask->update(['youtube_url' => $validated['youtube_url'] ?: null]);
         }
 
@@ -1040,6 +1082,8 @@ class VideoTaskController extends Controller
                 'task_date' => $task->task_date?->format('Y-m-d'),
                 'status' => $task->status,
                 'status_label' => VideoTaskStatus::labelFor($task->status),
+                'channel_id' => $task->channel_id,
+                'locale' => $task->locale ?: 'es',
             ])
             ->values()
             ->all();

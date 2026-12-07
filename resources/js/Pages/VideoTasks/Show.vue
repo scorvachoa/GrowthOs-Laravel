@@ -3,9 +3,10 @@ import { ref, computed, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
-import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2, RefreshCw, Video as VideoIcon, Pencil, Trash2 } from 'lucide-vue-next'
+import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2, RefreshCw, Video as VideoIcon, Pencil, Trash2, Music2, Youtube, RotateCcw, AlertTriangle } from 'lucide-vue-next'
 import ShareModal from '@/Components/Modals/ShareModal.vue'
 import CompleteVideoUrlModal from '@/Pages/Planning/Components/CompleteVideoUrlModal.vue'
+import RestorePendingModal from '@/Pages/Planning/Components/RestorePendingModal.vue'
 import axios from 'axios'
 import { statusLabels } from '@/config/statusConstants'
 import { usePermissions } from '@/Composables/usePermissions'
@@ -48,6 +49,7 @@ const statusColor = (value) => {
         editing: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
         review: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
         scheduled: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
+        completed: 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
         published: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
         cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
     }
@@ -76,7 +78,7 @@ async function confirmPublish(url) {
         router.reload({ only: ['task'] })
     } catch (e) {
         const data = e?.response?.data
-        publishError.value = data?.errors?.status?.[0] || data?.message || 'No se pudo publicar la tarea.'
+        publishError.value = data?.errors?.status?.[0] || data?.errors?.youtube_url?.[0] || data?.error || data?.message || 'No se pudo publicar la tarea.'
     } finally {
         publishing.value = false
     }
@@ -87,11 +89,10 @@ const useBlocks = computed(() => userSettings.value.use_blocks ?? true)
 const MORNING_END = 14
 const AFTERNOON_START = 14
 
-const workBlocks = computed(() => {
-    if (!useBlocks.value) return []
-    const h = userSettings.value.block_hours ?? 2
-    const startHour = parseInt(userSettings.value.default_work_start?.split(':')[0] || '9')
-    const endHour = parseInt(userSettings.value.default_work_end?.split(':')[0] || '18')
+function buildWorkBlocks(settings) {
+    const h = settings.block_hours ?? 2
+    const startHour = parseInt(settings.default_work_start?.split(':')[0] || '9')
+    const endHour = parseInt(settings.default_work_end?.split(':')[0] || '18')
     const blocks = []
     for (let m = startHour; m + h <= Math.min(endHour, MORNING_END); m += h) {
         blocks.push(`${String(m).padStart(2, '0')}:00-${String(m + h).padStart(2, '0')}:00`)
@@ -100,12 +101,62 @@ const workBlocks = computed(() => {
         blocks.push(`${String(m).padStart(2, '0')}:00-${String(m + h).padStart(2, '0')}:00`)
     }
     return blocks
+}
+
+const workBlocks = computed(() => {
+    if (!useBlocks.value) return []
+    return buildWorkBlocks(userSettings.value)
 })
+
+// Para restaurar una tarea pendiente el backend siempre trabaja con bloques
+// (aunque el usuario tenga los bloques desactivados), igual que Planificación.
+const restoreWorkBlocks = computed(() => buildWorkBlocks(userSettings.value))
+const workingDays = computed(() => userSettings.value.working_days ?? [1, 2, 3, 4, 5])
+
+const isPending = computed(() => props.task?.is_pending === true)
+const showRestoreModal = ref(false)
+const restoring = ref(false)
+const restoreError = ref('')
+
+function openRestoreModal() {
+    restoreError.value = ''
+    showRestoreModal.value = true
+}
+
+function closeRestoreModal() {
+    if (restoring.value) return
+    showRestoreModal.value = false
+    restoreError.value = ''
+}
+
+async function restoreFromPending(form) {
+    if (restoring.value) return
+    restoring.value = true
+    restoreError.value = ''
+    try {
+        await axios.patch(`/tasks/${props.task.id}/restore`, {
+            task_date: form.task_date,
+            time_range: form.time_range,
+        })
+        showRestoreModal.value = false
+        router.reload({ only: ['task', 'prev_task', 'next_task'] })
+    } catch (e) {
+        const data = e?.response?.data
+        restoreError.value = data?.error
+            || data?.message
+            || Object.values(data?.errors || {}).flat().join('. ')
+            || 'No se pudo restaurar la tarea.'
+    } finally {
+        restoring.value = false
+    }
+}
 
 const showCreateSessionModal = ref(false)
 const newSessionDate = ref('')
 const newSessionTimeRange = ref(null)
 const newSessionCompleted = ref(false)
+const newSessionUrl = ref('')
+const newSessionUrlError = ref('')
 const newSessionOccupied = ref([])
 const savingSession = ref(false)
 
@@ -114,8 +165,19 @@ const editingSession = ref(null)
 const editSessionDate = ref('')
 const editSessionTimeRange = ref(null)
 const editSessionCompleted = ref(false)
+const editSessionUrl = ref('')
+const editSessionUrlError = ref('')
 const editSessionOccupied = ref([])
 const savingEditSession = ref(false)
+
+const SESSION_URL_HINT = 'Añade la URL del video (YouTube o TikTok) para marcar la sesión como completada.'
+
+/** Extrae el mensaje de validación de youtube_url de un 422 de Laravel. */
+function urlErrorFrom(e) {
+    const data = e?.response?.data
+    const server = data?.errors?.youtube_url?.[0] || (typeof data?.error === 'string' ? data.error : '')
+    return server || SESSION_URL_HINT
+}
 
 function sessionBlockDisabled(block, occupied) {
     return occupied.includes(block)
@@ -210,23 +272,32 @@ function openEditSession(session) {
     editSessionDate.value = session.date
     editSessionTimeRange.value = session.time_range
     editSessionCompleted.value = session.status === 'completed'
+    editSessionUrl.value = props.task.youtube_url || ''
+    editSessionUrlError.value = ''
     showEditSessionModal.value = true
 }
 
 async function saveEditSession() {
     if (!editingSession.value?.id) return
+    editSessionUrlError.value = ''
+    const url = editSessionUrl.value.trim()
+    if (editSessionCompleted.value && !url) {
+        editSessionUrlError.value = SESSION_URL_HINT
+        return
+    }
     savingEditSession.value = true
     try {
         await axios.patch(`/tasks/${props.task.id}/sessions/${editingSession.value.id}`, {
             date: editSessionDate.value,
             time_range: editSessionTimeRange.value,
             status: editSessionCompleted.value ? 'completed' : 'in_progress',
+            youtube_url: url,
         })
         showEditSessionModal.value = false
         editingSession.value = null
         router.reload({ only: ['task'] })
     } catch (e) {
-        console.error('Failed to edit session', e)
+        editSessionUrlError.value = urlErrorFrom(e)
     } finally {
         savingEditSession.value = false
     }
@@ -255,22 +326,31 @@ function openCreateSession() {
     newSessionDate.value = today
     newSessionTimeRange.value = null
     newSessionCompleted.value = false
+    newSessionUrl.value = props.task.youtube_url || ''
+    newSessionUrlError.value = ''
     showCreateSessionModal.value = true
 }
 
 async function saveCreateSession() {
     if (!newSessionDate.value) return
+    newSessionUrlError.value = ''
+    const url = newSessionUrl.value.trim()
+    if (newSessionCompleted.value && !url) {
+        newSessionUrlError.value = SESSION_URL_HINT
+        return
+    }
     savingSession.value = true
     try {
         await axios.post(`/tasks/${props.task.id}/sessions`, {
             date: newSessionDate.value,
             time_range: newSessionTimeRange.value,
             status: newSessionCompleted.value ? 'completed' : 'in_progress',
+            youtube_url: url,
         })
         showCreateSessionModal.value = false
         router.reload({ only: ['task'] })
     } catch (e) {
-        console.error('Failed to create session', e)
+        newSessionUrlError.value = urlErrorFrom(e)
     } finally {
         savingSession.value = false
     }
@@ -299,8 +379,7 @@ const translateDayOfWeek = computed(() => {
 
 const translateIsNonWorkingDay = computed(() => {
     if (translateDayOfWeek.value === null) return false
-    const workingDays = page.props.auth?.user?.settings?.working_days ?? [1, 2, 3, 4, 5]
-    return !workingDays.includes(translateDayOfWeek.value)
+    return !workingDays.value.includes(translateDayOfWeek.value)
 })
 
 /** Sólo los bloques del día elegido que todavía están libres. */
@@ -413,6 +492,29 @@ function refreshPreview() {
 
 const previewKey = computed(() => `${embedUrl.value?.src || 'none'}-${previewNonce.value}`)
 
+// Marco común para todas las plataformas: anillo en degradado cian→rosa de
+// 360px de ancho, con la proporción natural del vídeo dentro (16:9 para
+// YouTube normal, 9:16 para Shorts y TikTok).
+const previewFrame = computed(() => {
+    const embed = embedUrl.value
+    if (!embed) return null
+    const portrait = embed.type === 'tiktok' || !!embed.shorts
+    return {
+        outer: 'mx-auto w-full max-w-[360px] overflow-hidden rounded-2xl bg-black shadow-sm',
+        inner: portrait
+            ? 'aspect-[9/16] overflow-hidden bg-black'
+            : 'aspect-video overflow-hidden bg-black',
+    }
+})
+
+// Badge de plataforma junto al título de la tarjeta.
+const previewBadge = computed(() => {
+    const embed = embedUrl.value
+    if (!embed) return null
+    if (embed.type === 'tiktok') return { icon: Music2, label: 'TikTok', color: 'bg-purple-600' }
+    return { icon: Youtube, label: embed.shorts ? 'YouTube Shorts' : 'YouTube', color: 'bg-red-600' }
+})
+
 watch(() => props.task.youtube_url, () => {
     previewNonce.value++
 })
@@ -474,8 +576,11 @@ function exportTxt() {
                             <ChevronRight class="w-5 h-5" />
                         </button>
                     </div>
-                    <span class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold" :class="statusColor(task.status)">
-                        {{ statusLabel(task.status) }}
+                    <span v-if="isPending" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                        En pendientes
+                    </span>
+                    <span class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold" :class="statusColor(task.display_status || task.status)">
+                        {{ task.display_status_label || statusLabel(task.status) }}
                     </span>
                 </div>
                 <div class="flex flex-shrink-0 flex-wrap items-center gap-2 sm:gap-3 lg:justify-end">
@@ -484,7 +589,18 @@ function exportTxt() {
                         <Download class="w-4 h-4" />
                         TXT
                     </button>
-                    <Link v-if="can('edit planning')" :href="`/tasks/${task.id}/edit`"
+                    <button v-if="isPending && can('edit planning')" @click="openRestoreModal"
+                        class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition flex items-center gap-2">
+                        <RotateCcw class="w-4 h-4" />
+                        Restaurar
+                    </button>
+                    <button v-else-if="can('edit planning')" @click="openPublishModal" :disabled="is_blocked"
+                        :title="is_blocked ? 'Tarea bloqueada por sus dependencias' : 'Marcar como publicada'"
+                        class="px-4 py-2 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-sm font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <Check class="w-4 h-4" />
+                        Publicar
+                    </button>
+                    <Link v-if="can('edit planning') && !isPending" :href="`/tasks/${task.id}/edit`"
                         class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center gap-2">
                         <Pencil class="w-4 h-4" />
                         Editar
@@ -497,6 +613,17 @@ function exportTxt() {
                 </div>
             </div>
 
+            <!-- Aviso de tarea en pendientes -->
+            <div v-if="isPending" class="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                <AlertTriangle class="w-5 h-5 shrink-0 text-amber-500 dark:text-amber-400" />
+                <div>
+                    <p class="text-sm font-medium text-amber-800 dark:text-amber-200">Esta tarea está en la bandeja de pendientes</p>
+                    <p class="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5">
+                        No aparece en el calendario. Usa <strong>Restaurar</strong> para asignarle una nueva fecha y bloque de tiempo.
+                    </p>
+                </div>
+            </div>
+
             <!-- Meta info -->
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 dark:text-gray-400">
                 <span class="flex items-center gap-1.5">
@@ -504,6 +631,11 @@ function exportTxt() {
                     {{ task.task_date }}
                 </span>
                 <span>{{ task.time_range }}</span>
+                <span v-if="task.completed_session_date"
+                    class="flex items-center gap-1.5 font-medium text-teal-600 dark:text-teal-400">
+                    <Check class="w-3.5 h-3.5" />
+                    Completado con la sesión del {{ task.completed_session_date }}
+                </span>
                 <span v-if="task.channel" class="flex items-center gap-1.5">
                     <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: task.channel.color }"></span>
                     {{ task.channel.name }}
@@ -650,14 +782,16 @@ function exportTxt() {
                 <!-- Video -->
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 flex flex-col">
                     <div class="flex items-center justify-between mb-3 gap-2">
-                        <h2 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Video</h2>
+                        <div class="flex items-center gap-2 min-w-0">
+                            <h2 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Video</h2>
+                            <span v-if="previewBadge"
+                                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap"
+                                :class="previewBadge.color">
+                                <component :is="previewBadge.icon" class="w-3 h-3" />
+                                {{ previewBadge.label }}
+                            </span>
+                        </div>
                         <div class="flex items-center gap-1">
-                            <button v-if="can('edit planning')" @click="openPublishModal" :disabled="is_blocked"
-                                :title="is_blocked ? 'Tarea bloqueada por sus dependencias' : 'Marcar como publicada'"
-                                class="mr-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 text-xs font-medium hover:bg-green-100 dark:hover:bg-green-900/40 transition disabled:opacity-40 disabled:cursor-not-allowed">
-                                <Check class="w-3.5 h-3.5" />
-                                Publicar
-                            </button>
                             <button v-if="embedUrl" @click="refreshPreview"
                                 class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
                                 title="Actualizar vista previa">
@@ -684,20 +818,18 @@ function exportTxt() {
                     </a>
 
                     <!-- Preview interactivo: a sangre (más ancho que el contenido) y sin recortes -->
-                    <div v-if="embedUrl"
-                        class="overflow-hidden bg-black"
-                        :class="embedUrl.shorts
-                            ? 'mx-auto w-full max-w-[360px] aspect-[9/16] rounded-xl'
-                            : '-mx-5 aspect-video'">
-                        <iframe :key="previewKey" :src="embedUrl.src"
-                            class="w-full h-full border-0"
-                            frameborder="0"
-                            :allow="embedUrl.type === 'youtube'
-                                ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
-                                : 'autoplay; fullscreen; encrypted-media'"
-                            referrerpolicy="strict-origin-when-cross-origin"
-                            allowfullscreen>
-                        </iframe>
+                    <div v-if="embedUrl && previewFrame" :class="previewFrame.outer">
+                        <div :class="previewFrame.inner">
+                            <iframe :key="previewKey" :src="embedUrl.src"
+                                class="w-full h-full border-0"
+                                frameborder="0"
+                                :allow="embedUrl.type === 'youtube'
+                                    ? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+                                    : 'autoplay; fullscreen; encrypted-media'"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                                allowfullscreen>
+                            </iframe>
+                        </div>
                     </div>
 
                     <!-- Sin URL: CTA para añadir enlace -->
@@ -906,9 +1038,19 @@ function exportTxt() {
                 @confirm="confirmPublish"
             />
 
+            <RestorePendingModal
+                :show="showRestoreModal"
+                :task="task"
+                :work-blocks="restoreWorkBlocks"
+                :working-days="workingDays"
+                :server-error="restoreError"
+                @close="closeRestoreModal"
+                @restore="restoreFromPending"
+            />
+
             <Teleport to="body">
-                <div v-if="showEditSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showEditSessionModal = false">
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
+                <div v-if="showEditSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showEditSessionModal = false">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
                         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
                         <div class="space-y-4">
                             <div>
@@ -931,6 +1073,20 @@ function exportTxt() {
                                     class="rounded border-gray-300 dark:border-gray-700 text-indigo-600 focus:ring-indigo-500" />
                                 <label for="edit-session-completed" class="text-sm text-gray-700 dark:text-gray-300">Marcar como completado</label>
                             </div>
+                            <div v-if="editSessionCompleted">
+                                <label for="edit-session-url" class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    URL del video <span class="text-red-500">*</span>
+                                </label>
+                                <input v-model="editSessionUrl" id="edit-session-url" type="url"
+                                    placeholder="https://youtube.com/... o https://tiktok.com/..."
+                                    class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
+                                    :class="{ 'border-red-400 dark:border-red-500': editSessionUrlError }"
+                                    @input="editSessionUrlError = ''" />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    Obligatoria para completar la sesión. Se guarda en la tarea.
+                                </p>
+                                <p v-if="editSessionUrlError" class="mt-1 text-xs text-red-500">{{ editSessionUrlError }}</p>
+                            </div>
                         </div>
                         <div class="flex justify-end gap-3 mt-6">
                             <button type="button" @click="showEditSessionModal = false"
@@ -948,8 +1104,8 @@ function exportTxt() {
             </Teleport>
 
             <Teleport to="body">
-                <div v-if="showCreateSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40" @click.self="showCreateSessionModal = false">
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+                <div v-if="showCreateSessionModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" @click.self="showCreateSessionModal = false">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Nueva sesión de trabajo</h3>
                         <div class="space-y-4">
                             <div>
@@ -972,6 +1128,20 @@ function exportTxt() {
                                     class="rounded border-gray-300 dark:border-gray-700 text-indigo-600 focus:ring-indigo-500" />
                                 <label for="session-completed" class="text-sm text-gray-700 dark:text-gray-300">Marcar como completado</label>
                             </div>
+                            <div v-if="newSessionCompleted">
+                                <label for="new-session-url" class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    URL del video <span class="text-red-500">*</span>
+                                </label>
+                                <input v-model="newSessionUrl" id="new-session-url" type="url"
+                                    placeholder="https://youtube.com/... o https://tiktok.com/..."
+                                    class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
+                                    :class="{ 'border-red-400 dark:border-red-500': newSessionUrlError }"
+                                    @input="newSessionUrlError = ''" />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    Obligatoria para completar la sesión. Se guarda en la tarea.
+                                </p>
+                                <p v-if="newSessionUrlError" class="mt-1 text-xs text-red-500">{{ newSessionUrlError }}</p>
+                            </div>
                         </div>
                         <div class="flex justify-end gap-3 mt-6">
                             <button type="button" @click="showCreateSessionModal = false"
@@ -988,8 +1158,8 @@ function exportTxt() {
                 </div>
             </Teleport>
             <Teleport to="body">
-                <div v-if="showTranslateModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showTranslateModal = false">
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 mx-4">
+                <div v-if="showTranslateModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showTranslateModal = false">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
                         <div class="flex items-center gap-2 mb-4">
                             <Languages class="w-5 h-5 text-teal-600 dark:text-teal-400" />
                             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Traducir tarea</h3>

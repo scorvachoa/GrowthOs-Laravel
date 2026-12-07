@@ -366,8 +366,8 @@ const paginatedData = computed(() => activeTab.value === 'notifications' ? props
         <!-- Detail Modal (notifications only) -->
         <Teleport to="body">
             <transition name="fade">
-                <div v-if="showDetail && selectedNotif" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showDetail = false">
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
+                <div v-if="showDetail && selectedNotif" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showDetail = false">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
                         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
                             <h3 class="text-lg font-bold text-gray-900 dark:text-white">Detalle</h3>
                             <button @click="showDetail = false" class="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 transition">

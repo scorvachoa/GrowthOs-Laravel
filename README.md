@@ -90,6 +90,8 @@ npm run dev
 | Ideas (importar/exportar) | — | `import ideas`, `export ideas` |
 | Compartir tareas | — | `edit planning` |
 | Tareas de video (detalle) | `/tasks/{id}` | `view planning` |
+| Tareas pendientes (ver) | `/tasks/pending` | `view planning` |
+| Mover a pendientes / Restaurar | `/tasks/{id}` | `edit planning` |
 | Sesiones de trabajo (crear/editar) | — | `edit planning` |
 | Sesiones de trabajo (eliminar) | — | `delete planning` |
 | Traducción DeepL | `/tasks/translate` | `generate ai` (10 req/min) |
@@ -124,6 +126,7 @@ npm run dev
 - Registro
 - Recuperación de contraseña
 - Verificación de email (rutas preparadas)
+- Correo de bienvenida al completar el registro, con el rol asignado (sólo email; se envía en la misma request y un fallo de SMTP no rompe el registro)
 
 ### RBAC
 Roles por defecto tras `db:seed`:
@@ -175,7 +178,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 ### Traducción multi-idioma (DeepL)
 - **Una tarea = un idioma**: cada canal puede tener **uno o varios idiomas** (chips en Empresa, `channels.locales` JSON) y cada tarea guarda su propio idioma en `video_tasks.locale`, elegido entre los idiomas de su canal (selector "Idioma" en el editor).
 - Botón **"Traducir"** en el detalle de tarea: modal con idioma, canal destino (filtrado por idioma), fecha y bloque; crea una tarea hermana con título/guion/copy traducidos por DeepL (`status: pending`, sin URL ni frases clave) y queda vinculada a la original.
-- En el formulario de crear tarea, sección **"Traducir desde una tarea existente"**: busca una tarea origen (`GET /tasks/translate-candidates`), la selecciona y con `POST /tasks/{id}/translate-content` rellena título/guion/copy ya traducidos; guarda `translated_from_task_id` en el nuevo registro.
+- En el formulario de crear tarea, sección **"Traducir desde una tarea existente"** (detrás de un botón desplegable, plegada por defecto y disponible **sólo al crear**): busca una tarea origen (`GET /tasks/translate-candidates`), la selecciona y con `POST /tasks/{id}/translate-content` rellena título/guion/copy ya traducidos; guarda `translated_from_task_id` en el nuevo registro.
 - Vinculación: columnas `video_tasks.translation_group_id` (agrupa la familia) y `translated_from_task_id` (origen). El detalle de tarea muestra **"Tareas vinculadas por traducción"** (`translation_history`) con badges Original/Actual.
 - La tabla `video_task_translations` fue eliminada; las traducciones existentes se explotaron a tareas nuevas en la migración (asignando sus sesiones a la tarea creada).
 - Columna `locales` en canales (`channels.locales`, JSON, default `["es"]`), columna `video_tasks.locale` (default `es`) e idioma heredado a las sesiones de trabajo.
@@ -211,7 +214,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - Campos de contraseña y tokens con botón de ojo (mostrar/ocultar) en login, registro, perfil, usuarios y conexión de Meta
 - StatCards con borde superior y valor coloreados según métrica
 - Dashboard responsivo: stats 2 columnas en mobile, 5 en desktop
-- Modales con scroll interno y márgenes laterales en mobile
+- Modales con tamaño acotado (`max-w-sm`…`max-w-2xl`), scroll interno y márgenes laterales en mobile: ninguno ocupa el ancho ni el alto completo de la pantalla
 - Página /ideas con scroll solo en lista de ideas; sidebars y buscador estáticos
 - Calendario mensual con cards independientes, días de otros meses visibles en baja opacidad
 - Configuración en grid de 2 columnas en desktop
@@ -226,6 +229,7 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - **Dashboard adaptativo**: grid de columnas se ajusta dinámicamente si el usuario no tiene permiso `view users`
 - **Dashboard sesiones del día**: muestra las sesiones de trabajo activas de hoy con indicador ámbar "Sesión"
 - **Sidebar reordenado**: por flujo de trabajo (Dashboard → Planificación → Tareas → YouTube → Ideas → AI → Historial → Usuarios → Roles → Empresa → Configuración → Manual)
+- **Marca del sidebar clicable**: el logo y el nombre de la empresa llevan al Panel (`/dashboard`) y, en modo plataforma del Super Admin, al dashboard global (`/admin`)
 - **Planning mes**: tareas extra visibles como barras ámbar individuales lado a lado
 - **YouTube**: gráficos con Chart.js (vue-chartjs) en vez de SVG custom
 - **403 personalizado**: página SPA con botones "Volver" e "Ir al Dashboard"
@@ -237,6 +241,10 @@ Configuración:   view configuracion, configure work hours, configure youtube, c
 - **Modales del sistema**: los `alert`/`confirm` nativos del navegador fueron reemplazados por `AlertModal` (errores y avisos) y `ConfirmDelete` (confirmaciones).
 - **Resumen semanal session-aware**: el análisis IA de la semana cuenta como "Completado" toda tarea con todas sus sesiones completadas, incluye el estado real de la tarea y las sesiones `x/y`, y cachea el resultado con clave versionada.
 - **Compartir tareas**: desde el sidebar del calendario o la vista de detalle, puedes compartir tareas con otros usuarios asignando roles (editor puede editar, lector solo ve). Gestión desde `/tasks/{id}`.
+- **Tarea pendiente en el detalle**: la vista muestra un aviso informativo y un único botón "Restaurar" que abre un modal acotado con fecha y bloque horario libre (mismas reglas que Planificación: día laborable y bloque disponible).
+- **Vista previa de video**: marco neutro sin borde de color y etiqueta de plataforma junto al título del video: rojo para YouTube / YouTube Shorts y morado para TikTok.
+- **Dependencias filtradas por canal e idioma**: el selector "Depende de" sólo ofrece tareas del mismo canal y del mismo idioma que la tarea, con la leyenda "Mostrando tareas de … · …" y un aviso cuando no hay candidatas.
+- **Traducir desde una tarea existente**: el panel vive detrás de un botón desplegable (plegado por defecto), sólo en el formulario de creación, y carga las tareas candidatas bajo demanda.
 - **Historial de cambios en tareas**: cada tarea muestra un historial con las modificaciones realizadas, ordenado por fecha. Las entradas personalizadas muestran "Movido a pendiente" y "Restaurado desde pendiente". Haz clic en una entrada para ver los detalles completos.
 - **URLs generalizadas**: rutas unificadas bajo `/tasks/*` para tareas de video y `/tasks/extra/*` para tareas extra. Las URLs antiguas (`/video-tasks`, `/extra-tasks`) siguen funcionando como redirects. El historial de tareas se eliminó (duplicaba Planificación); el detalle vive en `/tasks/{id}`.
 - **Búsqueda en planificación**: campo de búsqueda en el header del calendario que filtra tareas por título, con resultados dropdown y navegación directa a la fecha de la tarea. Días con resultados resaltados con borde indigo.
@@ -676,6 +684,14 @@ Verificar el resultado (`php artisan migrate:status` en verde) y solo entonces l
 - [x] Credenciales de IA e integraciones solo en la base de datos (cifradas, por usuario y por empresa), sin respaldo `.env` en runtime; `ai:import-env-keys` queda como importación puntual
 - [x] Modelo de Gemini por usuario y por empresa con respaldo automático: si el modelo elegido devuelve 404 (retirado) o 503 (saturado) se usa `gemini-flash-lite-latest` sin cortar la generación
 - [x] Catálogo de Gemini actualizado a la familia 3.x (`gemini-3.8-flash` por defecto, alias `gemini-flash-latest` / `gemini-flash-lite-latest`) y claves nuevas con prefijo `AQ.`
+- [x] Tarea pendiente en el detalle: aviso informativo y un único botón "Restaurar" con modal acotado (fecha + bloque libre)
+- [x] Programado y Publicado exigen la URL del video (YouTube/TikTok) al crear y actualizar la tarea, también desde el cambio rápido de estado
+- [x] Selector de dependencias filtrado por canal e idioma de la tarea
+- [x] "Traducir desde una tarea existente" como panel desplegable y sólo en el formulario de creación
+- [x] Vista previa de video sin borde de color y etiqueta de plataforma junto al título (YouTube rojo / TikTok morado)
+- [x] Modales del sistema unificados con ancho máximo y `max-h-[90vh]`: ninguno ocupa el ancho ni el alto completo
+- [x] Marca del sidebar (logo + nombre) como enlace al Panel (`/dashboard`; `/admin` en modo plataforma)
+- [x] Correo de bienvenida al registrarse (sólo email, envío en la misma request y tolerante a fallos de SMTP)
 
 ### Pendiente
 - [ ] 2FA (autenticación de dos factores)

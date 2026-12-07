@@ -111,6 +111,7 @@ class WorkSessionAuthorizationTest extends TestCase
         $this->actingAs($this->owner)
             ->patchJson("/tasks/{$this->taskA->id}/sessions/{$this->sessionA->id}", [
                 'status' => 'completed',
+                'youtube_url' => 'https://www.youtube.com/watch?v=abcd1234',
             ])
             ->assertOk()
             ->assertJson(['ok' => true]);

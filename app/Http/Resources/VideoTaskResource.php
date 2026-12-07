@@ -28,6 +28,7 @@ class VideoTaskResource extends JsonResource
             'locale' => $this->locale ?: 'es',
             'created_by' => $this->created_by,
             'work_group_id' => $this->work_group_id,
+            'is_pending' => (bool) $this->is_pending,
         ];
 
         if ($this->relationLoaded('sessions')) {
@@ -38,6 +39,26 @@ class VideoTaskResource extends JsonResource
                 'status' => $s->status,
                 'locale' => $s->locale,
             ]);
+
+            // Estado efectivo para la vista de la tarea: el `status` real NO se
+            // toca (el flujo de trabajo sigue siendo el suyo), pero si la última
+            // sesión quedó completada la tarea se pinta como "Completado" y se
+            // indica con qué sesión, en vez de seguir mostrando "Pendiente".
+            // Misma semántica que DashboardService::videoState().
+            $latestSession = $this->sessions
+                ->sortBy([['date', 'desc'], ['id', 'desc']])
+                ->first();
+
+            $completedBySession = ! in_array($this->status, ['published', 'cancelled'], true)
+                && $latestSession?->status === 'completed';
+
+            $data['display_status'] = $completedBySession ? 'completed' : $this->status;
+            $data['display_status_label'] = $completedBySession
+                ? 'Completado'
+                : VideoTaskStatus::labelFor($this->status);
+            $data['completed_session_date'] = $completedBySession
+                ? $latestSession->date->format('Y-m-d')
+                : null;
         }
 
         if ($this->relationLoaded('channel') && $this->channel) {

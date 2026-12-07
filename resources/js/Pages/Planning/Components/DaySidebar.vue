@@ -55,6 +55,8 @@ const editingSession = ref(null)
 const editSessionDate = ref('')
 const editSessionTimeRange = ref('')
 const editSessionStatus = ref('in_progress')
+const editSessionUrl = ref('')
+const editSessionError = ref('')
 const showDeleteSessionModal = ref(false)
 const deleteSessionTarget = ref(null)
 const showVideoUrlModal = ref(false)
@@ -151,16 +153,29 @@ function openEditSession(task) {
     editSessionDate.value = task.task_date || task.date || ''
     editSessionTimeRange.value = task.time_range || ''
     editSessionStatus.value = task.status || 'in_progress'
+    editSessionUrl.value = task.youtube_url || ''
+    editSessionError.value = ''
     showEditSessionModal.value = true
 }
 
 function saveEditSession() {
+    editSessionError.value = ''
+    const url = editSessionUrl.value.trim()
+
+    // Regla de negocio: nada pasa a "completado" sin el enlace del video
+    // (YouTube o TikTok); si la tarea ya lo tiene, basta con conservarlo.
+    if (editSessionStatus.value === 'completed' && !url) {
+        editSessionError.value = 'Añade la URL del video (YouTube o TikTok) para marcar la sesión como completada.'
+        return
+    }
+
     emit('editSession', {
         task_id: editingSession.value.id,
         session_id: editingSession.value.session_id,
         date: editSessionDate.value,
         time_range: editSessionTimeRange.value,
         status: editSessionStatus.value,
+        youtube_url: url,
     })
     showEditSessionModal.value = false
     editingSession.value = null
@@ -268,9 +283,6 @@ onUnmounted(() => {
 
                         <div v-if="task.is_session" class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
                             <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 font-medium">Sesión</span>
-                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 font-medium">
-                                {{ localeLabel(task.locale) }}
-                            </span>
                             <span v-if="task.status === 'completed'"
                                 class="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 font-medium">
                                 Completado
@@ -446,54 +458,65 @@ onUnmounted(() => {
     <CompleteVideoUrlModal
         :show="showVideoUrlModal"
         :task="videoUrlTarget"
-        :optional="videoUrlAction === 'scheduled'"
         :confirm-label="videoUrlAction === 'scheduled' ? 'Programar' : 'Completar'"
         @close="closeVideoUrlModal"
         @confirm="confirmVideoUrl"
     />
 
     <Teleport to="body">
-        <transition name="fade">
-            <div v-if="showEditSessionModal"
-                class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm"
-                @click.self="showEditSessionModal = false">
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm p-6 mx-4">
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Fecha</label>
-                            <input v-model="editSessionDate" type="date"
-                                class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm" />
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Bloque</label>
-                            <select v-model="editSessionTimeRange"
-                                class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm">
-                                <option value="">Seleccionar bloque</option>
-                                <option v-for="b in props.workBlocks" :key="b" :value="b">{{ b }}</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Estado</label>
-                            <select v-model="editSessionStatus"
-                                class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm">
-                                <option value="in_progress">En progreso</option>
-                                <option value="completed">Completado</option>
-                            </select>
-                        </div>
+        <div v-if="showEditSessionModal"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4"
+            @click.self="showEditSessionModal = false">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Editar sesión</h3>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Fecha</label>
+                        <input v-model="editSessionDate" type="date"
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm" />
                     </div>
-                    <div class="flex justify-end gap-2 mt-5">
-                        <button @click="showEditSessionModal = false"
-                            class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition">
-                            Cancelar
-                        </button>
-                        <button @click="saveEditSession"
-                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
-                            Guardar
-                        </button>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Bloque</label>
+                        <select v-model="editSessionTimeRange"
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm">
+                            <option value="">Seleccionar bloque</option>
+                            <option v-for="b in props.workBlocks" :key="b" :value="b">{{ b }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Estado</label>
+                        <select v-model="editSessionStatus"
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm">
+                            <option value="in_progress">En progreso</option>
+                            <option value="completed">Completado</option>
+                        </select>
+                    </div>
+                    <div v-if="editSessionStatus === 'completed'">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            URL del video <span class="text-red-500">*</span>
+                        </label>
+                        <input v-model="editSessionUrl" type="url"
+                            placeholder="https://youtube.com/... o https://tiktok.com/..."
+                            class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-sm"
+                            :class="{ 'border-red-400 dark:border-red-500': editSessionError }"
+                            @input="editSessionError = ''" />
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Obligatoria para completar la sesión. Se guarda en la tarea.
+                        </p>
+                        <p v-if="editSessionError" class="mt-1 text-xs text-red-500">{{ editSessionError }}</p>
                     </div>
                 </div>
+                <div class="flex justify-end gap-2 mt-5">
+                    <button @click="showEditSessionModal = false"
+                        class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+                        Cancelar
+                    </button>
+                    <button @click="saveEditSession"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+                        Guardar
+                    </button>
+                </div>
             </div>
-        </transition>
+        </div>
     </Teleport>
 </template>

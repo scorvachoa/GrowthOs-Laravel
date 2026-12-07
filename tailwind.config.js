@@ -10,6 +10,10 @@ export default {
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
         './resources/js/**/*.vue',
+        // Los degradados de `config/avatars.js` (Topbar, vista previa de
+        // usuarios) sólo existen como cadenas en un .js: sin esto Tailwind
+        // no genera `from-*`/`to-*` y el avatar sale sin fondo.
+        './resources/js/**/*.js',
     ],
 
     safelist: [

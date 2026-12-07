@@ -10,6 +10,10 @@ const page = usePage()
 // Nombre editable desde /admin/settings; el .env queda como fallback.
 const appName = computed(() => page.props.platform?.name || import.meta.env.VITE_APP_NAME || 'GrowthOS')
 const appInitial = computed(() => (appName.value || 'G').charAt(0).toUpperCase())
+// Marca clicable: lleva al dashboard de la empresa activa. En modo plataforma
+// (Super Admin sin empresa) el dashboard vive en /admin.
+const platformMode = computed(() => !!page.props.platform_mode)
+const homeUrl = computed(() => (platformMode.value ? '/admin' : '/dashboard'))
 const collapsed = inject('sidebarCollapsed')
 const toggle = inject('toggleSidebar')
 const mobileOpen = inject('mobileSidebarOpen')
@@ -98,7 +102,7 @@ const isExpanded = (item) => expandedRoutes.value.has(item.route)
         ]">
 
         <div class="flex items-center h-[72px] sm:h-[88px] px-3 border-b border-gray-200 dark:border-gray-800 shrink-0 gap-2">
-            <Link href="/" class="flex items-center gap-3 min-w-0 flex-1 rounded-xl"
+            <Link :href="homeUrl" @click="closeMobile" class="flex items-center gap-3 min-w-0 flex-1 rounded-xl"
                 :class="isCollapsed ? 'justify-center' : ''">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-bold flex items-center justify-center shrink-0 shadow-lg shadow-indigo-600/25">
                     {{ appInitial }}

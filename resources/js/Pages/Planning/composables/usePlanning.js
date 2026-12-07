@@ -64,6 +64,8 @@ export function usePlanning(props) {
         if (data && typeof data === 'object') {
             const fromErrors = data.errors ? Object.values(data.errors).flat().join(' ') : ''
             if (fromErrors) return fromErrors
+            // El handler de excepciones de la app responde { error: "..." }.
+            if (typeof data.error === 'string' && data.error) return data.error
             if (data.message) return data.message
         }
         return fallback
@@ -616,11 +618,13 @@ export function usePlanning(props) {
 
     async function editSession(data) {
         try {
-            await axios.patch(`/tasks/${data.task_id}/sessions/${data.session_id}`, {
+            const payload = {
                 date: data.date,
                 time_range: data.time_range,
                 status: data.status,
-            })
+            }
+            if (data.youtube_url !== undefined) payload.youtube_url = data.youtube_url
+            await axios.patch(`/tasks/${data.task_id}/sessions/${data.session_id}`, payload)
             if (selectedDate.value) await fetchDayTasks(selectedDate.value)
             await fetchSnapshot()
         } catch (e) {
@@ -802,7 +806,8 @@ export function usePlanning(props) {
             })
         } catch (e) {
             console.error('PATCH /restore failed:', e.response?.status, e.response?.data || e.message)
-            const msg = e.response?.data?.message
+            const msg = e.response?.data?.error
+                || e.response?.data?.message
                 || Object.values(e.response?.data?.errors || {}).flat().join('. ')
                 || 'Error al restaurar la tarea.'
             errorMessage.value = msg

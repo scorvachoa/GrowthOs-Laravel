@@ -433,8 +433,8 @@ const statusOptions = [
 
         <Teleport to="body">
         <transition name="fade">
-            <div v-if="showModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showModal = false">
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 mx-4 max-h-[90vh] overflow-y-auto">
+            <div v-if="showModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showModal = false">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between mb-6">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Crear ideas</h3>
                         <button @click="showModal = false" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
@@ -460,8 +460,8 @@ const statusOptions = [
         </transition>
 
         <transition name="fade">
-            <div v-if="editingIdea" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="editingIdea = null">
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 mx-4">
+            <div v-if="editingIdea" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="editingIdea = null">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Editar idea</h3>
                         <button @click="editingIdea = null" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
@@ -508,8 +508,8 @@ const statusOptions = [
         />
 
         <transition name="fade">
-            <div v-if="showBulkEdit" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm" @click.self="showBulkEdit = false">
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl p-6 mx-4 max-h-[90vh] overflow-y-auto">
+            <div v-if="showBulkEdit" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showBulkEdit = false">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between mb-6">
                         <h3 class="text-lg font-bold text-gray-900 dark:text-white">Editar ideas seleccionadas</h3>
                         <button @click="showBulkEdit = false" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">

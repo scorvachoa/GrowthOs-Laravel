@@ -12,7 +12,7 @@ const { state, close } = useErrorModal()
                 class="fixed inset-0 z-[70] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4"
                 @click.self="close">
                 <div role="dialog" aria-modal="true" aria-labelledby="error-modal-title"
-                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md p-6">
+                    class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
                     <div class="flex items-center gap-3 mb-4">
                         <div class="p-3 rounded-xl bg-red-100 dark:bg-red-500/10">
                             <ShieldAlert class="w-5 h-5 text-red-600 dark:text-red-400" />

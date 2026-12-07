@@ -34,7 +34,7 @@ class StoreVideoTaskRequest extends FormRequest
             'translated_from_task_id' => ['nullable', 'integer', Rule::exists('video_tasks', 'id')->where(function ($q) {
                 $q->where('organization_id', $this->user()->activeOrganizationId())->whereNull('deleted_at');
             })],
-            'youtube_url' => ['nullable', 'url'],
+            'youtube_url' => $this->urlRules(),
             'locale' => ['nullable', 'string', 'max:5', 'alpha_dash'],
             'channel_id' => ['nullable', Rule::exists('channels', 'id')->where(function ($q) {
                 $q->where('organization_id', $this->user()->activeOrganizationId());
@@ -61,6 +61,23 @@ class StoreVideoTaskRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * El enlace del video es obligatorio cuando la tarea queda Programada o
+     * Publicada. En edición se acepta el que ya tenga guardada la tarea
+     * cuando el formulario no reenvía el campo; si lo reenvía vacío, falla.
+     */
+    private function urlRules(): array
+    {
+        $existingUrl = $this->route('video_task')?->youtube_url;
+        $hasUrl = $this->exists('youtube_url')
+            ? filled($this->input('youtube_url'))
+            : filled($existingUrl);
+
+        $requiresUrl = VideoTaskStatus::requiresUrl((string) $this->input('status')) && ! $hasUrl;
+
+        return $requiresUrl ? ['required', 'url'] : ['nullable', 'url'];
     }
 
     public function withValidator($validator): void

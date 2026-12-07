@@ -138,6 +138,8 @@ class UserController extends Controller
                 'email' => $user->email,
                 'role' => $user->getRoleNames()->first(),
                 'work_group_id' => $user->work_group_id,
+                'created_at' => $user->created_at,
+                'avatar' => $user->settings['avatar'] ?? null,
             ],
             'roles' => $roles,
             'work_groups' => WorkGroup::query()

@@ -173,6 +173,6 @@ class TaskDependencyService
             ->orderByDesc('task_date')
             ->orderByDesc('id')
             ->limit($limit)
-            ->get(['id', 'title', 'task_date', 'status']);
+            ->get(['id', 'title', 'task_date', 'status', 'channel_id', 'locale']);
     }
 }

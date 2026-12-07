@@ -8,6 +8,7 @@ const props = defineProps({
     task: Object,
     workBlocks: Array,
     workingDays: Array,
+    serverError: { type: String, default: '' },
 })
 
 const emit = defineEmits(['close', 'restore'])
@@ -71,8 +72,8 @@ function submit() {
 </script>
 
 <template>
-    <Modal :show="show" max-width="md" @close="emit('close')">
-        <div class="p-6">
+    <Modal :show="show" max-width="max-w-md" @close="emit('close')">
+        <div>
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-bold text-gray-900 dark:text-white">Restaurar tarea pendiente</h3>
                 <button @click="emit('close')" class="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition">
@@ -83,11 +84,15 @@ function submit() {
             <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                 <p class="font-medium text-gray-900 dark:text-white text-sm">{{ task?.title }}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    Fecha original: {{ task?.original_date }} | Bloque: {{ task?.time_range }}
+                    Fecha original: {{ task?.original_date || task?.task_date }} | Bloque: {{ task?.time_range }}
                 </p>
             </div>
 
             <div class="space-y-4">
+                <div v-if="serverError" class="px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-xs text-red-600 dark:text-red-400">
+                    {{ serverError }}
+                </div>
+
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nueva fecha</label>
                     <input type="date" v-model="selectedDate" :min="today"
