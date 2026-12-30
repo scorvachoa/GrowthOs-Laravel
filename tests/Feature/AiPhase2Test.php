@@ -28,37 +28,32 @@ class AiPhase2Test extends TestCase
         $this->admin->assignRole('Admin');
     }
 
-    public function test_generate_title_thumbnails_requires_ai_permission(): void
+    public function test_generate_titles_requires_ai_permission(): void
     {
         $employee = User::factory()->create(['organization_id' => $this->org->id]);
         $employee->assignRole('Employee');
 
         $this->actingAs($employee)
-            ->postJson('/tasks/generate-title-thumbnails', ['script' => str_repeat('guion de prueba ', 10)])
+            ->postJson('/tasks/generate-titles', ['script' => str_repeat('guion de prueba ', 10)])
             ->assertForbidden();
     }
 
-    public function test_generate_title_thumbnails_returns_titles_and_thumbnails(): void
+    public function test_generate_titles_returns_only_titles(): void
     {
         $this->mock(AIContentService::class, function ($mock) {
-            $mock->shouldReceive('generateTitlesAndThumbnails')
+            $mock->shouldReceive('generateTitles')
                 ->once()
-                ->andReturn([
-                    'titles' => ['Título uno', 'Título dos'],
-                    'thumbnails' => ['Idea de thumbnail uno'],
-                ]);
+                ->andReturn(['Título uno', 'Título dos']);
         });
 
         $this->actingAs($this->admin)
-            ->postJson('/tasks/generate-title-thumbnails', [
+            ->postJson('/tasks/generate-titles', [
                 'script' => str_repeat('guion de prueba ', 10),
                 'title' => 'Título actual',
             ])
             ->assertCreated()
-            ->assertJson([
-                'titles' => ['Título uno', 'Título dos'],
-                'thumbnails' => ['Idea de thumbnail uno'],
-            ]);
+            ->assertJson(['titles' => ['Título uno', 'Título dos']])
+            ->assertJsonMissingPath('thumbnails');
     }
 
     public function test_weekly_summary_requires_view_dashboard_permission(): void

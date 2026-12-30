@@ -196,20 +196,25 @@ class InstagramTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Index')
-                ->where('connection.page_name', 'InkaGo')
-                ->where('account.linked', true)
-                ->where('account.username', 'inkago')
-                ->where('account.followers', 500)
-                ->where('account.media_count', 12)
-                ->has('feed.media', 1)
-                ->where('feed.media.0.id', '17900000000000001')
-                ->where('feed.media.0.likes', 10)
-                ->where('feed.error', false)
-                ->where('insights.available', true)
-                ->where('insights.totals.reach', 100)
-                ->where('insights.totals.impressions', 300)
-                ->where('insights.totals.followers', 500)
-                ->where('insights.previous_totals.reach', 50));
+                ->missing('connection')
+                ->missing('account')
+                ->missing('feed')
+                ->missing('insights')
+                ->loadDeferredProps('instagram_index', fn ($page) => $page
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('account.linked', true)
+                    ->where('account.username', 'inkago')
+                    ->where('account.followers', 500)
+                    ->where('account.media_count', 12)
+                    ->has('feed.media', 1)
+                    ->where('feed.media.0.id', '17900000000000001')
+                    ->where('feed.media.0.likes', 10)
+                    ->where('feed.error', false)
+                    ->where('insights.available', true)
+                    ->where('insights.totals.reach', 100)
+                    ->where('insights.totals.impressions', 300)
+                    ->where('insights.totals.followers', 500)
+                    ->where('insights.previous_totals.reach', 50)));
     }
 
     public function test_instagram_index_reports_unlinked_account(): void
@@ -222,12 +227,13 @@ class InstagramTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Index')
-                ->where('connection.page_name', 'InkaGo')
-                ->where('account.linked', false)
-                ->where('account.error', null)
-                ->has('feed.media', 0)
-                ->where('feed.error', false)
-                ->where('insights', null));
+                ->loadDeferredProps('instagram_index', fn ($page) => $page
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('account.linked', false)
+                    ->where('account.error', null)
+                    ->has('feed.media', 0)
+                    ->where('feed.error', false)
+                    ->where('insights', null)));
     }
 
     public function test_instagram_index_surfaces_graph_error_on_account(): void
@@ -240,11 +246,12 @@ class InstagramTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Index')
-                ->where('account.linked', false)
-                ->where('account.stale', true)
-                ->has('account.error')
-                ->has('feed.media', 0)
-                ->where('insights', null));
+                ->loadDeferredProps('instagram_index', fn ($page) => $page
+                    ->where('account.linked', false)
+                    ->where('account.stale', true)
+                    ->has('account.error')
+                    ->has('feed.media', 0)
+                    ->where('insights', null)));
     }
 
     public function test_instagram_insights_unavailable_when_metrics_rejected(): void
@@ -257,10 +264,11 @@ class InstagramTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Index')
-                ->where('account.linked', true)
-                ->where('insights.available', false)
-                ->has('insights.error')
-                ->where('insights.totals.reach', 0));
+                ->loadDeferredProps('instagram_index', fn ($page) => $page
+                    ->where('account.linked', true)
+                    ->where('insights.available', false)
+                    ->has('insights.error')
+                    ->where('insights.totals.reach', 0)));
     }
 
     public function test_instagram_insights_chunks_requests_into_30_day_windows(): void
@@ -274,11 +282,12 @@ class InstagramTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Index')
                 ->where('days', 90)
-                ->where('insights.available', true)
-                // Fixture days (1 and 35 days ago) both fall inside the
-                // 90-day current window; merged values must not duplicate.
-                ->where('insights.totals.reach', 150)
-                ->where('insights.previous_totals.reach', 0));
+                ->loadDeferredProps('instagram_index', fn ($page) => $page
+                    ->where('insights.available', true)
+                    // Fixture days (1 and 35 days ago) both fall inside the
+                    // 90-day current window; merged values must not duplicate.
+                    ->where('insights.totals.reach', 150)
+                    ->where('insights.previous_totals.reach', 0)));
 
         // 90*2 days = 180 days must be split into six <=30 day requests.
         $insightsCalls = Http::recorded(fn ($request) => str_contains($request->url(), '/insights'))->count();
@@ -324,19 +333,23 @@ class InstagramTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Comments')
-                ->where('account.linked', true)
-                ->where('comments.total', 2)
-                ->where('comments.unresponded', 1)
-                ->where('comments.error', false)
-                ->has('comments.threads', 2)
-                ->where('comments.threads.0.id', 'c1')
-                ->where('comments.threads.0.responded', true)
-                ->where('comments.threads.0.author', 'maria_ig')
-                ->where('comments.threads.0.post.snippet', 'Nuevo video en el canal')
-                ->has('comments.threads.0.replies', 1)
-                ->where('comments.threads.0.replies.0.author_is_page', true)
-                ->where('comments.threads.1.id', 'c2')
-                ->where('comments.threads.1.responded', false));
+                ->missing('connection')
+                ->missing('account')
+                ->missing('comments')
+                ->loadDeferredProps('instagram_comments', fn ($page) => $page
+                    ->where('account.linked', true)
+                    ->where('comments.total', 2)
+                    ->where('comments.unresponded', 1)
+                    ->where('comments.error', false)
+                    ->has('comments.threads', 2)
+                    ->where('comments.threads.0.id', 'c1')
+                    ->where('comments.threads.0.responded', true)
+                    ->where('comments.threads.0.author', 'maria_ig')
+                    ->where('comments.threads.0.post.snippet', 'Nuevo video en el canal')
+                    ->has('comments.threads.0.replies', 1)
+                    ->where('comments.threads.0.replies.0.author_is_page', true)
+                    ->where('comments.threads.1.id', 'c2')
+                    ->where('comments.threads.1.responded', false)));
     }
 
     public function test_instagram_comments_reply_succeeds_and_clears_cache(): void

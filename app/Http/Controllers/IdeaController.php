@@ -128,7 +128,7 @@ class IdeaController extends Controller
 
         $channelId = (int) $request->query('channel_id');
         $channel = Channel::findOrFail($channelId);
-        $sanitized = preg_replace('/[\\\\\/:*?"<>|]/', '_', $channel->name);
+        $sanitized = preg_replace('/[\\\\\/:*?"<>|\x00-\x1F\x7F]/', '_', $channel->name);
 
         $text = $this->ideaService->exportIdeas($channelId);
 

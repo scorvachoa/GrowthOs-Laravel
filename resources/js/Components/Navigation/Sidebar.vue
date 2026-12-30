@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, provide, ref, watch } from 'vue'
+import { computed, inject, provide } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { X, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
@@ -25,32 +25,6 @@ const isCollapsed = computed(() => !!collapsed.value && !mobileOpen.value)
 
 // SidebarItem lee este valor: evita iconos sin etiqueta en el drawer móvil.
 provide('sidebarCollapsed', isCollapsed)
-
-const EXPANDED_KEY = 'sidebar_expanded'
-
-const loadExpanded = () => {
-    try {
-        return new Set(JSON.parse(localStorage.getItem(EXPANDED_KEY) || '[]'))
-    } catch {
-        return new Set()
-    }
-}
-
-const expandedRoutes = ref(loadExpanded())
-
-const persistExpanded = () => {
-    localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expandedRoutes.value]))
-}
-
-const toggleExpanded = (route) => {
-    if (expandedRoutes.value.has(route)) {
-        expandedRoutes.value.delete(route)
-    } else {
-        // Acordeón: al abrir un grupo se cierran los demás
-        expandedRoutes.value = new Set([route])
-    }
-    persistExpanded()
-}
 
 const { items } = useNavigation()
 
@@ -79,17 +53,11 @@ const activeRoute = computed(() => {
     return best
 })
 
-// Auto-expandir el grupo cuando su hijo es la ruta activa (acordeón: cierra los demás)
-watch(activeRoute, (route) => {
-    if (!route) return
-    const parent = items.value.find(item => item.children?.some(child => child.route === route))
-    if (parent && !expandedRoutes.value.has(parent.route)) {
-        expandedRoutes.value = new Set([parent.route])
-        persistExpanded()
-    }
-}, { immediate: true })
-
-const isExpanded = (item) => expandedRoutes.value.has(item.route)
+// El submenú de un grupo se muestra solo cuando la ruta activa es su hub o
+// una de sus entradas hijas (p. ej. /youtube o /youtube/comments).
+const isExpanded = (item) =>
+    activeRoute.value === item.route ||
+    (item.children?.some(child => child.route === activeRoute.value) ?? false)
 </script>
 
 <template>
@@ -131,7 +99,6 @@ const isExpanded = (item) => expandedRoutes.value.has(item.route)
                 :active="item.route === activeRoute && !(item.children?.some(child => child.route === activeRoute) ?? false)"
                 :active-route="activeRoute"
                 :expanded="isExpanded(item)"
-                @toggle="toggleExpanded(item.route)"
                 @close="closeMobile"
             />
         </nav>

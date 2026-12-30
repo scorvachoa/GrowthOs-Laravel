@@ -253,6 +253,21 @@ class PlanningMoveTest extends TestCase
         $this->assertSame('16:00-18:00', $task->time_range);
     }
 
+    public function test_extra_move_rejects_an_invalid_time_range(): void
+    {
+        $task = $this->extraTask();
+
+        $this->actingAs($this->owner)
+            ->patchJson("/tasks/extra/{$task->id}/move", [
+                'task_date' => '2026-11-06',
+                'time_range' => '18:00-16:00',
+            ])
+            ->assertStatus(422);
+
+        $this->assertSame('2026-11-05', $task->refresh()->task_date->format('Y-m-d'));
+        $this->assertSame('09:00-11:00', $task->time_range);
+    }
+
     public function test_extra_move_rejects_a_block_taken_by_another_extra_task(): void
     {
         $task = $this->extraTask();

@@ -21,6 +21,20 @@ class YoutubeController extends Controller
 
     public function index()
     {
+        // Los datos dependen de la API de YouTube y pueden tardar varios segundos:
+        // se difieren para renderizar la página de inmediato con su skeleton.
+        return Inertia::render('Youtube/Index', [
+            'channels' => Inertia::defer(fn () => $this->channelsData(), 'youtube'),
+            'stats' => Inertia::defer(fn () => $this->statsData(), 'youtube'),
+            'recent_published' => Inertia::defer(fn () => $this->recentPublishedData(), 'youtube'),
+        ]);
+    }
+
+    /**
+     * Channels with live YouTube stats and recent videos (cached 5 minutes).
+     */
+    private function channelsData()
+    {
         $userId = Auth::id();
         $cacheKey = "youtube_index_{$userId}";
 
@@ -59,12 +73,45 @@ class YoutubeController extends Controller
             return ['channels' => $channels];
         });
 
+        return $data['channels'];
+    }
+
+    /**
+     * Summary stats shown on the YouTube hub.
+     */
+    private function statsData(): array
+    {
+        $channels = $this->channelsData();
+
         $statusStats = VideoTask::query()
             ->select('status', DB::raw('count(*) as total'))
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        $recentPublished = VideoTask::query()
+        $monthStart = Carbon::now()->startOfMonth();
+        $publishedThisMonth = VideoTask::query()
+            ->where('status', 'published')
+            ->where('task_date', '>=', $monthStart)
+            ->where('task_date', '<', $monthStart->copy()->addMonth())
+            ->count();
+
+        return [
+            'total_channels' => $channels->count(),
+            'total_videos' => VideoTask::query()->count(),
+            'published_total' => $statusStats['published'] ?? 0,
+            'published_this_month' => $publishedThisMonth,
+            'pending_count' => $statusStats['pending'] ?? 0,
+            'statuses' => $statusStats,
+            'api_connected' => $this->youtube->available(),
+        ];
+    }
+
+    /**
+     * Recent published tasks on the planning table.
+     */
+    private function recentPublishedData()
+    {
+        return VideoTask::query()
             ->where('status', 'published')
             ->orderBy('updated_at', 'desc')
             ->limit(10)
@@ -76,27 +123,6 @@ class YoutubeController extends Controller
                 'youtube_url' => $t->youtube_url,
                 'updated_at' => $t->updated_at->diffForHumans(),
             ]);
-
-        $monthStart = Carbon::now()->startOfMonth();
-        $publishedThisMonth = VideoTask::query()
-            ->where('status', 'published')
-            ->where('task_date', '>=', $monthStart)
-            ->where('task_date', '<', $monthStart->copy()->addMonth())
-            ->count();
-
-        return Inertia::render('Youtube/Index', [
-            'channels' => $data['channels'],
-            'stats' => [
-                'total_channels' => $data['channels']->count(),
-                'total_videos' => VideoTask::query()->count(),
-                'published_total' => $statusStats['published'] ?? 0,
-                'published_this_month' => $publishedThisMonth,
-                'pending_count' => $statusStats['pending'] ?? 0,
-                'statuses' => $statusStats,
-                'api_connected' => $this->youtube->available(),
-            ],
-            'recent_published' => $recentPublished,
-        ]);
     }
 
     /**
@@ -104,9 +130,21 @@ class YoutubeController extends Controller
      */
     public function comments()
     {
+        return Inertia::render('Youtube/Comments', [
+            'channels' => Inertia::defer(fn () => $this->commentsData()['channels'], 'youtube_comments'),
+            'threads' => Inertia::defer(fn () => $this->commentsData()['threads'], 'youtube_comments'),
+            'api_connected' => Inertia::defer(fn () => $this->comments->available(), 'youtube_comments'),
+        ]);
+    }
+
+    /**
+     * Channels and latest threads for the comments inbox (cached 2 minutes).
+     */
+    private function commentsData(): array
+    {
         $userId = Auth::id();
 
-        $data = Cache::remember("youtube_comments_{$userId}", 120, function () {
+        return Cache::remember("youtube_comments_{$userId}", 120, function () {
             $channels = Channel::query()
                 ->whereNotNull('youtube_channel_id')
                 ->where('youtube_channel_id', '!=', '')
@@ -139,12 +177,6 @@ class YoutubeController extends Controller
                 'threads' => $threads,
             ];
         });
-
-        return Inertia::render('Youtube/Comments', [
-            'channels' => $data['channels'],
-            'threads' => $data['threads'],
-            'api_connected' => $this->comments->available(),
-        ]);
     }
 
     /**

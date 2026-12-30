@@ -10,6 +10,7 @@ use App\Models\VideoTask;
 use App\Models\WorkGroup;
 use App\Models\WorkSession;
 use App\Services\AI\AIContentService;
+use App\Services\AI\AiPromptResolver;
 use App\Services\AI\DeepLService;
 use App\Services\PlanningCalendarService;
 use App\Services\PlanningValidator;
@@ -42,18 +43,21 @@ class VideoTaskController extends Controller
         protected AIContentService $ai,
         protected DeepLService $deepl,
         protected TaskDependencyService $dependencies,
+        protected AiPromptResolver $prompts,
     ) {}
 
     public function generateCopy(Request $request)
     {
         $validated = $request->validate([
             'script' => ['required', 'string', 'min:10', 'max:5000'],
+            'options' => ['nullable', 'array'],
         ]);
 
         $script = $this->ensureUtf8(trim($validated['script']));
+        $options = $this->prompts->sanitizeOverrides('copy', $validated['options'] ?? []);
 
         try {
-            $copy = $this->ai->generateCopy($script);
+            $copy = $this->ai->generateCopy($script, $options);
         } catch (\Throwable $e) {
             report($e);
 
@@ -71,27 +75,28 @@ class VideoTaskController extends Controller
         ], 201);
     }
 
-    public function generateTitlesAndThumbnails(Request $request)
+    public function generateTitles(Request $request)
     {
         $validated = $request->validate([
             'script' => ['required', 'string', 'min:10', 'max:5000'],
             'title' => ['nullable', 'string', 'max:300'],
+            'options' => ['nullable', 'array'],
         ]);
 
         $script = $this->ensureUtf8(trim($validated['script']));
         $title = $this->ensureUtf8(trim((string) ($validated['title'] ?? '')));
+        $options = $this->prompts->sanitizeOverrides('titles', $validated['options'] ?? []);
 
         try {
-            $ideas = $this->ai->generateTitlesAndThumbnails($script, $title);
+            $titles = $this->ai->generateTitles($script, $title, $options);
         } catch (\Throwable $e) {
             report($e);
 
-            return response()->json(['error' => 'No se pudieron generar títulos y thumbnails con IA. Inténtalo de nuevo.'], 502);
+            return response()->json(['error' => 'No se pudieron generar títulos con IA. Inténtalo de nuevo.'], 502);
         }
 
         return response()->json([
-            'titles' => array_values(array_filter(array_map(fn ($t) => $this->ensureUtf8($t), $ideas['titles'] ?? []))),
-            'thumbnails' => array_values(array_filter(array_map(fn ($t) => $this->ensureUtf8($t), $ideas['thumbnails'] ?? []))),
+            'titles' => array_values(array_filter(array_map(fn ($t) => $this->ensureUtf8($t), $titles))),
         ], 201);
     }
 
@@ -157,6 +162,18 @@ class VideoTaskController extends Controller
         $channel = Channel::find($validated['channel_id']);
         if (! $channel || ! in_array($validated['locale'], $channel->locales ?: [], true)) {
             return response()->json(['error' => 'El canal seleccionado no corresponde al idioma elegido.'], 422);
+        }
+
+        $translationGroupId = $videoTask->translation_group_id;
+        $existingLocales = $translationGroupId
+            ? VideoTask::query()
+                ->where('translation_group_id', $translationGroupId)
+                ->pluck('locale')
+                ->map(fn ($locale) => $locale ?: 'es')
+            : collect([$videoTask->locale ?: 'es']);
+
+        if ($existingLocales->contains($validated['locale'])) {
+            return response()->json(['error' => 'Esta tarea ya tiene una traducción al idioma seleccionado.'], 422);
         }
 
         if (! $useBlocks && ! TimeRange::endsAfterStart($validated['time_range'])) {
@@ -339,8 +356,8 @@ class VideoTaskController extends Controller
             $lines[] = "👉 {$url}";
         }
 
-        if ($phone !== '' && (stripos($cta, 'whatsapp') === false || ! str_contains($cta, $phone))) {
-            $lines[] = "📲 WhatsApp: {$phone}";
+        if ($phone !== '' && ! str_contains($cta, $phone)) {
+            $lines[] = "📲 Escríbenos: {$phone}";
         }
 
         return implode("\n", array_filter($lines));
@@ -555,7 +572,7 @@ class VideoTaskController extends Controller
     {
         Gate::authorize('view', $videoTask);
         $settings = Auth::user()->merged_settings;
-        $videoTask->load('channel', 'shares.sharedByUser', 'dependencies');
+        $videoTask->load('channel', 'shares.sharedByUser', 'shares.sharedWithUser', 'dependencies');
 
         return Inertia::render('VideoTasks/Edit', [
             'task' => $this->serializeTask($videoTask),
@@ -599,7 +616,9 @@ class VideoTaskController extends Controller
             }
         });
 
-        if ($sharedUserIds !== null) {
+        // Sólo el creador administra los shares (igual que TaskShareController);
+        // un editor/admin que guarda el formulario no debe reescribirlos.
+        if ($sharedUserIds !== null && $videoTask->created_by === Auth::id()) {
             $shareService->sync($videoTask, $sharedUserIds, $sharedRoles);
         }
 

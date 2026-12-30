@@ -1,7 +1,6 @@
 <script setup>
 import { inject, computed } from 'vue'
 import { Link } from '@inertiajs/vue3'
-import { ChevronDown } from 'lucide-vue-next'
 
 const props = defineProps({
     item: Object,
@@ -10,7 +9,7 @@ const props = defineProps({
     expanded: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['toggle', 'close'])
+const emit = defineEmits(['close'])
 
 const collapsed = inject('sidebarCollapsed')
 
@@ -20,32 +19,26 @@ const hasActiveChild = computed(() =>
     hasChildren.value && props.item.children.some(child => child.route === props.activeRoute)
 )
 
-// Clics que burbujean al raíz: cierran el drawer móvil salvo cuando
-// provienen de la fila de un grupo (que solo alterna el submenú).
-const onRootClick = (event) => {
-    if (event.target.closest('[data-parent-row]')) return
-    emit('close')
-}
+// Clics que burbujean al raíz: cierran el drawer móvil tras navegar.
+const onRootClick = () => emit('close')
 </script>
 
 <template>
     <div @click="onRootClick">
-        <!-- Fila de grupo: enlaza al hub y alterna el submenú -->
+        <!-- Fila de grupo: enlaza al hub y muestra el submenú solo cuando la ruta activa pertenece al grupo -->
         <template v-if="hasChildren">
             <div
-                data-parent-row
                 class="flex items-center rounded-xl transition-colors duration-150"
                 :class="[
                     collapsed
                         ? 'justify-center p-3'
-                        : 'gap-1 pl-4 pr-2 py-2.5',
+                        : 'pl-4 pr-2 py-2.5',
                     active
                         ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
                         : hasActiveChild
                             ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
                             : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70',
                 ]"
-                @click="emit('toggle')"
             >
                 <Link
                     :href="item.route"
@@ -53,6 +46,7 @@ const onRootClick = (event) => {
                     :title="collapsed ? item.title : undefined"
                     :aria-label="collapsed ? item.title : undefined"
                     :aria-current="active ? 'page' : undefined"
+                    :aria-expanded="!collapsed ? expanded : undefined"
                 >
                     <component
                         :is="item.icon"
@@ -63,20 +57,6 @@ const onRootClick = (event) => {
                         {{ item.title }}
                     </span>
                 </Link>
-
-                <button
-                    v-if="!collapsed"
-                    type="button"
-                    class="p-1 shrink-0 rounded-md hover:bg-black/5 dark:hover:bg-white/10 transition"
-                    :aria-expanded="expanded"
-                    :aria-label="expanded ? `Colapsar ${item.title}` : `Expandir ${item.title}`"
-                    @click.stop="emit('toggle')"
-                >
-                    <ChevronDown
-                        class="w-4 h-4 transition-transform duration-200"
-                        :class="expanded ? 'rotate-180' : ''"
-                    />
-                </button>
             </div>
         </template>
 
@@ -114,7 +94,7 @@ const onRootClick = (event) => {
             </span>
         </Link>
 
-        <!-- Submenú desplegable -->
+        <!-- Submenú: visible mientras la ruta activa sea el hub o una de sus hijas -->
         <div
             v-if="hasChildren && expanded && !collapsed"
             class="relative mt-1 space-y-1 pl-11 before:absolute before:left-[26px] before:top-0 before:bottom-0 before:w-px before:bg-gray-200 dark:before:bg-gray-700 before:content-['']"

@@ -397,7 +397,7 @@ class PlanningCalendarService
     {
         $tasks = VideoTask::query()
             ->visibleTo()
-            ->with(['channel', 'shares.sharedByUser'])
+            ->with(['channel', 'shares.sharedByUser', 'shares.sharedWithUser'])
             ->where('task_date', '>=', $date)
             ->where('task_date', '<', Carbon::parse($date)->addDay())
             ->where('is_pending', false)
@@ -409,7 +409,7 @@ class PlanningCalendarService
             ->all();
 
         $sessionEntries = WorkSession::whereDate('date', $date)
-            ->with(['videoTask.channel', 'videoTask.shares.sharedByUser'])
+            ->with(['videoTask.channel', 'videoTask.shares.sharedByUser', 'videoTask.shares.sharedWithUser'])
             ->whereHas('videoTask', function ($q) use ($orgId, $filters) {
                 $q->visibleTo();
 
@@ -454,6 +454,37 @@ class PlanningCalendarService
         return $entries;
     }
 
+    private function serializeDetail(VideoTask $task): array
+    {
+        $currentUserId = Auth::id();
+        $myShare = $task->shares->firstWhere('shared_with_user_id', $currentUserId);
+
+        return [
+            'id' => $task->id,
+            'task_date' => $task->task_date->format('Y-m-d'),
+            'time_range' => $task->time_range,
+            'title' => $task->title,
+            'script' => $task->script,
+            'copy' => $task->copy,
+            'notes' => $task->notes,
+            'key_phrases' => $task->key_phrases,
+            'youtube_url' => $task->youtube_url,
+            'status' => $task->status,
+            'created_by' => $task->created_by,
+            'channel_id' => $task->channel_id,
+            'work_group_id' => $task->work_group_id,
+            'locale' => $task->locale ?: 'es',
+            'channel' => $task->channel
+                ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color]
+                : null,
+            'shared_by_user_name' => $myShare?->sharedByUser?->name,
+            'share_role' => $myShare?->role,
+            'shared_user_ids' => $task->shares->pluck('shared_with_user_id')->values()->all(),
+            'shared_roles' => $task->shares->pluck('role')->values()->all(),
+            'shared_with_users' => $this->serializeShares($task->shares),
+        ];
+    }
+
     private function serializeDetailFromSession(WorkSession $session): array
     {
         $task = $session->videoTask;
@@ -485,6 +516,9 @@ class PlanningCalendarService
                 : null,
             'shared_by_user_name' => $myShare?->sharedByUser?->name,
             'share_role' => $myShare?->role,
+            'shared_user_ids' => $task->shares->pluck('shared_with_user_id')->values()->all(),
+            'shared_roles' => $task->shares->pluck('role')->values()->all(),
+            'shared_with_users' => $this->serializeShares($task->shares),
         ];
     }
 
@@ -517,31 +551,13 @@ class PlanningCalendarService
         ];
     }
 
-    private function serializeDetail(VideoTask $task): array
+    private function serializeShares($shares): array
     {
-        $currentUserId = Auth::id();
-        $myShare = $task->shares->firstWhere('shared_with_user_id', $currentUserId);
-
-        return [
-            'id' => $task->id,
-            'task_date' => $task->task_date->format('Y-m-d'),
-            'time_range' => $task->time_range,
-            'title' => $task->title,
-            'script' => $task->script,
-            'copy' => $task->copy,
-            'notes' => $task->notes,
-            'key_phrases' => $task->key_phrases,
-            'youtube_url' => $task->youtube_url,
-            'status' => $task->status,
-            'created_by' => $task->created_by,
-            'channel_id' => $task->channel_id,
-            'work_group_id' => $task->work_group_id,
-            'locale' => $task->locale ?: 'es',
-            'channel' => $task->channel
-                ? ['id' => $task->channel->id, 'name' => $task->channel->name, 'color' => $task->channel->color]
-                : null,
-            'shared_by_user_name' => $myShare?->sharedByUser?->name,
-            'share_role' => $myShare?->role,
-        ];
+        return $shares->map(fn ($share) => [
+            'id' => $share->shared_with_user_id,
+            'name' => $share->sharedWithUser?->name,
+            'accepted' => $share->isAccepted(),
+            'role' => $share->role,
+        ])->values()->all();
     }
 }

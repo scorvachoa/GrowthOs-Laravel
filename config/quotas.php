@@ -34,7 +34,7 @@ return [
         'ai.copy-phrases' => env('QUOTA_AI_COPY_PHRASES'),
         'ai.create-task' => env('QUOTA_AI_CREATE_TASK'),
         'tasks.generate-copy' => env('QUOTA_TASKS_GENERATE_COPY'),
-        'tasks.generate-title-thumbnails' => env('QUOTA_TASKS_GENERATE_TITLES'),
+        'tasks.generate-titles' => env('QUOTA_TASKS_GENERATE_TITLES'),
         'tasks.translate' => env('QUOTA_TASKS_TRANSLATE'),
         'tasks.translate-task' => env('QUOTA_TASKS_TRANSLATE_TASK'),
         'tasks.translate-content' => env('QUOTA_TASKS_TRANSLATE_CONTENT'),

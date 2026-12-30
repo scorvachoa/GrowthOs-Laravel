@@ -44,6 +44,7 @@ const emit = defineEmits([
     'moveToPending',
     'editSession',
     'deleteSession',
+    'shareSaved',
 ])
 
 const notes = ref(props.observation?.notes || '')
@@ -114,6 +115,10 @@ function canEditTask(task) {
     return props.canEdit && !task.shared_by_user_name
 }
 
+function canShareTask(task) {
+    return task.created_by === currentUserId && props.canEdit
+}
+
 function taskUrl(task) {
     return task.youtube_url || ''
 }
@@ -144,8 +149,11 @@ function openShare(task) {
 
 function onShareSaved() {
     showShareModal.value = false
+    const saved = shareTarget.value
     shareTarget.value = null
-    emit('close')
+    // Mantener el panel del día abierto y recargar tareas del día para
+    // reflejar los shares guardados (antes se cerraba el sidebar).
+    emit('shareSaved', saved)
 }
 
 function openEditSession(task) {
@@ -332,7 +340,7 @@ onUnmounted(() => {
                                 title="Eliminar tarea">
                                 <Trash2 class="w-4 h-4" />
                             </button>
-                            <button @click="openShare(task)"
+                            <button v-if="canShareTask(task)" @click="openShare(task)"
                                 class="p-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white transition"
                                 title="Compartir tarea">
                                 <Share2 class="w-4 h-4" />
@@ -387,7 +395,7 @@ onUnmounted(() => {
                                     class="text-xs px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition">
                                     Editar
                                 </button>
-                                <button @click="openShare(task)"
+                                <button v-if="canShareTask(task)" @click="openShare(task)"
                                     class="p-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white transition"
                                     title="Compartir tarea">
                                     <Share2 class="w-3.5 h-3.5" />
@@ -440,7 +448,7 @@ onUnmounted(() => {
 
     <ShareModal
         :show="showShareModal"
-        :shareable-type="shareTarget?.is_extra_task ? 'extra_tasks' : 'video_tasks'"
+        :shareable-type="shareTarget?.is_extra ? 'extra_tasks' : 'video_tasks'"
         :shareable-id="shareTarget?.id"
         :current-shares="shareTarget?.shared_with_users || []"
         @close="showShareModal = false"

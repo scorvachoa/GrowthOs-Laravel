@@ -27,11 +27,11 @@ class InstagramController extends Controller
 
         return Inertia::render('Instagram/Index', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebookPage($orgId) : null,
-            'account' => $orgId ? $instagram->account($orgId) : null,
-            'feed' => $orgId ? $instagram->feed($orgId) : null,
-            'insights' => $orgId ? $instagram->insights($orgId, $days) : null,
             'days' => $orgId ? $days : null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebookPage($orgId) : null, 'instagram_index'),
+            'account' => Inertia::defer(fn () => $orgId ? $instagram->account($orgId) : null, 'instagram_index'),
+            'feed' => Inertia::defer(fn () => $orgId ? $instagram->feed($orgId) : null, 'instagram_index'),
+            'insights' => Inertia::defer(fn () => $orgId ? $instagram->insights($orgId, $days) : null, 'instagram_index'),
         ]);
     }
 
@@ -41,9 +41,9 @@ class InstagramController extends Controller
 
         return Inertia::render('Instagram/Comments', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebookPage($orgId) : null,
-            'account' => $orgId ? $instagram->account($orgId) : null,
-            'comments' => $orgId ? $comments->threads($orgId) : null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebookPage($orgId) : null, 'instagram_comments'),
+            'account' => Inertia::defer(fn () => $orgId ? $instagram->account($orgId) : null, 'instagram_comments'),
+            'comments' => Inertia::defer(fn () => $orgId ? $comments->threads($orgId) : null, 'instagram_comments'),
         ]);
     }
 
@@ -167,11 +167,11 @@ class InstagramController extends Controller
 
         return Inertia::render('Instagram/Messages', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebookPage($orgId) : null,
-            'account' => $orgId ? $instagram->account($orgId) : null,
-            'conversations' => $orgId ? $messages->conversations($orgId, 'instagram') : null,
-            'thread' => ($orgId && $conversationId) ? $messages->messages($orgId, $conversationId) : null,
             'conversation_id' => $conversationId ?: null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebookPage($orgId) : null, 'instagram_messages'),
+            'account' => Inertia::defer(fn () => $orgId ? $instagram->account($orgId) : null, 'instagram_messages'),
+            'conversations' => Inertia::defer(fn () => $orgId ? $messages->conversations($orgId, 'instagram') : null, 'instagram_messages'),
+            'thread' => Inertia::defer(fn () => ($orgId && $conversationId) ? $messages->messages($orgId, $conversationId) : null, 'instagram_messages'),
         ]);
     }
 

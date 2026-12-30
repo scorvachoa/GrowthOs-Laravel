@@ -1,5 +1,5 @@
 <script setup>
-import { Link } from '@inertiajs/vue3'
+import { Link, Deferred } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import { usePermissions } from '@/Composables/usePermissions'
@@ -50,7 +50,65 @@ function avatarGradient(title) {
 
 <template>
     <AppLayout>
-        <div class="space-y-6">
+        <Deferred :data="['connection', 'conversations', 'thread']">
+            <template #fallback>
+                <div class="space-y-6 animate-pulse" aria-busy="true" aria-label="Cargando mensajes de Facebook">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-48 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-72 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-10 w-32 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="h-10 w-36 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                        </div>
+                    </div>
+
+                    <div class="grid gap-6 lg:grid-cols-[340px_1fr]">
+                        <div class="flex h-[72vh] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                            <div class="border-b border-gray-100 p-4 dark:border-gray-800">
+                                <div class="flex items-center justify-between">
+                                    <div class="h-4 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-5 w-8 rounded-full bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                                <div class="mt-3 h-9 rounded-full bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                            <div class="flex-1 space-y-0">
+                                <div v-for="i in 5" :key="i" class="flex items-start gap-3 border-b border-gray-100 dark:border-gray-800 p-4">
+                                    <div class="h-11 w-11 shrink-0 rounded-full bg-gray-200 dark:bg-gray-800" />
+                                    <div class="flex-1 space-y-2">
+                                        <div class="h-3.5 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+                                        <div class="h-3 w-full rounded bg-gray-100 dark:bg-gray-800/70" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex h-[72vh] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                            <div class="flex items-center gap-3 border-b border-gray-100 p-4 dark:border-gray-800">
+                                <div class="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
+                                <div class="space-y-2">
+                                    <div class="h-4 w-36 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-3 w-24 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                            <div class="flex-1 space-y-4 bg-gray-50 p-4 dark:bg-gray-950/50">
+                                <div v-for="i in 4" :key="i" class="flex" :class="i % 2 === 0 ? 'justify-end' : 'justify-start'">
+                                    <div class="h-12 w-2/5 rounded-3xl bg-gray-200 dark:bg-gray-800" />
+                                </div>
+                            </div>
+                            <div class="border-t border-gray-100 p-4 dark:border-gray-800">
+                                <div class="h-12 rounded-2xl bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-6">
             <!-- Header -->
             <PageHeader title="Mensajes" subtitle="Lee y responde los mensajes de Messenger de tu Página" :icon="Facebook">
                 <template #leading>
@@ -323,6 +381,7 @@ function avatarGradient(title) {
                     </template>
                 </div>
             </div>
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

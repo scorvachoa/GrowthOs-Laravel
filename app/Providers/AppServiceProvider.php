@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AiCredential;
+use App\Models\AiPromptSetting;
 use App\Models\Channel;
 use App\Models\ExtraTask;
 use App\Models\GeneratedVideo;
@@ -15,6 +16,7 @@ use App\Models\VideoTask;
 use App\Models\WorkSession;
 use App\Observers\NotificationObserver;
 use App\Policies\AiCredentialPolicy;
+use App\Policies\AiPromptSettingPolicy;
 use App\Policies\ChannelPolicy;
 use App\Policies\ExtraTaskPolicy;
 use App\Policies\GeneratedVideoPolicy;
@@ -25,6 +27,7 @@ use App\Policies\ReportHistoryPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VideoTaskPolicy;
 use App\Policies\WorkSessionPolicy;
+use App\Services\AI\AiPromptResolver;
 use App\Services\AI\AiRequestContext;
 use App\Services\Integrations\IntegrationKeyResolver;
 use Illuminate\Notifications\DatabaseNotification;
@@ -37,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AiRequestContext::class);
+        $this->app->singleton(AiPromptResolver::class);
         $this->app->singleton(IntegrationKeyResolver::class);
     }
 
@@ -54,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ReportHistory::class, ReportHistoryPolicy::class);
         Gate::policy(WorkSession::class, WorkSessionPolicy::class);
         Gate::policy(AiCredential::class, AiCredentialPolicy::class);
+        Gate::policy(AiPromptSetting::class, AiPromptSettingPolicy::class);
         Gate::policy(IntegrationCredential::class, IntegrationCredentialPolicy::class);
 
         DatabaseNotification::observe(NotificationObserver::class);

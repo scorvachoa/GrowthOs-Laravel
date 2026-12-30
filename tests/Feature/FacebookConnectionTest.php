@@ -351,7 +351,9 @@ class FacebookConnectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Company/Index')
-                ->where('facebook', null));
+                ->missing('facebook')
+                ->loadDeferredProps('company_facebook', fn ($page) => $page
+                    ->where('facebook', null)));
     }
 
     public function test_admin_from_another_org_cannot_disconnect_this_org(): void
@@ -379,10 +381,12 @@ class FacebookConnectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Company/Index')
-                ->where('facebook.connected', true)
-                ->where('facebook.page_name', 'Mi Página')
-                ->where('facebook.stale', false)
-                ->where('facebook.followers', 1500));
+                ->missing('facebook')
+                ->loadDeferredProps('company_facebook', fn ($page) => $page
+                    ->where('facebook.connected', true)
+                    ->where('facebook.page_name', 'Mi Página')
+                    ->where('facebook.stale', false)
+                    ->where('facebook.followers', 1500)));
     }
 
     public function test_company_index_flags_stale_when_graph_api_fails(): void
@@ -399,8 +403,10 @@ class FacebookConnectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Company/Index')
-                ->where('facebook.connected', true)
-                ->where('facebook.stale', true)
-                ->where('facebook.followers', 42));
+                ->missing('facebook')
+                ->loadDeferredProps('company_facebook', fn ($page) => $page
+                    ->where('facebook.connected', true)
+                    ->where('facebook.stale', true)
+                    ->where('facebook.followers', 42)));
     }
 }

@@ -718,7 +718,9 @@ export function usePlanning(props) {
             description: form.description || '',
             status: form.status,
             location: form.location,
+            work_group_id: form.work_group_id ?? null,
             shared_user_ids: form.shared_user_ids || [],
+            shared_roles: form.shared_roles || [],
         }
         try {
             if (editingExtra.value) {

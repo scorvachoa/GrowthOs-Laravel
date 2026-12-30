@@ -164,15 +164,20 @@ class InstagramMessagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Messages')
-                ->where('connection.page_name', 'InkaGo')
-                ->where('account.username', 'inkago')
-                ->where('conversations.error', false)
-                ->has('conversations.conversations', 2)
-                ->where('conversations.conversations.0.id', 't_ig.111')
-                ->where('conversations.conversations.0.title', 'Maria Lopez')
-                ->where('conversations.conversations.0.unread_count', 1)
-                ->where('thread', null)
-                ->where('conversation_id', null));
+                ->missing('connection')
+                ->missing('account')
+                ->missing('conversations')
+                ->missing('thread')
+                ->where('conversation_id', null)
+                ->loadDeferredProps('instagram_messages', fn ($page) => $page
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('account.username', 'inkago')
+                    ->where('conversations.error', false)
+                    ->has('conversations.conversations', 2)
+                    ->where('conversations.conversations.0.id', 't_ig.111')
+                    ->where('conversations.conversations.0.title', 'Maria Lopez')
+                    ->where('conversations.conversations.0.unread_count', 1)
+                    ->where('thread', null)));
 
         Http::assertSent(fn ($request) => str_contains($request->url(), '/conversations')
             && str_contains($request->url(), 'platform=instagram'));
@@ -189,10 +194,12 @@ class InstagramMessagesTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Messages')
                 ->where('conversation_id', 't_ig.111')
-                ->has('thread.messages', 2)
-                ->where('thread.error', false)
-                ->where('thread.messages.0.is_page', false)
-                ->where('thread.messages.1.is_page', true));
+                ->missing('thread')
+                ->loadDeferredProps('instagram_messages', fn ($page) => $page
+                    ->has('thread.messages', 2)
+                    ->where('thread.error', false)
+                    ->where('thread.messages.0.is_page', false)
+                    ->where('thread.messages.1.is_page', true)));
     }
 
     public function test_instagram_messages_page_handles_graph_error(): void
@@ -209,8 +216,9 @@ class InstagramMessagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Instagram/Messages')
-                ->where('conversations.error', true)
-                ->where('conversations.conversations', []));
+                ->loadDeferredProps('instagram_messages', fn ($page) => $page
+                    ->where('conversations.error', true)
+                    ->where('conversations.conversations', [])));
     }
 
     public function test_instagram_messages_send_succeeds_and_clears_cache(): void

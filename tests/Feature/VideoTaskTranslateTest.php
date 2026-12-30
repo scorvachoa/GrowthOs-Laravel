@@ -128,6 +128,52 @@ class VideoTaskTranslateTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_translate_task_rejects_locale_already_translated_in_the_group(): void
+    {
+        $this->fakeDeepL();
+        $source = $this->sourceTask();
+        $group = (string) Str::uuid();
+        $source->update(['translation_group_id' => $group]);
+        $this->sourceTask([
+            'title' => 'Hermana en ingles',
+            'channel_id' => $this->enChannel->id,
+            'locale' => 'en',
+            'time_range' => '11:00-13:00',
+            'translation_group_id' => $group,
+            'translated_from_task_id' => $source->id,
+        ]);
+
+        $response = $this->actingAs($this->admin)->postJson('/tasks/'.$source->id.'/translate', [
+            'locale' => 'en',
+            'channel_id' => $this->enChannel->id,
+            'task_date' => $this->monday(),
+            'time_range' => '14:00-16:00',
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('ya tiene una traducción', $response->json('error'));
+        $this->assertSame(2, VideoTask::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_translate_task_rejects_same_locale_as_source(): void
+    {
+        $this->fakeDeepL();
+        $source = $this->sourceTask();
+
+        $response = $this->actingAs($this->admin)->postJson('/tasks/'.$source->id.'/translate', [
+            'locale' => 'es',
+            'channel_id' => $this->esChannel->id,
+            'task_date' => $this->monday(),
+            'time_range' => '14:00-16:00',
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('ya tiene una traducción', $response->json('error'));
+        $this->assertSame(1, VideoTask::count());
+        Http::assertNothingSent();
+    }
+
     public function test_translate_task_rejects_occupied_slot(): void
     {
         $this->fakeDeepL();

@@ -27,10 +27,10 @@ class FacebookController extends Controller
 
         return Inertia::render('Facebook/Index', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebook->pageInfo($orgId) : null,
-            'feed' => $orgId ? $pages->feed($orgId) : null,
-            'insights' => $orgId ? $pages->insights($orgId, $days) : null,
             'days' => $orgId ? $days : null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebook->pageInfo($orgId) : null, 'facebook_index'),
+            'feed' => Inertia::defer(fn () => $orgId ? $pages->feed($orgId) : null, 'facebook_index'),
+            'insights' => Inertia::defer(fn () => $orgId ? $pages->insights($orgId, $days) : null, 'facebook_index'),
         ]);
     }
 
@@ -40,8 +40,8 @@ class FacebookController extends Controller
 
         return Inertia::render('Facebook/Comments', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebook->pageInfo($orgId) : null,
-            'comments' => $orgId ? $comments->threads($orgId) : null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebook->pageInfo($orgId) : null, 'facebook_comments'),
+            'comments' => Inertia::defer(fn () => $orgId ? $comments->threads($orgId) : null, 'facebook_comments'),
         ]);
     }
 
@@ -107,10 +107,10 @@ class FacebookController extends Controller
 
         return Inertia::render('Facebook/Messages', [
             'organization_id' => $orgId ?: null,
-            'connection' => $orgId ? $this->facebook->pageInfo($orgId) : null,
-            'conversations' => $orgId ? $messages->conversations($orgId, 'messenger') : null,
-            'thread' => ($orgId && $conversationId) ? $messages->messages($orgId, $conversationId) : null,
             'conversation_id' => $conversationId ?: null,
+            'connection' => Inertia::defer(fn () => $orgId ? $this->facebook->pageInfo($orgId) : null, 'facebook_messages'),
+            'conversations' => Inertia::defer(fn () => $orgId ? $messages->conversations($orgId, 'messenger') : null, 'facebook_messages'),
+            'thread' => Inertia::defer(fn () => ($orgId && $conversationId) ? $messages->messages($orgId, $conversationId) : null, 'facebook_messages'),
         ]);
     }
 

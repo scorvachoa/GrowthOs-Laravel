@@ -375,7 +375,7 @@ app/
 │   │                        # GeneratedVideo, ReportHistory (9 policies)
 ├── Services/
 │   ├── AI/                  # GeminiService, ElevenLabsService, DeepLService, AIContentService, Prompts,
-│   │                        # ScriptCleaner, CopyParser, PhraseCleaner, TitlesThumbnailsParser
+│   │                        # ScriptCleaner, CopyParser, PhraseCleaner, TitlesParser, AiPromptResolver, PromptComposer
 │   └── PlanningCalendarService, PlanningValidator, PeruHolidayService, DashboardService,
 │       UserService, IdeaService, YouTubeService, ReportService
 ├── Support/                 # WorkBlocks (lógica de bloques de trabajo)
@@ -421,6 +421,7 @@ resources/js/
     ├── Roles/               # Index + Create + Edit + RoleForm
     ├── Settings/            # Index (horario laboral, YouTube, dashboard, empresa + canales inline)
     │                        # Keys (claves de IA por usuario/empresa, modelo y credenciales de ElevenLabs y DeepL)
+    │                        # Prompts (opciones de prompts IA por empresa/usuario con vista previa en vivo)
     ├── Users/               # Index + Create + Edit
     ├── VideoTasks/          # Create, Edit, Show (historial + sesiones + compartir + traducciones vinculadas + modal Traducir),
     │                        # Components/VideoTaskForm (selector de idioma + traducir desde una tarea existente)
@@ -442,7 +443,7 @@ INICIAR.txt                   # Instrucciones de uso del script de inicio
 - **Componentes Vue reutilizables** — DRY en formularios y UI
 - **Activity Log** — `spatie/laravel-activitylog` registra automáticamente cambios en `User`, `VideoTask` (incluyendo `script`, `copy`, `key_phrases`) y `WorkSession` (quién, qué, cuándo)
 - **PDF generation** — `barryvdh/laravel-dompdf` con plantilla Blade agrupada por días, logo empresa (base64), color corporativo, links en cursiva y footer con nombre del sistema. Incluye tareas extra con descripción detallada.
-- **AI Generator** — Módulo de generación de contenido con **Google Gemini 3.8 Flash** (rotación de las claves guardadas en el panel, con retry automático, manejo de rate-limit y respaldo automático de modelo si el elegido se retira o satura) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `Prompts` (configurables por `.env`). Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
+- **AI Generator** — Módulo de generación de contenido con **Google Gemini 3.8 Flash** (rotación de las claves guardadas en el panel, con retry automático, manejo de rate-limit y respaldo automático de modelo si el elegido se retira o satura) y **ElevenLabs** (TTS a MP3). Servicios: `GeminiService`, `ElevenLabsService`, `AIContentService`, `ScriptCleaner`, `CopyParser`, `PhraseCleaner`, `TitlesParser`, `Prompts`, `AiPromptResolver`, `PromptComposer`. Prompts reestructurados: Hook→Promesa→Desarrollo→Revelación→Cierre, 7 tipos de gancho, 6 fórmulas de contenido, micro-ganchos cada 5-10s; las opciones de cada acción (nicho, audiencia, tono, idioma, emojis, CTA, duración, hook, estilo, cantidad, límites…) se configuran por empresa y por usuario en `/settings/prompts` (esquema en `config/ai_prompts.php`, jerarquía personal → empresa → defaults, guardado disperso) y se pueden sobrescribir por generación. La generación de títulos devuelve sólo títulos. Persistencia en tabla `generated_videos` con flag `used_in_planner`. Envío directo al planificador desde el generador y el historial.
 - **Permisos granulares** — cada acción CRUD tiene su propio permiso (41 permisos en 12 grupos). Las rutas se protegen con middleware `can:*` en backend y la UI oculta botones según los permisos del usuario.
 - **Traducciones (DeepL)** — `DeepLService` con la clave de DeepL guardada en `/settings/keys`; una tarea por idioma, tareas hermanas vinculadas vía `translation_group_id`/`translated_from_task_id`, historial de traducciones en el detalle y candidatas a traducir con búsqueda.
 - **Resumen semanal session-aware** — `DashboardService::weeklySummaryContext()` calcula el estado efectivo de cada tarea contando sus sesiones completadas (`withCount`) y cachea el resultado con clave versionada `weekly_summary:v2:{empresa}:{semana}`.

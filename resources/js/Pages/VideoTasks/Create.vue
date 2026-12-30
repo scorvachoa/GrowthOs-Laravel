@@ -28,6 +28,7 @@ const form = useForm({
     work_group_id: null,
     locale: 'es',
     shared_user_ids: [],
+    shared_roles: [],
     depends_on_ids: [],
 })
 

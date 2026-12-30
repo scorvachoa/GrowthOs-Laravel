@@ -5,7 +5,7 @@ import { usePermissions } from '@/Composables/usePermissions'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
-import { ToggleLeft, Clock, Eye, BarChart3, Monitor, KeyRound } from 'lucide-vue-next'
+import { ToggleLeft, Clock, Eye, BarChart3, Monitor, KeyRound, Sparkles } from 'lucide-vue-next'
 
 const { can } = usePermissions()
 const canEdit = (section) => can(section)
@@ -109,12 +109,20 @@ function submit() {
     <AppLayout>
         <div class="space-y-6">
             <PageHeader title="Configuración" subtitle="Preferencias personales" :icon="Monitor">
-                <button v-if="can('generate ai') || can('edit empresa')" type="button"
-                    @click="router.get('/settings/keys')"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
-                    <KeyRound class="w-4 h-4" />
-                    Administrar claves
-                </button>
+                <div v-if="can('generate ai') || can('edit empresa')" class="flex flex-wrap items-center gap-2">
+                    <button type="button"
+                        @click="router.get('/settings/prompts')"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                        <Sparkles class="w-4 h-4" />
+                        Prompts de IA
+                    </button>
+                    <button type="button"
+                        @click="router.get('/settings/keys')"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+                        <KeyRound class="w-4 h-4" />
+                        Administrar claves
+                    </button>
+                </div>
             </PageHeader>
 
             <form @submit.prevent="submit" class="space-y-6">

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { Deferred } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import SearchInput from '@/Components/Forms/SearchInput.vue'
@@ -7,9 +8,9 @@ import { useFormat } from '@/Composables/useFormat'
 import { MessageCircle, MessageSquare, ThumbsUp, Youtube, ExternalLink, AlertCircle } from 'lucide-vue-next'
 
 const props = defineProps({
-    channels: Array,
-    threads: Array,
-    api_connected: Boolean,
+    channels: { type: Array, default: () => [] },
+    threads: { type: Array, default: () => [] },
+    api_connected: { type: Boolean, default: false },
 })
 
 const activeChannelId = ref(null)
@@ -58,7 +59,51 @@ const threadUrl = (thread) =>
 
 <template>
     <AppLayout>
-        <div class="space-y-6">
+        <Deferred :data="['channels', 'threads', 'api_connected']">
+            <template #fallback>
+                <div class="space-y-6 animate-pulse" aria-busy="true" aria-label="Cargando comentarios de YouTube">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-48 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-64 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="h-10 w-64 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                        <div class="flex gap-4 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                            <div v-for="i in 3" :key="i" class="h-9 w-32 rounded-lg bg-gray-100 dark:bg-gray-800" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div v-for="i in 3" :key="i"
+                            class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+                            <div class="h-1 bg-gray-200 dark:bg-gray-800" />
+                            <div class="p-5 space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800" />
+                                    <div class="flex-1 space-y-2">
+                                        <div class="h-4 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+                                        <div class="h-4 w-24 rounded-full bg-gray-100 dark:bg-gray-800/70" />
+                                    </div>
+                                </div>
+                                <div class="h-10 rounded-xl bg-gray-100 dark:bg-gray-800" />
+                                <div class="space-y-2">
+                                    <div class="h-4 w-full rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-4 w-5/6 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-4 w-2/3 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-6">
             <PageHeader title="Comentarios" :subtitle="subtitle">
                 <SearchInput v-model="search" placeholder="Buscar comentarios..." />
                 <div v-if="!api_connected"
@@ -218,6 +263,7 @@ const threadUrl = (thread) =>
                     </article>
                 </div>
             </template>
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

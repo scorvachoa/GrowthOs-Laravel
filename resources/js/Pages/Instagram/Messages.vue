@@ -1,5 +1,5 @@
 <script setup>
-import { Link } from '@inertiajs/vue3'
+import { Link, Deferred } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import { usePermissions } from '@/Composables/usePermissions'
@@ -42,7 +42,65 @@ const {
 
 <template>
     <AppLayout>
-        <div class="space-y-6">
+        <Deferred :data="['connection', 'account', 'conversations', 'thread']">
+            <template #fallback>
+                <div class="space-y-6 animate-pulse" aria-busy="true" aria-label="Cargando mensajes de Instagram">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-56 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-80 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-10 w-32 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="h-10 w-36 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                        </div>
+                    </div>
+
+                    <div class="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
+                        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+                            <div class="border-b border-gray-100 p-4 dark:border-gray-800">
+                                <div class="flex items-center justify-between">
+                                    <div class="h-4 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-5 w-8 rounded-full bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                                <div class="mt-3 h-9 rounded-lg bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                            <div>
+                                <div v-for="i in 5" :key="i" class="flex items-start gap-3 p-4">
+                                    <div class="h-10 w-10 shrink-0 rounded-full bg-gray-200 dark:bg-gray-800" />
+                                    <div class="flex-1 space-y-2">
+                                        <div class="h-3.5 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+                                        <div class="h-3 w-full rounded bg-gray-100 dark:bg-gray-800/70" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex min-h-[500px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+                            <div class="flex items-center gap-3 border-b border-gray-100 p-4 dark:border-gray-800">
+                                <div class="h-9 w-9 rounded-full bg-gray-200 dark:bg-gray-800" />
+                                <div class="space-y-2">
+                                    <div class="h-4 w-36 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-3 w-24 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                            <div class="flex-1 space-y-4 p-4">
+                                <div v-for="i in 4" :key="i" class="flex" :class="i % 2 === 0 ? 'justify-end' : 'justify-start'">
+                                    <div class="h-12 w-2/5 rounded-2xl bg-gray-200 dark:bg-gray-800" />
+                                </div>
+                            </div>
+                            <div class="border-t border-gray-100 p-4 dark:border-gray-800">
+                                <div class="h-12 rounded-lg bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-6">
             <PageHeader title="Mensajes de Instagram" subtitle="Lee y responde los mensajes directos de tu cuenta — pendiente de aprobación de Meta" :icon="Instagram">
                 <template #leading>
                     <Link href="/instagram" aria-label="Volver a Instagram"
@@ -290,6 +348,7 @@ const {
                     </template>
                 </div>
             </div>
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Organization;
+use App\Services\RoleProvisioningService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Permission;
@@ -74,10 +76,13 @@ class RoleController extends Controller
         $validated = $request->validate([
             'name' => [
                 'required',
-                Rule::unique('roles', 'name')->where(fn ($q) => $q->where('organization_id', $request->user()->activeOrganizationId())
-                ),
+                'string',
+                'max:255',
+                $this->reservedNameRule(),
+                Rule::unique('roles', 'name')->where(fn ($q) => $q->where('organization_id', $request->user()->activeOrganizationId())),
             ],
             'permissions' => ['array'],
+            'permissions.*' => ['string', Rule::exists('permissions', 'name')->where('guard_name', 'web')],
         ]);
 
         $role = Role::firstOrCreate([
@@ -86,6 +91,7 @@ class RoleController extends Controller
         ]);
 
         $role->syncPermissions($validated['permissions'] ?? []);
+        $this->forgetUserAuthorizationCaches($role);
 
         return redirect()
             ->route('roles.index')
@@ -123,18 +129,27 @@ class RoleController extends Controller
             abort(403);
         }
 
+        if ($role->organization_id === null && $role->name === RoleProvisioningService::ROLE_SUPER_ADMIN) {
+            abort(403, 'El rol Super Admin no se puede modificar.');
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required',
+                'string',
+                'max:255',
+                $this->reservedNameRule(),
                 Rule::unique('roles', 'name')
                     ->where(fn ($q) => $q->where('organization_id', $role->organization_id))
                     ->ignore($role->id),
             ],
             'permissions' => ['array'],
+            'permissions.*' => ['string', Rule::exists('permissions', 'name')->where('guard_name', 'web')],
         ]);
 
         $role->update(['name' => $validated['name']]);
         $role->syncPermissions($validated['permissions'] ?? []);
+        $this->forgetUserAuthorizationCaches($role);
 
         return redirect()
             ->route('roles.index')
@@ -148,10 +163,40 @@ class RoleController extends Controller
             abort(403);
         }
 
+        if ($role->organization_id === null && $role->name === RoleProvisioningService::ROLE_SUPER_ADMIN) {
+            abort(403, 'El rol Super Admin no se puede eliminar.');
+        }
+
+        $this->forgetUserAuthorizationCaches($role);
         $role->delete();
 
         return redirect()
             ->back()
             ->with('success', 'Rol eliminado correctamente.');
+    }
+
+    /**
+     * Un rol de empresa no puede llamarse "Super Admin": el middleware de rol
+     * de Spatie compara por nombre, así que heredaría el acceso global.
+     */
+    protected function reservedNameRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (strcasecmp(trim((string) $value), RoleProvisioningService::ROLE_SUPER_ADMIN) === 0) {
+                $fail('El nombre "Super Admin" está reservado.');
+            }
+        };
+    }
+
+    /**
+     * La UI cachea roles/permisos por usuario (HandleInertiaRequests): al
+     * tocar un rol se invalida la caché de quienes lo tienen asignado.
+     */
+    protected function forgetUserAuthorizationCaches(Role $role): void
+    {
+        foreach ($role->users()->pluck('id') as $userId) {
+            Cache::forget("inertia:user:{$userId}:roles");
+            Cache::forget("inertia:user:{$userId}:permissions");
+        }
     }
 }

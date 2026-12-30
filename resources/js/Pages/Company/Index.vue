@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { router, usePage } from '@inertiajs/vue3'
+import { router, usePage, Deferred } from '@inertiajs/vue3'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useCopyFeedback } from '@/Composables/useCopyFeedback'
 import AppLayout from '@/Layouts/AppLayout.vue'
@@ -20,7 +20,7 @@ const props = defineProps({
     channels: Array,
     work_groups: { type: Array, default: () => [] },
     group_users: { type: Array, default: () => [] },
-    facebook: Object,
+    facebook: { type: Object, default: null },
     social_integrations: { type: Array, default: () => [] },
     integration_organization_id: { type: Number, default: null },
     integrations_ready: { type: Object, default: () => ({ youtube: false, facebook: false }) },
@@ -959,6 +959,28 @@ function disconnectFacebook() {
                         </div>
 
                         <!-- Facebook -->
+                        <Deferred :data="['facebook']">
+                            <template #fallback>
+                                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 animate-pulse"
+                                    aria-busy="true" aria-label="Cargando conexión de Facebook">
+                                    <div class="flex items-center gap-3 mb-4">
+                                        <div class="w-10 h-10 rounded-xl bg-gray-200 dark:bg-gray-700" />
+                                        <div class="space-y-2">
+                                            <div class="h-4 w-36 rounded bg-gray-200 dark:bg-gray-700" />
+                                            <div class="h-3 w-64 rounded bg-gray-100 dark:bg-gray-700/70" />
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                                        <div class="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-700" />
+                                        <div class="flex-1 space-y-2">
+                                            <div class="h-4 w-40 rounded bg-gray-200 dark:bg-gray-700" />
+                                            <div class="h-3 w-24 rounded bg-gray-100 dark:bg-gray-700/70" />
+                                        </div>
+                                        <div class="h-9 w-24 rounded-xl bg-gray-200 dark:bg-gray-700" />
+                                    </div>
+                                </div>
+                            </template>
+
                         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
                             <div class="flex items-center gap-3 mb-4">
                                 <div class="p-2.5 rounded-xl bg-blue-100 dark:bg-blue-900/50">
@@ -1034,6 +1056,7 @@ function disconnectFacebook() {
                                 </div>
                             </div>
                         </div>
+                        </Deferred>
 
                         <!-- Claves de IA (viven en /settings/keys) -->
                         <div v-if="can('edit empresa')" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">

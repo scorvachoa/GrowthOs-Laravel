@@ -89,15 +89,19 @@ class FacebookPageTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
                 ->where('organization_id', $this->org->id)
-                ->where('connection.connected', true)
-                ->where('connection.page_name', 'InkaGo')
-                ->where('connection.stale', false)
-                ->where('connection.followers', 150)
-                ->where('feed.error', false)
-                ->has('feed.posts', 1)
-                ->where('feed.posts.0.message', 'Nuevo video en el canal')
-                ->where('feed.posts.0.likes', 12)
-                ->where('feed.posts.0.comments', 3));
+                ->missing('connection')
+                ->missing('feed')
+                ->missing('insights')
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('connection.connected', true)
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('connection.stale', false)
+                    ->where('connection.followers', 150)
+                    ->where('feed.error', false)
+                    ->has('feed.posts', 1)
+                    ->where('feed.posts.0.message', 'Nuevo video en el canal')
+                    ->where('feed.posts.0.likes', 12)
+                    ->where('feed.posts.0.comments', 3)));
     }
 
     public function test_facebook_feed_maps_video_posts(): void
@@ -137,9 +141,10 @@ class FacebookPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
-                ->where('feed.posts.0.is_video', true)
-                ->where('feed.posts.0.video_url', 'https://video.fbcdn.net/clip.mp4')
-                ->where('feed.posts.0.full_picture', 'https://cdn.example.com/thumb.jpg'));
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('feed.posts.0.is_video', true)
+                    ->where('feed.posts.0.video_url', 'https://video.fbcdn.net/clip.mp4')
+                    ->where('feed.posts.0.full_picture', 'https://cdn.example.com/thumb.jpg')));
     }
 
     public function test_facebook_page_shows_connect_form_when_not_connected(): void
@@ -150,9 +155,13 @@ class FacebookPageTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
                 ->where('organization_id', $this->org->id)
-                ->where('connection', null)
-                ->where('feed', null)
-                ->where('insights', null));
+                ->missing('connection')
+                ->missing('feed')
+                ->missing('insights')
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('connection', null)
+                    ->where('feed', null)
+                    ->where('insights', null)));
     }
 
     public function test_facebook_page_includes_daily_insights(): void
@@ -192,14 +201,15 @@ class FacebookPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
-                ->where('insights.available', true)
-                ->has('insights.days', 2)
-                ->where('insights.days.0.views', 30)
-                ->where('insights.totals.views', 42)
-                ->where('insights.totals.engagements', 13)
-                ->where('insights.totals.video_views', 1)
-                ->where('insights.previous_totals.views', 7)
-                ->has('insights.previous_days', 1));
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('insights.available', true)
+                    ->has('insights.days', 2)
+                    ->where('insights.days.0.views', 30)
+                    ->where('insights.totals.views', 42)
+                    ->where('insights.totals.engagements', 13)
+                    ->where('insights.totals.video_views', 1)
+                    ->where('insights.previous_totals.views', 7)
+                    ->has('insights.previous_days', 1)));
     }
 
     public function test_facebook_page_accepts_range_parameter(): void
@@ -240,9 +250,10 @@ class FacebookPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
-                ->where('insights.available', false)
-                ->where('connection.stale', true)
-                ->where('feed.error', true));
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('insights.available', false)
+                    ->where('connection.stale', true)
+                    ->where('feed.error', true)));
     }
 
     public function test_facebook_page_handles_graph_api_failure(): void
@@ -259,11 +270,12 @@ class FacebookPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Index')
-                ->where('connection.connected', true)
-                ->where('connection.stale', true)
-                ->where('connection.followers', 100)
-                ->where('feed.error', true)
-                ->has('feed.posts', 0));
+                ->loadDeferredProps('facebook_index', fn ($page) => $page
+                    ->where('connection.connected', true)
+                    ->where('connection.stale', true)
+                    ->where('connection.followers', 100)
+                    ->where('feed.error', true)
+                    ->has('feed.posts', 0)));
     }
 
     public function test_super_admin_without_active_company_is_sent_to_platform_dashboard(): void

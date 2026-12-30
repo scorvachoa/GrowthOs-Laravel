@@ -9,6 +9,7 @@ use App\Models\Channel;
 use App\Models\GeneratedVideo;
 use App\Models\VideoTask;
 use App\Services\AI\AIContentService;
+use App\Services\AI\AiPromptResolver;
 use App\Services\PlanningCalendarService;
 use App\Services\PlanningValidator;
 use App\Support\TimeRange;
@@ -23,6 +24,7 @@ class AIController extends Controller
 {
     public function __construct(
         protected PlanningValidator $planningValidator,
+        protected AiPromptResolver $prompts,
     ) {}
 
     protected function sharedData(): array
@@ -179,6 +181,7 @@ class AIController extends Controller
     public function generateScript(GenerateScriptRequest $request, AIContentService $ai)
     {
         $idea = trim($request->validated()['idea']);
+        $options = $this->prompts->sanitizeOverrides('script', $request->validated()['options'] ?? []);
 
         $video = GeneratedVideo::create([
             'organization_id' => auth()->user()->activeOrganizationId(),
@@ -188,7 +191,7 @@ class AIController extends Controller
         ]);
 
         try {
-            $script = $ai->generateScript($idea);
+            $script = $ai->generateScript($idea, $options);
             $video->update(['script' => $script, 'status' => GeneratedVideo::STATUS_COMPLETED]);
             $video->refresh();
         } catch (\Throwable $e) {

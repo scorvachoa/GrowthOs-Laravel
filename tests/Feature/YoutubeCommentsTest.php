@@ -79,13 +79,14 @@ class YoutubeCommentsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Youtube/Comments')
-                ->has('channels', 1)
-                ->where('channels.0.name', $channel->name)
-                ->where('channels.0.thumbnail', 'https://example.com/thumb.jpg')
-                ->has('threads', 1)
-                ->where('threads.0.author', 'Ana')
-                ->where('threads.0.video_title', 'Video de prueba')
-                ->where('api_connected', true));
+                ->loadDeferredProps('youtube_comments', fn ($page) => $page
+                    ->has('channels', 1)
+                    ->where('channels.0.name', $channel->name)
+                    ->where('channels.0.thumbnail', 'https://example.com/thumb.jpg')
+                    ->has('threads', 1)
+                    ->where('threads.0.author', 'Ana')
+                    ->where('threads.0.video_title', 'Video de prueba')
+                    ->where('api_connected', true)));
     }
 
     public function test_channels_without_id_or_from_other_orgs_are_excluded(): void
@@ -111,9 +112,10 @@ class YoutubeCommentsTest extends TestCase
             ->get('/youtube/comments')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->has('channels', 1)
-                ->where('channels.0.name', $mine->name)
-                ->has('threads', 0));
+                ->loadDeferredProps('youtube_comments', fn ($page) => $page
+                    ->has('channels', 1)
+                    ->where('channels.0.name', $mine->name)
+                    ->has('threads', 0)));
     }
 
     public function test_only_threads_from_the_last_seven_days_are_shown(): void
@@ -143,8 +145,9 @@ class YoutubeCommentsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Youtube/Comments')
-                ->has('threads', 1)
-                ->where('threads.0.author', 'Ana'));
+                ->loadDeferredProps('youtube_comments', fn ($page) => $page
+                    ->has('threads', 1)
+                    ->where('threads.0.author', 'Ana')));
     }
 
     public function test_comments_page_handles_missing_api_key(): void
@@ -164,8 +167,9 @@ class YoutubeCommentsTest extends TestCase
             ->get('/youtube/comments')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->has('channels', 1)
-                ->has('threads', 0)
-                ->where('api_connected', false));
+                ->loadDeferredProps('youtube_comments', fn ($page) => $page
+                    ->has('channels', 1)
+                    ->has('threads', 0)
+                    ->where('api_connected', false)));
     }
 }

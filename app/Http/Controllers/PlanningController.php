@@ -15,6 +15,7 @@ use App\Support\WorkBlocks;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class PlanningController extends Controller
@@ -292,7 +293,12 @@ class PlanningController extends Controller
     {
         $request->validate([
             'date' => ['required', 'date'],
-            'except_task_id' => ['nullable', 'exists:video_tasks,id'],
+            'except_task_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('video_tasks', 'id')
+                    ->where(fn ($q) => $q->where('organization_id', Auth::user()->activeOrganizationId())),
+            ],
         ]);
 
         $date = $request->string('date');

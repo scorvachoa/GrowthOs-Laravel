@@ -5,12 +5,14 @@ namespace App\Http\Controllers\AI;
 use App\Http\Controllers\Controller;
 use App\Models\GeneratedVideo;
 use App\Services\AI\AIContentService;
+use App\Services\AI\AiPromptResolver;
 use Illuminate\Http\Request;
 
 class PhrasesController extends Controller
 {
     public function __construct(
         protected AIContentService $ai,
+        protected AiPromptResolver $prompts,
     ) {}
 
     public function generate(Request $request)
@@ -19,13 +21,15 @@ class PhrasesController extends Controller
             'script' => ['required', 'string', 'min:10', 'max:5000'],
             'idea' => ['nullable', 'string', 'max:500'],
             'video_id' => ['nullable', 'integer', 'exists:generated_videos,id'],
+            'options' => ['nullable', 'array'],
         ]);
 
         $idea = trim($validated['idea'] ?? '');
         $script = trim($validated['script']);
+        $options = $this->prompts->sanitizeOverrides('phrases', $validated['options'] ?? []);
 
         try {
-            $phrases = $this->ai->generatePhrases($script);
+            $phrases = $this->ai->generatePhrases($script, $options);
         } catch (\Throwable $e) {
             report($e);
 
@@ -48,10 +52,14 @@ class PhrasesController extends Controller
             'script' => ['required', 'string', 'min:10', 'max:5000'],
             'idea' => ['nullable', 'string', 'max:500'],
             'video_id' => ['nullable', 'integer', 'exists:generated_videos,id'],
+            'copy_options' => ['nullable', 'array'],
+            'phrases_options' => ['nullable', 'array'],
         ]);
 
         $idea = trim($validated['idea'] ?? '');
         $script = trim($validated['script']);
+        $copyOptions = $this->prompts->sanitizeOverrides('copy', $validated['copy_options'] ?? []);
+        $phrasesOptions = $this->prompts->sanitizeOverrides('phrases', $validated['phrases_options'] ?? []);
 
         $copy = null;
         $phrases = null;
@@ -59,14 +67,14 @@ class PhrasesController extends Controller
         $phrasesError = null;
 
         try {
-            $copy = $this->ai->generateCopy($script);
+            $copy = $this->ai->generateCopy($script, $copyOptions);
         } catch (\Throwable $e) {
             report($e);
             $copyError = 'No se pudo generar el copy. Inténtalo de nuevo.';
         }
 
         try {
-            $phrases = $this->ai->generatePhrases($script);
+            $phrases = $this->ai->generatePhrases($script, $phrasesOptions);
         } catch (\Throwable $e) {
             report($e);
             $phrasesError = 'No se pudieron generar las frases. Inténtalo de nuevo.';

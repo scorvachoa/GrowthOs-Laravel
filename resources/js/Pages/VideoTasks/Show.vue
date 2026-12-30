@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import ConfirmDeleteModal from '@/Components/Modals/ConfirmDelete.vue'
+import AlertModal from '@/Components/Modals/AlertModal.vue'
 import { Copy, Check, ExternalLink, Users, Share2, Plus, X, ArrowLeft, ChevronLeft, ChevronRight, Download, Languages, Loader2, Lock, Link2, RefreshCw, Video as VideoIcon, Pencil, Trash2, Music2, Youtube, RotateCcw, AlertTriangle } from 'lucide-vue-next'
 import ShareModal from '@/Components/Modals/ShareModal.vue'
 import CompleteVideoUrlModal from '@/Pages/Planning/Components/CompleteVideoUrlModal.vue'
@@ -357,6 +358,7 @@ async function saveCreateSession() {
 }
 
 const showTranslateModal = ref(false)
+const showTranslateAllDoneModal = ref(false)
 const translating = ref(false)
 const translateError = ref('')
 const translateLocale = ref('es')
@@ -428,6 +430,17 @@ const translateLocales = computed(() => {
     return locales.length ? locales : ['es']
 })
 
+/** Idiomas que ya tienen tarea en este grupo de traducción (incluida la actual). */
+const translateTakenLocales = computed(() => {
+    const taken = new Set((props.translation_history || []).map(item => item.locale || 'es'))
+    taken.add(props.task.locale || 'es')
+    return taken
+})
+
+const translateAvailableLocales = computed(() =>
+    translateLocales.value.filter(lang => !translateTakenLocales.value.has(lang))
+)
+
 const translateChannels = computed(() => {
     const list = (props.channels || []).filter(c => (c.locales || []).includes(translateLocale.value))
     if (list.length && !list.some(c => c.id === translateChannelId.value)) {
@@ -439,16 +452,23 @@ const translateChannels = computed(() => {
 const canTranslateTask = computed(() => can('create planning') && can('generate ai'))
 
 function openTranslateModal() {
-    const locales = translateLocales.value
-    const taskLocale = props.task.locale || 'es'
-    translateLocale.value = locales.includes(taskLocale) ? taskLocale : (locales[0] || 'es')
+    if (!translateAvailableLocales.value.length) {
+        showTranslateAllDoneModal.value = true
+        return
+    }
+    translateLocale.value = translateAvailableLocales.value[0]
     translateChannelId.value = null
+    translateError.value = ''
     translateDate.value = translateToday.value
     showTranslateModal.value = true
 }
 
 async function submitTranslate() {
     if (translating.value) return
+    if (!translateLocale.value || translateTakenLocales.value.has(translateLocale.value)) {
+        translateError.value = 'Ese idioma ya tiene una traducción para esta tarea. Elige otro.'
+        return
+    }
     translateError.value = ''
     translating.value = true
     try {
@@ -646,7 +666,7 @@ function exportTxt() {
                         <Languages class="w-3.5 h-3.5" />
                         Traducir
                     </button>
-                    <button v-if="!task.shared_by_user_name" @click="showShareModal = true"
+                    <button v-if="task.created_by === currentUserId && can('edit planning')" @click="showShareModal = true"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                         <Share2 class="w-3.5 h-3.5" />
                         Compartir
@@ -1157,6 +1177,12 @@ function exportTxt() {
                     </div>
                 </div>
             </Teleport>
+            <AlertModal
+                :show="showTranslateAllDoneModal"
+                type="info"
+                title="Tarea ya traducida"
+                message="Esta tarea ya fue traducida a todos los idiomas disponibles actualmente."
+                @close="showTranslateAllDoneModal = false" />
             <Teleport to="body">
                 <div v-if="showTranslateModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 backdrop-blur-sm p-4" @click.self="showTranslateModal = false">
                     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
@@ -1172,8 +1198,10 @@ function exportTxt() {
                                 <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Idioma destino</label>
                                 <select v-model="translateLocale"
                                     class="w-full rounded-xl border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500">
-                                    <option v-for="lang in translateLocales" :key="lang" :value="lang">
-                                        {{ localeLabel(lang) }}
+                                    <option value="" disabled>Selecciona un idioma...</option>
+                                    <option v-for="lang in translateLocales" :key="lang" :value="lang"
+                                        :disabled="translateTakenLocales.has(lang)">
+                                        {{ localeLabel(lang) }}{{ translateTakenLocales.has(lang) ? ' · ya traducido' : '' }}
                                     </option>
                                 </select>
                             </div>
@@ -1224,7 +1252,7 @@ function exportTxt() {
                                 Cancelar
                             </button>
                             <button type="button" @click="submitTranslate"
-                                :disabled="translating || !translateChannelId || !translateTimeRange || translateLoadingBlocks || translateIsNonWorkingDay"
+                                :disabled="translating || !translateLocale || translateTakenLocales.has(translateLocale) || !translateChannelId || !translateTimeRange || translateLoadingBlocks || translateIsNonWorkingDay"
                                 class="px-4 py-2 text-sm font-medium bg-teal-600 hover:bg-teal-700 text-white rounded-xl transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                 <Loader2 v-if="translating" class="w-4 h-4 animate-spin" />
                                 <Languages v-else class="w-4 h-4" />

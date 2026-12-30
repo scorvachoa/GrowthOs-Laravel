@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { usePage, Link } from '@inertiajs/vue3'
+import { usePage, Link, Deferred } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import StatCard from '@/Components/UI/StatCard.vue'
@@ -24,9 +24,9 @@ const page = usePage()
 const userSettings = computed(() => page.props.auth?.user?.settings ?? {})
 
 const props = defineProps({
-    channels: Array,
-    stats: Object,
-    recent_published: Array,
+    channels: { type: Array, default: () => [] },
+    stats: { type: Object, default: () => ({ statuses: {} }) },
+    recent_published: { type: Array, default: () => [] },
 })
 
 const activeTab = ref(0)
@@ -153,7 +153,52 @@ const formatNumber = (n) => {
 
 <template>
     <AppLayout>
-        <div class="space-y-8">
+        <Deferred :data="['channels', 'stats', 'recent_published']">
+            <template #fallback>
+                <div class="space-y-8 animate-pulse" aria-busy="true" aria-label="Cargando YouTube">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-40 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-56 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="h-10 w-36 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                    </div>
+
+                    <div class="grid grid-cols-2 xl:grid-cols-5 gap-6">
+                        <div v-for="i in 5" :key="i"
+                            class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-5">
+                            <div class="h-3 w-1/2 rounded bg-gray-200 dark:bg-gray-800 mb-3" />
+                            <div class="h-7 w-1/3 rounded bg-gray-200 dark:bg-gray-800" />
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                        <div class="flex gap-4 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                            <div v-for="i in 3" :key="i" class="h-9 w-32 rounded-lg bg-gray-100 dark:bg-gray-800" />
+                        </div>
+                        <div class="p-6 space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <div v-for="i in 4" :key="i" class="h-20 rounded-xl bg-gray-100 dark:bg-gray-800" />
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                                <div v-for="i in 10" :key="i"
+                                    class="rounded-xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+                                    <div class="aspect-video bg-gray-200 dark:bg-gray-800" />
+                                    <div class="p-3 space-y-2">
+                                        <div class="h-3.5 w-full rounded bg-gray-200 dark:bg-gray-800" />
+                                        <div class="h-3 w-1/2 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-8">
             <PageHeader title="YouTube" subtitle="Canales y rendimiento de contenido" :icon="Youtube">
                 <Link href="/youtube/comments"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-medium shadow-sm transition">
@@ -411,6 +456,7 @@ const formatNumber = (n) => {
                     </div>
                 </div>
             </template>
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

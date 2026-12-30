@@ -86,8 +86,10 @@ class NotificationController extends Controller
         $userId = Auth::id();
         $sharesQuery = TaskShare::query()
             ->with(['sharedByUser', 'sharedWithUser', 'shareable'])
-            ->where('shared_by_user_id', $userId)
-            ->orWhere('shared_with_user_id', $userId);
+            ->where(function ($q) use ($userId) {
+                $q->where('shared_by_user_id', $userId)
+                    ->orWhere('shared_with_user_id', $userId);
+            });
 
         if ($request->filled('search')) {
             $search = $request->search;

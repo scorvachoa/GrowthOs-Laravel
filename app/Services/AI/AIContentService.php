@@ -9,39 +9,45 @@ class AIContentService
         protected ScriptCleaner $scriptCleaner,
         protected CopyParser $copyParser,
         protected PhraseCleaner $phraseCleaner,
-        protected TitlesThumbnailsParser $titlesThumbnailsParser,
+        protected TitlesParser $titlesParser,
+        protected PromptComposer $composer,
     ) {}
 
-    public function generateScript(string $idea): string
+    public function generateScript(string $idea, array $options = []): string
     {
-        $prompt = Prompts::buildScriptPrompt($idea);
+        $prompt = $this->composer->scriptPrompt($idea, $options);
         $rawScript = $this->gemini->generateContent($prompt);
 
         return $this->scriptCleaner->clean($rawScript);
     }
 
-    public function generateCopy(string $script): array
+    public function generateCopy(string $script, array $options = []): array
     {
-        $prompt = Prompts::buildCopyPrompt($script);
+        $prompt = $this->composer->copyPrompt($script, $options);
         $rawCopy = $this->gemini->generateContent($prompt);
 
         return $this->copyParser->parse($rawCopy);
     }
 
-    public function generatePhrases(string $script): string
+    public function generatePhrases(string $script, array $options = []): string
     {
-        $prompt = Prompts::buildPhrasesPrompt($script);
+        $prompt = $this->composer->phrasesPrompt($script, $options);
         $rawPhrases = $this->gemini->generateContent($prompt);
 
         return $this->phraseCleaner->clean($rawPhrases);
     }
 
-    public function generateTitlesAndThumbnails(string $script, string $title = ''): array
+    /**
+     * Devuelve solo los títulos sugeridos (sin thumbnails).
+     *
+     * @return array<int, string>
+     */
+    public function generateTitles(string $script, string $title = '', array $options = []): array
     {
-        $prompt = Prompts::buildTitlesThumbnailsPrompt($script, $title);
+        $prompt = $this->composer->titlesPrompt($script, $title, $options);
         $raw = $this->gemini->generateContent($prompt);
 
-        return $this->titlesThumbnailsParser->parse($raw);
+        return $this->titlesParser->parse($raw);
     }
 
     public function generateWeeklySummary(array $context): string

@@ -1,5 +1,5 @@
 <script setup>
-import { Link } from '@inertiajs/vue3'
+import { Link, Deferred } from '@inertiajs/vue3'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useTimeAgo } from '@/Composables/useTimeAgo'
 import { useCommentThreads } from '@/Composables/useCommentThreads'
@@ -12,10 +12,10 @@ const { can } = usePermissions()
 const { timeAgo } = useTimeAgo()
 
 const props = defineProps({
-    connection: Object,
-    account: Object,
-    comments: Object,
-    organization_id: Number,
+    connection: { type: Object, default: null },
+    account: { type: Object, default: null },
+    comments: { type: Object, default: null },
+    organization_id: { type: Number, default: null },
 })
 
 const {
@@ -52,7 +52,57 @@ const {
 
 <template>
     <AppLayout>
-        <div class="space-y-6">
+        <Deferred :data="['connection', 'account', 'comments']">
+            <template #fallback>
+                <div class="space-y-6 animate-pulse" aria-busy="true" aria-label="Cargando comentarios de Instagram">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-48 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-72 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-10 w-32 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="h-10 w-36 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div v-for="i in 3" :key="i"
+                            class="flex items-center gap-3 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+                            <div class="w-10 h-10 rounded-xl bg-gray-200 dark:bg-gray-800 flex-shrink-0" />
+                            <div class="space-y-2">
+                                <div class="h-5 w-12 rounded bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-3 w-24 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div v-for="i in 3" :key="i"
+                            class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+                            <div class="p-5 sm:p-6 space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-11 h-11 rounded-full bg-gray-200 dark:bg-gray-800 flex-shrink-0" />
+                                    <div class="flex-1 space-y-2">
+                                        <div class="h-4 w-36 rounded bg-gray-200 dark:bg-gray-800" />
+                                        <div class="h-4 w-2/3 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                    </div>
+                                </div>
+                                <div class="h-14 rounded-xl bg-gray-50 dark:bg-gray-800/60" />
+                                <div class="space-y-2">
+                                    <div class="h-4 w-full rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-4 w-4/5 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-6">
             <!-- Header -->
             <PageHeader title="Comentarios" subtitle="Responde los comentarios de tus publicaciones" :icon="Instagram">
                 <template #leading>
@@ -384,6 +434,7 @@ const {
             <ConfirmDelete :show="!!deleteTarget" title="Eliminar comentario"
                 :message="deleteTarget ? 'Se eliminará de Instagram permanentemente: ' + (deleteTarget.message || '(sin texto)').slice(0, 120) : null"
                 @confirm="confirmDelete" @close="deleteTarget = null" />
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

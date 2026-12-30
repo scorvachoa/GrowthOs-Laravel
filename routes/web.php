@@ -25,6 +25,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\Settings\ApiKeyController;
 use App\Http\Controllers\Settings\IntegrationCredentialController;
+use App\Http\Controllers\Settings\PromptController;
 use App\Http\Controllers\TaskReportController;
 use App\Http\Controllers\TaskShareController;
 use App\Http\Controllers\UserController;
@@ -111,7 +112,7 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::post('/tasks/translate', [VideoTaskController::class, 'translate'])->middleware(['can:generate ai', 'quota:tasks.translate', 'throttle:10,1'])->name('tasks.translate');
     Route::post('/tasks/{video_task}/translate', [VideoTaskController::class, 'translateTask'])->middleware(['can:create planning', 'can:generate ai', 'quota:tasks.translate-task', 'throttle:10,1'])->name('tasks.translate-task');
     Route::post('/tasks/{video_task}/translate-content', [VideoTaskController::class, 'translateContent'])->middleware(['can:create planning', 'can:generate ai', 'quota:tasks.translate-content', 'throttle:10,1'])->name('tasks.translate-content');
-    Route::post('/tasks/generate-title-thumbnails', [VideoTaskController::class, 'generateTitlesAndThumbnails'])->middleware(['can:generate ai', 'quota:tasks.generate-title-thumbnails', 'throttle:10,1'])->name('tasks.generate-title-thumbnails');
+    Route::post('/tasks/generate-titles', [VideoTaskController::class, 'generateTitles'])->middleware(['can:generate ai', 'quota:tasks.generate-titles', 'throttle:10,1'])->name('tasks.generate-titles');
     Route::get('/tasks/{video_task}/edit', [VideoTaskController::class, 'edit'])->middleware('can:edit planning')->name('tasks.edit');
     Route::put('/tasks/{video_task}', [VideoTaskController::class, 'update'])->middleware('can:edit planning')->name('tasks.update');
     Route::patch('/tasks/{video_task}/status', [VideoTaskController::class, 'updateStatus'])->middleware('can:edit planning')->name('tasks.status');
@@ -247,6 +248,20 @@ Route::middleware(['auth', 'subscription', 'company.context'])->group(function (
     Route::put('/settings/keys/ai-model', [ApiKeyController::class, 'updateModel'])
         ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
         ->name('settings.keys.ai-model');
+
+    // Prompts de IA: página aparte (no se mezcla con /settings/keys).
+    Route::get('/settings/prompts', [PromptController::class, 'index'])
+        ->middleware('permission.any:generate ai,edit empresa')
+        ->name('settings.prompts');
+    Route::put('/settings/prompts', [PromptController::class, 'update'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('settings.prompts.update');
+    Route::delete('/settings/prompts', [PromptController::class, 'reset'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:10,1'])
+        ->name('settings.prompts.reset');
+    Route::post('/settings/prompts/preview', [PromptController::class, 'preview'])
+        ->middleware(['permission.any:generate ai,edit empresa', 'throttle:60,1'])
+        ->name('settings.prompts.preview');
 
     // Claves de IA: las escrituras siguen aquí; la lectura vive en /settings/keys.
     Route::get('/ai/keys', fn () => redirect()->route('settings.keys'))->name('ai.keys');

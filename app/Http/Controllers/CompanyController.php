@@ -6,8 +6,11 @@ use App\Http\Requests\StoreChannelRequest;
 use App\Http\Requests\StoreOrganizationRequest;
 use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\Channel;
+use App\Models\IntegrationCredential;
 use App\Models\Organization;
 use App\Models\PlatformSettings;
+use App\Models\ReportHistory;
+use App\Models\TaskShare;
 use App\Models\User;
 use App\Models\WorkGroup;
 use App\Services\Facebook\AuthService;
@@ -18,6 +21,7 @@ use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -71,7 +75,7 @@ class CompanyController extends Controller
             'channels' => $channels,
             'work_groups' => $this->groupsPayload($org?->id),
             'group_users' => $this->groupUsersPayload($org?->id),
-            'facebook' => $org ? $facebook->pageInfo($org->id) : null,
+            'facebook' => $org ? Inertia::defer(fn () => $facebook->pageInfo($org->id), 'company_facebook') : null,
             'social_integrations' => $org ? $integrations->forSection($user, $org->id, 'company') : [],
             'integration_organization_id' => null,
             'integrations_ready' => $this->integrationReadiness($keys, $org?->id),
@@ -132,7 +136,13 @@ class CompanyController extends Controller
             || ! $activeOrganizationId
             || (int) $activeOrganizationId === (int) $company->id;
 
-        $channels = Channel::where('organization_id', $company->id)->orderBy('name')->get()->map(fn ($c) => $this->serializeChannel($c));
+        // Sin el scope de la empresa activa: la ficha de una empresa del Super
+        // Admin debe listar los canales de ESA empresa, no los de la activa.
+        $channels = Channel::withoutGlobalScope('organization')
+            ->where('organization_id', $company->id)
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($c) => $this->serializeChannel($c));
 
         return Inertia::render('Company/Index', [
             'companies' => null,
@@ -148,7 +158,7 @@ class CompanyController extends Controller
             'channels' => $channels,
             'work_groups' => $this->groupsPayload($company->id),
             'group_users' => $this->groupUsersPayload($company->id),
-            'facebook' => $facebook->pageInfo($company->id),
+            'facebook' => Inertia::defer(fn () => $facebook->pageInfo($company->id), 'company_facebook'),
             'social_integrations' => $canManageSocial ? $integrations->forSection($user, $company->id, 'company') : [],
             'integration_organization_id' => $isSuperAdmin && $canManageSocial ? $company->id : null,
             'integrations_ready' => $this->integrationReadiness($keys, $company->id),
@@ -230,8 +240,29 @@ class CompanyController extends Controller
             return redirect()->back()->with('error', 'No se puede eliminar una empresa con usuarios activos');
         }
 
-        $company->channels()->delete();
-        $company->delete();
+        DB::transaction(function () use ($company) {
+            // Tablas sin FK a organizations (o con nullOnDelete): se limpian
+            // explícitamente para no dejar credenciales/shares/archivos huérfanos.
+            ReportHistory::withoutGlobalScope('organization')
+                ->where('organization_id', $company->id)
+                ->get(['filename'])
+                ->each(function (ReportHistory $report) {
+                    if ($report->filename) {
+                        Storage::disk('local')->delete('reports/'.$report->filename);
+                    }
+                });
+
+            TaskShare::where('organization_id', $company->id)->delete();
+            IntegrationCredential::withoutGlobalScope('organization')
+                ->where('organization_id', $company->id)
+                ->delete();
+            Channel::withoutGlobalScope('organization')
+                ->where('organization_id', $company->id)
+                ->delete();
+
+            $company->delete();
+        });
+
         YoutubeController::bustCache();
         Cache::forget('inertia:companies');
 
@@ -240,6 +271,8 @@ class CompanyController extends Controller
 
     public function storeChannel(StoreChannelRequest $request)
     {
+        abort_if(! $request->user()->activeOrganizationId(), 403);
+
         $this->authorize('create', Channel::class);
 
         Channel::create($request->validated());

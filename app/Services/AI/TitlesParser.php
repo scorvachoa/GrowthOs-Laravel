@@ -2,13 +2,12 @@
 
 namespace App\Services\AI;
 
-class TitlesThumbnailsParser
+class TitlesParser
 {
     public function parse(string $rawTitles): array
     {
         $titles = [];
-        $thumbnails = [];
-        $section = null;
+        $section = 'titles';
 
         foreach (explode("\n", $rawTitles) as $rawLine) {
             $line = trim($rawLine);
@@ -23,22 +22,17 @@ class TitlesThumbnailsParser
                 continue;
             }
 
-            $value = $this->cleanItem($line);
-            if ($value === '') {
+            if ($section !== 'titles') {
                 continue;
             }
 
-            if ($section === 'thumbnails') {
-                $thumbnails[] = $value;
-            } else {
+            $value = $this->cleanItem($line);
+            if ($value !== '') {
                 $titles[] = $value;
             }
         }
 
-        return [
-            'titles' => array_slice($titles, 0, 6),
-            'thumbnails' => array_slice($thumbnails, 0, 6),
-        ];
+        return array_values(array_unique(array_slice($titles, 0, 10)));
     }
 
     private function heading(string $line): ?string
@@ -57,7 +51,7 @@ class TitlesThumbnailsParser
         $normalized = preg_replace('/[^a-z\s]/', '', $normalized) ?? '';
         $normalized = trim(preg_replace('/\s+/', ' ', $normalized) ?? '');
 
-        if (str_starts_with($normalized, 'titulo')) {
+        if (in_array($normalized, ['titulo', 'titulos', 'titulo sugerido', 'titulos sugeridos'], true)) {
             return 'titles';
         }
 

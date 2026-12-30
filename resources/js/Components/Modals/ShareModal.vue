@@ -19,6 +19,7 @@ const search = ref('')
 const selectedUsers = ref([])
 const roles = ref({})
 const loading = ref(false)
+const errorMessage = ref('')
 
 const filteredUsers = computed(() => {
     const q = search.value.toLowerCase()
@@ -29,11 +30,19 @@ const filteredUsers = computed(() => {
 })
 
 const selectedUserList = computed(() =>
-    selectedUsers.value.map(id => orgUsers.value.find(u => u.id === id)).filter(Boolean)
+    selectedUsers.value.map(id => orgUsers.value.find(u => u.id === id) || { id, name: `Usuario #${id}` })
 )
+
+const currentShareMap = computed(() => {
+    const map = {}
+    props.currentShares.forEach(s => { map[s.user_id || s.id] = s })
+    return map
+})
 
 watch(() => props.show, async (val) => {
     if (val) {
+        errorMessage.value = ''
+        roles.value = {}
         selectedUsers.value = props.currentShares.map(s => s.user_id || s.id)
         props.currentShares.forEach(s => {
             roles.value[s.user_id || s.id] = s.role || 'editor'
@@ -43,9 +52,11 @@ watch(() => props.show, async (val) => {
             orgUsers.value = res.data
         } catch (e) {
             console.error('Failed to load org users', e)
+            errorMessage.value = 'No se pudieron cargar los usuarios de la empresa.'
         }
     } else {
         search.value = ''
+        errorMessage.value = ''
     }
 })
 
@@ -66,6 +77,7 @@ function removeUser(userId) {
 }
 
 async function save() {
+    errorMessage.value = ''
     loading.value = true
     try {
         await axios.post('/task-shares', {
@@ -77,6 +89,11 @@ async function save() {
         emit('saved')
         emit('close')
     } catch (e) {
+        const data = e?.response?.data
+        errorMessage.value = data?.errors?.user_ids?.[0]
+            || data?.errors?.roles?.[0]
+            || data?.message
+            || 'No se pudieron guardar los permisos de la tarea.'
         console.error('Failed to save shares', e)
     } finally {
         loading.value = false
@@ -101,6 +118,13 @@ async function save() {
                 <div v-for="user in selectedUserList" :key="user.id"
                     class="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30">
                     <span class="flex-1 text-sm font-medium text-indigo-700 dark:text-indigo-300">{{ user.name }}</span>
+                    <span v-if="currentShareMap[user.id]"
+                        class="text-[10px] font-medium"
+                        :class="currentShareMap[user.id].accepted
+                            ? 'text-green-600 dark:text-green-400'
+                            : 'text-amber-600 dark:text-amber-400'">
+                        {{ currentShareMap[user.id].accepted ? 'Aceptado' : 'Pendiente' }}
+                    </span>
                     <select v-model="roles[user.id]"
                         class="text-xs rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white py-1 px-2">
                         <option value="editor">Editor</option>
@@ -127,6 +151,11 @@ async function save() {
                     Sin resultados
                 </p>
             </div>
+
+            <p v-if="errorMessage"
+                class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+                {{ errorMessage }}
+            </p>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">
                 <button @click="emit('close')"

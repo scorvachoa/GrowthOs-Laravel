@@ -18,21 +18,35 @@ class WorkGroupController extends Controller
      * La ficha de empresa del Super Admin puede apuntar a una empresa distinta
      * de la activa; el resto opera siempre sobre su empresa activa.
      */
-    private function targetOrganizationId(Request $request): int
+    private function targetOrganizationId(Request $request): ?int
     {
         $user = $request->user();
 
         if ($user->hasRole('Super Admin') && $request->filled('organization_id')) {
-            return $request->integer('organization_id');
+            $id = $request->integer('organization_id');
+
+            return $id > 0 ? $id : null;
         }
 
-        return (int) $user->activeOrganizationId();
+        $orgId = $user->activeOrganizationId();
+
+        return $orgId ? (int) $orgId : null;
+    }
+
+    private function organizationIdRules(Request $request): array
+    {
+        return $request->user()->hasRole('Super Admin')
+            ? ['nullable', 'integer', Rule::exists('organizations', 'id')]
+            : ['nullable', 'integer'];
     }
 
     private function resolveGroup(Request $request, int $id): WorkGroup
     {
+        $orgId = $this->targetOrganizationId($request);
+        abort_if(! $orgId, 403);
+
         $group = WorkGroup::withoutGlobalScope('organization')
-            ->where('organization_id', $this->targetOrganizationId($request))
+            ->where('organization_id', $orgId)
             ->find($id);
 
         abort_unless($group, 404);
@@ -45,9 +59,10 @@ class WorkGroupController extends Controller
         $this->authorize('create', WorkGroup::class);
 
         $orgId = $this->targetOrganizationId($request);
+        abort_if(! $orgId, 403);
 
         $data = $request->validate([
-            'organization_id' => ['nullable', 'integer'],
+            'organization_id' => $this->organizationIdRules($request),
             'name' => [
                 'required',
                 'string',
@@ -76,7 +91,7 @@ class WorkGroupController extends Controller
         $this->authorize('update', $group);
 
         $data = $request->validate([
-            'organization_id' => ['nullable', 'integer'],
+            'organization_id' => $this->organizationIdRules($request),
             'name' => [
                 'required',
                 'string',
@@ -128,9 +143,10 @@ class WorkGroupController extends Controller
         abort_unless($request->user()->can('edit empresa'), 403);
 
         $orgId = $this->targetOrganizationId($request);
+        abort_if(! $orgId, 403);
 
         $data = $request->validate([
-            'organization_id' => ['nullable', 'integer'],
+            'organization_id' => $this->organizationIdRules($request),
             'user_id' => [
                 'required',
                 Rule::exists('users', 'id')->where(fn ($q) => $q->where('organization_id', $orgId)),

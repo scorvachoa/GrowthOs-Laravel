@@ -9,9 +9,17 @@ class StoreChannelRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->isMethod('POST')
-            ? $this->user()->can('create empresa')
-            : $this->user()->can('edit empresa');
+        // En modo plataforma (Super Admin sin empresa activa) no se pueden
+        // crear/editar canales: quedarían con organization_id nulo.
+        if (! $this->user()->activeOrganizationId()) {
+            return false;
+        }
+
+        // La ruta de actualización también es POST (/company/channels/{channel});
+        // se distingue por el parámetro de ruta, no por el método HTTP.
+        return $this->route('channel') !== null
+            ? $this->user()->can('edit empresa')
+            : $this->user()->can('create empresa');
     }
 
     public function rules(): array

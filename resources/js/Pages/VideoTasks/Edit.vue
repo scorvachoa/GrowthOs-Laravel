@@ -32,6 +32,7 @@ const form = useForm({
     work_group_id: props.task.work_group_id || null,
     locale: props.task.locale || 'es',
     shared_user_ids: props.task.shared_user_ids || [],
+    shared_roles: props.task.shared_roles || [],
     depends_on_ids: props.task.depends_on_ids || [],
 })
 

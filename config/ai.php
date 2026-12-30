@@ -26,6 +26,13 @@ return [
 
     'max_keys_per_provider' => 2,
 
+    // Defaults de contexto del negocio usados por los prompts maestros
+    // cuando el perfil de contenido (config/ai_prompts.php) está vacío.
+    'business_type' => env('AI_BUSINESS_TYPE', 'turismo en Cusco'),
+    'target_audience' => env('AI_TARGET_AUDIENCE', 'viajeros jovenes, parejas y familias que desean conocer mas sobre cada destino antes de visitarlo'),
+    'business_url' => env('AI_BUSINESS_URL', 'https://machupicchu.center'),
+    'business_phone' => env('AI_BUSINESS_PHONE', '+51 932 222 271'),
+
     'providers' => [
         'gemini' => [
             'label' => 'Google Gemini',

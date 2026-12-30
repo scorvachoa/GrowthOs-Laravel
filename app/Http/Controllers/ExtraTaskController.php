@@ -7,6 +7,7 @@ use App\Http\Resources\ExtraTaskResource;
 use App\Models\ExtraTask;
 use App\Services\PlanningCalendarService;
 use App\Services\TaskShareService;
+use App\Support\TimeRange;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +24,7 @@ class ExtraTaskController extends Controller
         return response()->json(
             ExtraTask::query()
                 ->visibleTo()
-                ->with('shares.sharedByUser')
+                ->with('shares.sharedByUser', 'shares.sharedWithUser')
                 ->where('task_date', '>=', $request->string('fecha'))
                 ->where('task_date', '<', Carbon::parse($request->string('fecha'))->addDay())
                 ->orderBy('time_range')
@@ -80,7 +81,8 @@ class ExtraTaskController extends Controller
 
         $extraTask->update($validated);
 
-        if ($sharedUserIds !== null) {
+        // Sólo el creador administra los shares (igual que TaskShareController).
+        if ($sharedUserIds !== null && $extraTask->created_by === auth()->id()) {
             $shareService->sync($extraTask, $sharedUserIds, $sharedRoles);
         }
 
@@ -114,6 +116,12 @@ class ExtraTaskController extends Controller
             'task_date' => ['required', 'date'],
             'time_range' => ['required', 'string', 'max:32'],
         ]);
+
+        if (! TimeRange::endsAfterStart($validated['time_range'])) {
+            throw ValidationException::withMessages([
+                'time_range' => TimeRange::INVALID_MESSAGE,
+            ]);
+        }
 
         $conflict = ExtraTask::query()
             ->where('task_date', '>=', $validated['task_date'])

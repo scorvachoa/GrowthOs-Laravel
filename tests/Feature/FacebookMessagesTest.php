@@ -129,15 +129,19 @@ class FacebookMessagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Messages')
-                ->where('connection.page_name', 'InkaGo')
-                ->where('conversations.error', false)
-                ->has('conversations.conversations', 2)
-                ->where('conversations.conversations.0.id', 't_1.111')
-                ->where('conversations.conversations.0.title', 'Maria Lopez')
-                ->where('conversations.conversations.0.unread_count', 1)
-                ->where('conversations.conversations.1.title', 'Pedro Ruiz')
-                ->where('thread', null)
-                ->where('conversation_id', null));
+                ->missing('connection')
+                ->missing('conversations')
+                ->missing('thread')
+                ->where('conversation_id', null)
+                ->loadDeferredProps('facebook_messages', fn ($page) => $page
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('conversations.error', false)
+                    ->has('conversations.conversations', 2)
+                    ->where('conversations.conversations.0.id', 't_1.111')
+                    ->where('conversations.conversations.0.title', 'Maria Lopez')
+                    ->where('conversations.conversations.0.unread_count', 1)
+                    ->where('conversations.conversations.1.title', 'Pedro Ruiz')
+                    ->where('thread', null)));
     }
 
     public function test_facebook_messages_page_renders_thread(): void
@@ -151,11 +155,13 @@ class FacebookMessagesTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Messages')
                 ->where('conversation_id', 't_1.111')
-                ->has('thread.messages', 2)
-                ->where('thread.error', false)
-                ->where('thread.messages.0.is_page', false)
-                ->where('thread.messages.0.from_name', 'Maria Lopez')
-                ->where('thread.messages.1.is_page', true));
+                ->missing('thread')
+                ->loadDeferredProps('facebook_messages', fn ($page) => $page
+                    ->has('thread.messages', 2)
+                    ->where('thread.error', false)
+                    ->where('thread.messages.0.is_page', false)
+                    ->where('thread.messages.0.from_name', 'Maria Lopez')
+                    ->where('thread.messages.1.is_page', true)));
     }
 
     public function test_facebook_messages_conversations_filtered_to_messenger(): void
@@ -165,7 +171,11 @@ class FacebookMessagesTest extends TestCase
 
         $this->actingAs($this->admin)
             ->get('/facebook/messages')
-            ->assertOk();
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Facebook/Messages')
+                ->loadDeferredProps('facebook_messages', fn ($page) => $page
+                    ->where('conversations.error', false)));
 
         Http::assertSent(fn ($request) => str_contains($request->url(), '/conversations')
             && str_contains($request->url(), 'platform=messenger'));
@@ -185,8 +195,9 @@ class FacebookMessagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Messages')
-                ->where('conversations.error', true)
-                ->where('conversations.conversations', []));
+                ->loadDeferredProps('facebook_messages', fn ($page) => $page
+                    ->where('conversations.error', true)
+                    ->where('conversations.conversations', [])));
     }
 
     public function test_facebook_messages_send_succeeds_and_clears_cache(): void

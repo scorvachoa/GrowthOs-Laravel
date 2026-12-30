@@ -12,7 +12,8 @@ trait RendersShares
             return $data;
         }
 
-        $data['shared_user_ids'] = $this->shares->pluck('shared_with_user_id')->toArray();
+        $data['shared_user_ids'] = $this->shares->pluck('shared_with_user_id')->values()->toArray();
+        $data['shared_roles'] = $this->shares->pluck('role')->values()->toArray();
         $currentUserId = $request->user()?->id;
         $myShare = $this->shares->firstWhere('shared_with_user_id', $currentUserId);
         if ($myShare) {

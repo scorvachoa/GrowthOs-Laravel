@@ -15,6 +15,7 @@ class GenerateScriptRequest extends FormRequest
     {
         return [
             'idea' => ['required', 'string', 'min:3', 'max:500'],
+            'options' => ['nullable', 'array'],
         ];
     }
 }

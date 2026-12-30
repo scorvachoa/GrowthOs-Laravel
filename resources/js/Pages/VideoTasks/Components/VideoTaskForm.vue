@@ -7,7 +7,6 @@ import SearchInput from '@/Components/Forms/SearchInput.vue'
 import PrimaryButton from '@/Components/UI/PrimaryButton.vue'
 import AlertModal from '@/Components/Modals/AlertModal.vue'
 import { usePermissions } from '@/Composables/usePermissions'
-import { useCopyFeedback } from '@/Composables/useCopyFeedback'
 import { localeLabel } from '@/config/localeLabels'
 import { useDebounce } from '@/Composables/useDebounce'
 import { Sparkles, Loader2, Plus, X, Users, Languages, Link2, Music2, Youtube, ChevronDown } from 'lucide-vue-next'
@@ -35,9 +34,15 @@ const props = defineProps({
 const emit = defineEmits(['submit'])
 
 const orgUsers = ref([])
-const selectedUsers = ref([])
+const selectedUsers = ref([...(form.shared_user_ids || [])])
 const shareRoles = ref({})
 const shareSearch = ref('')
+
+if (Array.isArray(form.shared_roles)) {
+    selectedUsers.value.forEach((uid, idx) => {
+        shareRoles.value[uid] = form.shared_roles[idx] || 'editor'
+    })
+}
 
 const filteredShareUsers = computed(() => {
     if (!shareSearch.value.trim()) return orgUsers.value
@@ -50,21 +55,12 @@ onMounted(async () => {
         const res = await axios.get('/task-shares/users')
         orgUsers.value = res.data
     } catch { /* ignore */ }
-
-    if (form.shared_user_ids && form.shared_user_ids.length) {
-        selectedUsers.value = form.shared_user_ids
-    }
-    if (form.shared_roles) {
-        form.shared_user_ids.forEach((uid, idx) => {
-            shareRoles.value[uid] = form.shared_roles[idx] || 'editor'
-        })
-    }
 })
 
-watch(selectedUsers, (val) => {
-    form.shared_user_ids = val
-    form.shared_roles = val.map(uid => shareRoles.value[uid] || 'editor')
-}, { immediate: true })
+watch([selectedUsers, shareRoles], () => {
+    form.shared_user_ids = [...selectedUsers.value]
+    form.shared_roles = selectedUsers.value.map(uid => shareRoles.value[uid] || 'editor')
+}, { deep: true })
 
 // Dependencias / bloqueantes: la tarea no podrá publicarse hasta que éstas
 // estén publicadas (o canceladas).
@@ -176,8 +172,6 @@ async function generateCopyWithAi() {
 const loadingIdeas = ref(false)
 const ideasAiError = ref('')
 const aiTitles = ref([])
-const aiThumbnails = ref([])
-const { copiedKey: copiedIdea, copy } = useCopyFeedback()
 
 const canSuggestIdeas = computed(() => {
     if (!canGenerateAi || loadingIdeas.value) return false
@@ -189,16 +183,14 @@ async function generateIdeasWithAi() {
 
     ideasAiError.value = ''
     aiTitles.value = []
-    aiThumbnails.value = []
     loadingIdeas.value = true
     try {
-        const response = await axios.post('/tasks/generate-title-thumbnails', {
+        const response = await axios.post('/tasks/generate-titles', {
             script: (form.script || '').trim(),
             title: (form.title || '').trim(),
         })
         aiTitles.value = response.data.titles || []
-        aiThumbnails.value = response.data.thumbnails || []
-        if (!aiTitles.value.length && !aiThumbnails.value.length) {
+        if (!aiTitles.value.length) {
             ideasAiError.value = 'La IA no devolvió sugerencias. Inténtalo de nuevo.'
         }
     } catch (error) {
@@ -210,10 +202,6 @@ async function generateIdeasWithAi() {
 
 function applyAiTitle(t) {
     form.title = t
-}
-
-function copyAiIdea(t) {
-    copy(t, t)
 }
 
 function onScriptInput(e) {
@@ -696,31 +684,19 @@ function onSubmit() {
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
                             <Loader2 v-if="loadingIdeas" class="w-3 h-3 animate-spin" />
                             <Sparkles v-else class="w-3 h-3" />
-                            {{ loadingIdeas ? 'Generando...' : 'Sugerir títulos y thumbnails' }}
+                            {{ loadingIdeas ? 'Generando...' : 'Sugerir títulos' }}
                         </button>
                     </div>
                     <div v-if="ideasAiError" class="mt-1 text-sm text-red-500">{{ ideasAiError }}</div>
 
-                    <div v-if="aiTitles.length || aiThumbnails.length"
-                        class="mt-3 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-900/10 space-y-4">
-                        <div v-if="aiTitles.length">
-                            <p class="text-xs font-semibold text-purple-700 dark:text-purple-300 uppercase mb-2">Títulos sugeridos</p>
-                            <div class="space-y-1.5">
-                                <button type="button" v-for="t in aiTitles" :key="t" @click="applyAiTitle(t)"
-                                    class="w-full text-left px-3 py-2 rounded-lg text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-purple-400 dark:hover:border-purple-600 transition text-gray-700 dark:text-gray-300">
-                                    {{ t }}
-                                </button>
-                            </div>
-                        </div>
-                        <div v-if="aiThumbnails.length">
-                            <p class="text-xs font-semibold text-purple-700 dark:text-purple-300 uppercase mb-2">Ideas de thumbnail</p>
-                            <div class="space-y-1.5">
-                                <button type="button" v-for="t in aiThumbnails" :key="t" @click="copyAiIdea(t)"
-                                    class="w-full text-left px-3 py-2 rounded-lg text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-purple-400 dark:hover:border-purple-600 transition text-gray-700 dark:text-gray-300 flex items-start justify-between gap-2">
-                                    <span>{{ t }}</span>
-                                    <span class="text-xs text-purple-600 dark:text-purple-400 shrink-0">{{ copiedIdea === t ? 'Copiado' : 'Copiar' }}</span>
-                                </button>
-                            </div>
+                    <div v-if="aiTitles.length"
+                        class="mt-3 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-900/10 space-y-3">
+                        <p class="text-xs font-semibold text-purple-700 dark:text-purple-300 uppercase">Títulos sugeridos</p>
+                        <div class="space-y-1.5">
+                            <button type="button" v-for="t in aiTitles" :key="t" @click="applyAiTitle(t)"
+                                class="w-full text-left px-3 py-2 rounded-lg text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-purple-400 dark:hover:border-purple-600 transition text-gray-700 dark:text-gray-300">
+                                {{ t }}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -817,7 +793,7 @@ function onSubmit() {
                                 {{ orgUsers.find(u => u.id === uid)?.name || uid }}
                             </span>
                             <select :value="shareRoles[uid] || 'editor'"
-                                @change="shareRoles[uid] = $event.target.value; form.shared_roles = selectedUsers.map(id => shareRoles[id] || 'editor')"
+                                @change="shareRoles[uid] = $event.target.value"
                                 class="text-xs rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white py-1 px-2">
                                 <option value="editor">Editor</option>
                                 <option value="reader">Lector</option>

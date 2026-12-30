@@ -34,7 +34,7 @@ const {
     showRestoreModal, restoringTask, errorMessage,
     monthName, calendarDays,
     weekDays, weekName, hours, weekTaskPlacements,
-    fetchSnapshot, fetchPendingTasks,
+    fetchSnapshot, fetchPendingTasks, fetchDayTasks,
     goToday, prevMonth, nextMonth, prevWeek, nextWeek, setView,
     openDay, closeSidebar,
     createTask, viewTask, editTask,
@@ -58,6 +58,11 @@ const {
 const searchContainer = ref(null)
 
 const scopeKey = computed(() => filters.value.scope === 'group' ? `group:${filters.value.group_id}` : filters.value.scope)
+
+async function refreshDayAfterShare() {
+    if (selectedDate.value) await fetchDayTasks(selectedDate.value)
+    await fetchSnapshot()
+}
 
 // Filtros que limpia el botón "Limpiar" (el alcance es un modo, no un filtro).
 const activeFilterCount = computed(() =>
@@ -407,7 +412,8 @@ onUnmounted(() => {
                     @deleteExtra="confirmDeleteExtra"
                     @updateExtraStatus="updateExtraTaskStatus"
                     @saveObservation="saveObservation"
-                    @moveToPending="moveToPending" />
+                    @moveToPending="moveToPending"
+                    @shareSaved="refreshDayAfterShare" />
             </transition>
         </Teleport>
 

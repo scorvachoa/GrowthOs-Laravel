@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { router, usePage, Link } from '@inertiajs/vue3'
+import { router, usePage, Link, Deferred } from '@inertiajs/vue3'
 import { usePermissions } from '@/Composables/usePermissions'
 import { useTimeAgo } from '@/Composables/useTimeAgo'
 import { useFormat } from '@/Composables/useFormat'
@@ -32,11 +32,11 @@ const { timeAgo } = useTimeAgo()
 const { formatDateTime: formatDate, formatNumber } = useFormat()
 
 const props = defineProps({
-    connection: Object,
-    feed: Object,
-    insights: Object,
-    organization_id: Number,
-    days: Number,
+    connection: { type: Object, default: null },
+    feed: { type: Object, default: null },
+    insights: { type: Object, default: null },
+    organization_id: { type: Number, default: null },
+    days: { type: Number, default: null },
 })
 
 const facebookToken = ref('')
@@ -182,7 +182,85 @@ function confirmDelete() {
 
 <template>
     <AppLayout>
-        <div class="space-y-8">
+        <Deferred :data="['connection', 'feed', 'insights']">
+            <template #fallback>
+                <div class="space-y-8 animate-pulse" aria-busy="true" aria-label="Cargando Facebook">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="space-y-2">
+                                <div class="h-8 w-40 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="h-4 w-64 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-10 w-32 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                            <div class="h-10 w-32 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                        <div v-for="i in 4" :key="i"
+                            class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-5">
+                            <div class="h-3 w-1/2 rounded bg-gray-200 dark:bg-gray-800 mb-3" />
+                            <div class="h-7 w-1/3 rounded bg-gray-200 dark:bg-gray-800" />
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6">
+                        <div class="flex items-center justify-between gap-4 mb-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg bg-gray-200 dark:bg-gray-800" />
+                                <div class="space-y-2">
+                                    <div class="h-4 w-48 rounded bg-gray-200 dark:bg-gray-800" />
+                                    <div class="h-3 w-64 rounded bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                            <div class="h-8 w-40 rounded-lg bg-gray-100 dark:bg-gray-800" />
+                        </div>
+                        <div class="h-[220px] rounded-xl bg-gray-50 dark:bg-gray-800/60" />
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 flex items-center gap-5">
+                        <div class="w-20 h-20 rounded-full bg-gray-200 dark:bg-gray-800" />
+                        <div class="flex-1 space-y-2">
+                            <div class="h-6 w-48 rounded bg-gray-200 dark:bg-gray-800" />
+                            <div class="h-4 w-64 rounded bg-gray-100 dark:bg-gray-800/70" />
+                            <div class="h-4 w-40 rounded bg-gray-100 dark:bg-gray-800/70" />
+                        </div>
+                        <div class="h-10 w-28 rounded-xl bg-gray-200 dark:bg-gray-800" />
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <div class="xl:col-span-2 bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6">
+                            <div class="h-6 w-52 rounded bg-gray-200 dark:bg-gray-800 mb-6" />
+                            <div class="space-y-4">
+                                <div v-for="i in 4" :key="i" class="flex gap-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-800">
+                                    <div class="w-20 h-20 rounded-lg bg-gray-200 dark:bg-gray-700 flex-shrink-0" />
+                                    <div class="flex-1 space-y-2">
+                                        <div class="h-4 w-full rounded bg-gray-200 dark:bg-gray-700" />
+                                        <div class="h-4 w-5/6 rounded bg-gray-200 dark:bg-gray-700" />
+                                        <div class="h-3 w-1/2 rounded bg-gray-100 dark:bg-gray-700/70" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-6">
+                            <div v-for="i in 3" :key="i"
+                                class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6">
+                                <div class="h-6 w-40 rounded bg-gray-200 dark:bg-gray-800 mb-5" />
+                                <div class="space-y-3">
+                                    <div class="h-10 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                                    <div class="h-10 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                                    <div class="h-10 rounded-xl bg-gray-100 dark:bg-gray-800/70" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="space-y-8">
             <!-- Header -->
             <PageHeader title="Facebook" subtitle="Página conectada y publicaciones recientes" :icon="Facebook">
                 <button v-if="connection && can('edit empresa')" @click="openPublish"
@@ -677,6 +755,7 @@ function confirmDelete() {
             <PostPreviewModal :show="!!previewPost" network="facebook" :post="previewPost"
                 :profile="{ picture: connection?.page_picture, name: connection?.page_name }"
                 @close="previewPost = null" />
-        </div>
+            </div>
+        </Deferred>
     </AppLayout>
 </template>

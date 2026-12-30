@@ -114,19 +114,22 @@ class FacebookCommentsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Comments')
-                ->where('connection.page_name', 'InkaGo')
-                ->where('comments.total', 2)
-                ->where('comments.unresponded', 1)
-                ->where('comments.error', false)
-                ->has('comments.threads', 2)
-                ->where('comments.threads.0.id', 'c1')
-                ->where('comments.threads.0.responded', true)
-                ->where('comments.threads.0.author', 'Maria Lopez')
-                ->where('comments.threads.0.post.snippet', 'Nuevo video en el canal')
-                ->has('comments.threads.0.replies', 1)
-                ->where('comments.threads.0.replies.0.author_is_page', true)
-                ->where('comments.threads.1.id', 'c2')
-                ->where('comments.threads.1.responded', false));
+                ->missing('connection')
+                ->missing('comments')
+                ->loadDeferredProps('facebook_comments', fn ($page) => $page
+                    ->where('connection.page_name', 'InkaGo')
+                    ->where('comments.total', 2)
+                    ->where('comments.unresponded', 1)
+                    ->where('comments.error', false)
+                    ->has('comments.threads', 2)
+                    ->where('comments.threads.0.id', 'c1')
+                    ->where('comments.threads.0.responded', true)
+                    ->where('comments.threads.0.author', 'Maria Lopez')
+                    ->where('comments.threads.0.post.snippet', 'Nuevo video en el canal')
+                    ->has('comments.threads.0.replies', 1)
+                    ->where('comments.threads.0.replies.0.author_is_page', true)
+                    ->where('comments.threads.1.id', 'c2')
+                    ->where('comments.threads.1.responded', false)));
     }
 
     public function test_facebook_comments_page_handles_graph_error(): void
@@ -143,8 +146,9 @@ class FacebookCommentsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Facebook/Comments')
-                ->where('comments.error', true)
-                ->where('comments.total', 0));
+                ->loadDeferredProps('facebook_comments', fn ($page) => $page
+                    ->where('comments.error', true)
+                    ->where('comments.total', 0)));
     }
 
     public function test_facebook_comments_reply_succeeds_and_clears_cache(): void

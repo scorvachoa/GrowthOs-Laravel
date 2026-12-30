@@ -276,6 +276,98 @@ class NotificationsAndSharesTest extends TestCase
             ->assertJsonPath('0.id', $this->colleague->id);
     }
 
+    public function test_creator_can_clear_all_shares(): void
+    {
+        $this->shareWithColleague();
+
+        $this->actingAs($this->owner)
+            ->postJson('/task-shares', [
+                'shareable_type' => 'video_tasks',
+                'shareable_id' => $this->task->id,
+                'user_ids' => [],
+                'roles' => [],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('task_sharings', [
+            'shareable_id' => $this->task->id,
+            'shared_with_user_id' => $this->colleague->id,
+        ]);
+    }
+
+    public function test_resharing_preserves_the_share_id_and_accepted_status(): void
+    {
+        $share = $this->shareWithColleague('editor');
+
+        $this->actingAs($this->colleague)
+            ->postJson("/task-shares/{$share->id}/accept")
+            ->assertOk();
+
+        $acceptedAt = $share->fresh()->accepted_at;
+
+        $this->shareWithColleague('reader');
+
+        $updated = TaskShare::where('shared_with_user_id', $this->colleague->id)->sole();
+
+        $this->assertSame($share->id, $updated->id);
+        $this->assertSame('reader', $updated->role);
+        $this->assertNotNull($updated->accepted_at);
+        $this->assertEquals($acceptedAt, $updated->accepted_at);
+        $this->assertSame(1, $this->colleague->notifications()->count());
+    }
+
+    public function test_shared_editor_cannot_overwrite_shares_when_updating_the_task(): void
+    {
+        $share = $this->shareWithColleague('editor');
+
+        $this->actingAs($this->colleague)
+            ->postJson("/task-shares/{$share->id}/accept")
+            ->assertOk();
+
+        $third = User::factory()->create(['organization_id' => $this->org->id]);
+
+        $this->actingAs($this->colleague)
+            ->put("/tasks/{$this->task->id}", [
+                'task_date' => '2026-11-02',
+                'time_range' => '09:00-11:00',
+                'title' => 'Editada por el editor',
+                'status' => 'pending',
+                'channel_id' => $this->task->channel_id,
+                'locale' => 'es',
+                'shared_user_ids' => [$third->id],
+                'shared_roles' => ['editor'],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Editada por el editor', $this->task->fresh()->title);
+        $this->assertDatabaseMissing('task_sharings', [
+            'shareable_id' => $this->task->id,
+            'shared_with_user_id' => $third->id,
+        ]);
+        $this->assertDatabaseHas('task_sharings', [
+            'id' => $share->id,
+            'shared_with_user_id' => $this->colleague->id,
+        ]);
+    }
+
+    public function test_planning_day_tasks_include_share_details_for_the_share_modal(): void
+    {
+        $this->shareWithColleague('reader');
+
+        $response = $this->actingAs($this->owner)
+            ->getJson('/planning/tasks?fecha=2026-11-02')
+            ->assertOk();
+
+        $taskData = collect($response->json())->firstWhere('id', $this->task->id);
+
+        $this->assertNotNull($taskData);
+        $this->assertSame([$this->colleague->id], $taskData['shared_user_ids']);
+        $this->assertSame(['reader'], $taskData['shared_roles']);
+        $this->assertSame($this->colleague->name, $taskData['shared_with_users'][0]['name']);
+        $this->assertSame('reader', $taskData['shared_with_users'][0]['role']);
+    }
+
     public function test_notifications_history_page_renders_notifications_and_shares(): void
     {
         $this->shareWithColleague();
